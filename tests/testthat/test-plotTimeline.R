@@ -54,7 +54,8 @@ test_that("plotTimeline draws the subject only", {
     # Events of other subjects are left out, with their track.
     events <- data.frame(subject = c("a", "b"), start = c(2, 1),
         end = c(3, NA))
-    p <- plotTimeline(se, "time", "subject", subject = "b", events = events)
+    expect_no_message(p <- plotTimeline(se, "time", "subject",
+        subject = "b", events = events))
     expect_length(p, 2L)
     expect_identical(layer_data(p[[2L]])$xintercept, 1)
     p <- plotTimeline(se, "time", "subject", subject = "b",

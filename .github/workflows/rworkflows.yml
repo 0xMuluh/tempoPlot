@@ -16,26 +16,34 @@ jobs:
   rworkflows:
     permissions: write-all
     runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
+    name: ${{ matrix.config.os }} (${{ matrix.config.bioc }})
     container: ${{ matrix.config.cont }}
+    # The release decides the result. The devel job shows what changes in the
+    # dependencies before the next release; its failure does not fail the run.
+    continue-on-error: ${{ matrix.config.bioc == 'devel' }}
     strategy:
       fail-fast: ${{ false }}
       matrix:
         config:
         - os: ubuntu-latest
-          bioc: devel
+          bioc: release
           r: auto
-          cont: ghcr.io/bioconductor/bioconductor_docker:devel
+          cont: ghcr.io/bioconductor/bioconductor_docker:latest
           rspm: ~
         - os: macOS-latest
-          bioc: devel
+          bioc: release
           r: auto
           cont: ~
           rspm: ~
         - os: windows-latest
-          bioc: devel
+          bioc: release
           r: auto
           cont: ~
+          rspm: ~
+        - os: ubuntu-latest
+          bioc: devel
+          r: auto
+          cont: ghcr.io/bioconductor/bioconductor_docker:devel
           rspm: ~
     steps:
     - uses: neurogenomics/rworkflows@master
@@ -45,11 +53,14 @@ jobs:
         as_cran: ${{ true }}
         run_vignettes: ${{ true }}
         has_testthat: ${{ true }}
-        run_covr: ${{ true }}
-        run_pkgdown: ${{ true }}
+        # On Linux only, so the Ubuntu release job alone uploads the coverage
+        # and the website. Codecov rejects uploads without a token.
+        run_covr: ${{ matrix.config.bioc == 'release' && secrets.CODECOV_TOKEN != '' }}
+        run_pkgdown: ${{ matrix.config.bioc == 'release' }}
         has_runit: ${{ false }}
         has_latex: ${{ false }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         run_docker: ${{ false }}
         DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
         runner_os: ${{ runner.os }}

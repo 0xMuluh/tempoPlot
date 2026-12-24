@@ -1,3 +1,30 @@
+Changes in version 0.99.74 (2026-12-24)
++ Default figures look different: legends below the plot have their title on
+  top and as many columns as the names allow; 7 to 12 categories have fixed
+  colours instead of viridis; the text size follows the active theme
++ colour.by and group.by accept dates and times
++ plotTransitionMatrix (layout = "graph") has its legends at the right and
+  room for the names of the states
+
+Changes in version 0.99.73 (2026-12-24)
++ Clearer errors for character times, missing times, duplicated
+  subject-time pairs, log ratios used as presence, and a fixed colour
+  given as colour
++ Warnings for visit levels sorted as text ("Week 10" before "Week 2"),
+  for means of single samples in plotTiles, plotHorizon, plotProfiles and
+  plotPath, and for more than 50 panels in plotTiles and plotHorizon
++ plotTiles and plotHorizon keep the level order of group.by, and say how
+  many samples have no group
++ Group means of plotTiles, plotHorizon and plotProfiles leave out missing
+  values
++ Row names that are missing or used twice are an error when they are
+  drawn
++ events may have an end of NA only; plotSwimmer says how many events
+  belong to subjects that are not in the data
+
+Changes in version 0.99.72 (2026-12-24)
++ plotGaps documentation: clearer unit of the intervals between visits
+
 Changes in version 0.99.71 (2026-11-25)
 + plotTransitionMatrix draws the transitions as a graph of states
   (layout = "graph")
