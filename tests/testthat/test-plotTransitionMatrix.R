@@ -119,3 +119,61 @@ test_that("plotTransitionMatrix draws transitions as a graph", {
     expect_identical(as.character(p$layers[[1L]]$data$arm), "x")
     expect_s3_class(p$facet, "FacetWrap")
 })
+
+test_that("the graph has its legends at the right and shows whole names", {
+    lv <- c("Bacteroides vulgatus et rel.",
+        "Faecalibacterium prausnitzii et rel.",
+        "Oscillospira guillermondii et rel.", "Other",
+        "Prevotella melaninogenica et rel.")
+    # Every state is followed by every other one, and once by itself.
+    pairs <- expand.grid(from = lv, to = lv, stringsAsFactors = FALSE)
+    long <- SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 2L * nrow(pairs))),
+        colData = DataFrame(id = rep(seq_len(nrow(pairs)), each = 2L),
+            t = rep(1:2, nrow(pairs)),
+            state = as.vector(t(as.matrix(pairs)))))
+    graph <- function() {
+        plotTransitionMatrix(long, "state", "t", "id", layout = "graph")
+    }
+    mm <- function(u) grid::convertUnit(sum(u), "mm", valueOnly = TRUE)
+    box <- function(g, side) {
+        g$grobs[[which(g$layout$name == paste0("guide-box-", side))]]
+    }
+    # Width and height in mm and text size of a page and of a column
+    for (page in list(c(183, 113, 11), c(89, 70, 7))) {
+        old <- theme_set(theme_bw(page[3L]))
+        grDevices::pdf(NULL, width = page[1L] / 25.4,
+            height = page[2L] / 25.4)
+        p <- graph()
+        g <- ggplotGrob(p)
+        range <- ggplot_build(p)$layout$panel_params[[1L]]
+        names <- layer_data(p, 3L)
+        # The panel gets what the other parts leave, with equal axes.
+        room <- page[1:2] - c(mm(g$widths), mm(g$heights))
+        scale <- min(room / c(diff(range$x.range), diff(range$y.range)))
+        text <- lapply(seq_len(nrow(names)), function(i) {
+            grid::textGrob(names$label[i], gp = grid::gpar(
+                fontsize = names$size[i] * .pt, lineheight = 1.2))
+        })
+        w <- vapply(text, function(x) mm(grid::grobWidth(x)), 1) / scale
+        h <- vapply(text, function(x) mm(grid::grobHeight(x)), 1) / scale
+        legend <- mm(box(g, "right")$heights)
+        grDevices::dev.off()
+        theme_set(old)
+
+        expect_gt(min(names$x - names$hjust * w), range$x.range[1L])
+        expect_lt(max(names$x + (1 - names$hjust) * w), range$x.range[2L])
+        expect_gt(min(names$y - names$vjust * h), range$y.range[1L])
+        expect_lt(max(names$y + (1 - names$vjust) * h), range$y.range[2L])
+        expect_gt(legend, 0)
+        expect_lt(legend, room[2L])
+    }
+    expect_identical(graph()$theme$legend.position, "right")
+    # The position of the user wins.
+    p <- graph() + theme(legend.position = "bottom")
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    g <- ggplotGrob(p)
+    expect_gt(mm(box(g, "bottom")$heights), 0)
+    expect_true(inherits(box(g, "right"), "zeroGrob"))
+})
