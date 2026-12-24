@@ -1,3 +1,11 @@
+Changes in version 0.99.74 (2026-12-24)
++ Default figures look different: legends below the plot have their title on
+  top and as many columns as the names allow; 7 to 12 categories have fixed
+  colours instead of viridis; the text size follows the active theme
++ colour.by and group.by accept dates and times
++ plotTransitionMatrix (layout = "graph") has its legends at the right and
+  room for the names of the states
+
 Changes in version 0.99.73 (2026-12-24)
 + Clearer errors for character times, missing times, duplicated
   subject-time pairs, log ratios used as presence, and a fixed colour

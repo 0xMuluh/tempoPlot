@@ -67,12 +67,12 @@ test_that("plotComposition colours features in order and Other grey", {
     fill <- as.vector(tapply(ld$fill, ld$group, unique))
     expect_identical(fill, c(.okabe_ito[1:3], "grey50"))
     expect_identical(p$theme$legend.position, "bottom")
-    # More than six features: viridis, and Other stays grey.
+    # More features keep the colours, and Other stays grey.
     p <- plotComposition(mg, "Time_hr_num", "StudyIdentifier", top = 8)
     ld <- layer_data(p, 1L)
     fill <- as.vector(tapply(ld$fill, ld$group, unique))
-    expect_identical(fill, c(grDevices::hcl.colors(8, "viridis"),
-        "grey50"))
+    expect_identical(fill, c(.palette_categorical(8), "grey50"))
+    expect_identical(fill[1:3], .okabe_ito[1:3])
 })
 
 test_that("plotComposition sums into a feature already named Other", {

@@ -171,7 +171,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # The states of the transition table df on a circle, clockwise from the
 # top: an arrow for each transition between two states, its width the
 # value; each state sized by the transitions from it and filled by the
-# share that stayed.
+# share that stayed. The legends stand at the right, which leaves the
+# height to the circle; the scales leave room for the names around it.
 #' @importFrom ggplot2 ggplot aes .data geom_curve geom_point geom_text
 #'   labs facet_wrap vars theme element_blank arrow unit coord_equal
 #'   scale_linewidth_continuous scale_size_area scale_x_continuous
@@ -214,20 +215,22 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             fill = .data$.stay), data = nodes, shape = 21,
             colour = "grey20") +
         geom_text(aes(x = .data$.x, y = .data$.y, label = .data$.label,
-            hjust = .data$.h, vjust = .data$.v), data = labels, size = 3) +
+            hjust = .data$.h, vjust = .data$.v), data = labels,
+            size = .text_size()) +
         scale_linewidth_continuous(range = c(0.3, 2)) +
-        scale_size_area(max_size = 10) +
+        scale_size_area(max_size = 10 / 11 * .base_size(), n.breaks = 3) +
         .scale_sequential("fill", limits = c(0, 1)) +
         scale_x_continuous(expand = expansion(mult = 0.6)) +
-        scale_y_continuous(expand = expansion(mult = 0.15)) +
-        coord_equal() +
+        scale_y_continuous(expand = expansion(mult = 0.25)) +
+        coord_equal(clip = "off") +
         labs(linewidth = if (as.relative) "share" else "count",
             size = "transitions from", fill = "stayed",
             title = state.col) +
         .theme_tempoPlot() +
         theme(axis.title = element_blank(), axis.text = element_blank(),
             axis.ticks = element_blank(), panel.grid = element_blank(),
-            legend.box = "vertical")
+            legend.position = "right", legend.box = "vertical",
+            legend.spacing.y = unit(0, "pt"))
     if (!is.null(facet.by)) {
         p <- p + facet_wrap(vars(.data[[facet.by]]))
     }
