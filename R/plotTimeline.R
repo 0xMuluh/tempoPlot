@@ -129,7 +129,8 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
         }
         .check_longitudinal(x, time.col)
         .check_column(x, state.col)
-        events <- .check_events(events, x, time.col, group)
+        # Events of the other subjects are left out without a message.
+        events <- .check_events(events, x, time.col)
         if (!is.null(group) && group %in% names(events)) {
             events <- events[events[[group]] %in% subject, , drop = FALSE]
         }

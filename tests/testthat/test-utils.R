@@ -41,10 +41,10 @@ test_that(".check_longitudinal validates class and columns", {
 
 test_that(".check_longitudinal errors on NA and duplicates", {
     x_na <- hitchip1006
-    colData(x_na)$time[1L] <- NA_real_
+    colData(x_na)$time[1:2] <- NA_real_
     expect_error(
         .check_longitudinal(x_na, "time", group = "subject"),
-        "'time.col'"
+        paste("NA values; 2 of", ncol(x_na), "samples have none.")
     )
     x_na <- hitchip1006
     colData(x_na)$subject[1L] <- NA
@@ -65,13 +65,19 @@ test_that(".check_longitudinal errors on NA and duplicates", {
         ),
         "duplicated"
     )
+    # A study group as 'group': the count, the first pair and the remedy.
+    x_dup <- hitchip1006[, 1:5]
+    colData(x_dup)$arm <- c("a", "b", "a", "b", "b")
+    colData(x_dup)$time <- c(1, 2, 1, 2, 2)
+    expect_error(.check_longitudinal(x_dup, "time", group = "arm"),
+        "3 found, the first for 'a' at 1. 'group' is the subject column")
 
     # Without group: duplicated times across the object.
     x_time <- hitchip1006[, 1:5]
     colData(x_time)$time <- c(1, 1, 2, 3, 4)
     expect_error(
         .check_longitudinal(x_time, "time"),
-        "duplicated"
+        "duplicated times; .* give the subject column in 'group'"
     )
 })
 
@@ -93,12 +99,58 @@ test_that(".time_type handles numeric, Date, factor and character", {
     expect_identical(.time_type(x_visit$time), "visit")
 
     x_fac <- hitchip1006
-    colData(x_fac)$time <- factor(paste0("V", colData(x_fac)$time))
+    colData(x_fac)$time <- factor(paste0("V", t),
+        levels = paste0("V", sort(unique(t))))
     expect_identical(.time_type(x_fac$time), "visit")
 
     x_chr <- hitchip1006
     colData(x_chr)$time <- as.character(colData(x_chr)$time)
     expect_error(.time_type(x_chr$time), "POSIXct or factor")
+    expect_error(.time_type("Week 2"), paste("'time.col' is character .*",
+        "levels in time order, factor\\(x, levels = c\\(...\\)\\)"))
+    expect_error(.time_type(as.difftime(1:2, units = "days")),
+        "as.numeric(x, units = \"days\")", fixed = TRUE)
+})
+
+test_that(".time_type warns when visits are sorted as text", {
+    msg <- "alphabetical order"
+    expect_warning(.time_type(factor(c("Week 2", "Week 10"))),
+        "alphabetical order \\(Week 10, Week 2\\)")
+    expect_warning(.time_type(factor(c("Baseline", "Week 4", "Week 12"))),
+        msg)
+    expect_warning(.time_type(factor(c("2", "10", "4", "1"))),
+        "\\(1, 10, 2, ...\\)")
+    # In time order, equal numbers of digits, no numbers, and phases that
+    # each count from 1.
+    for (lv in list(c("Week 2", "Week 10"), c("V1", "V2", "V3"),
+            c("after", "before"), c("A1", "A2", "B1", "B2"),
+            c("D-1", "D0", "D7"), c("week-1", "week-2"))) {
+        expect_no_warning(.time_type(factor(lv, levels = lv)))
+    }
+})
+
+test_that(".check_events accepts an end of NA and unknown subjects", {
+    x <- hitchip1006[, 1:4]
+    x$time <- c(0, 1, 2, 3)
+    x$id <- c("a", "a", "b", "b")
+    ev <- .check_events(data.frame(start = 2, end = NA), x, "time")
+    expect_identical(names(ev), "start")
+    x$date <- as.Date("2020-01-01") + x$time
+    ev <- .check_events(data.frame(start = x$date[2L], end = NA,
+        label = "diet"), x, "date")
+    expect_identical(names(ev), c("start", "label"))
+    # An end that is given for some events still marks points with NA.
+    ev <- .check_events(data.frame(start = c(0, 2), end = c(1, NA)), x,
+        "time")
+    expect_identical(ev$end, c(1, NA))
+
+    events <- data.frame(id = c("a", "z", "b", NA), start = 0:3)
+    expect_message(ev <- .check_events(events, x, "time", "id"),
+        "Removed 2 rows of 'events' whose 'id' is not in 'x'.",
+        fixed = TRUE)
+    expect_identical(ev$id, c("a", "b"))
+    expect_no_message(.check_events(events[c(1, 3), ], x, "time", "id"))
+    expect_no_message(.check_events(events, x, "time"))
 })
 
 test_that("POSIXct times are continuous time in hours", {
@@ -246,4 +298,13 @@ test_that(".resolve_y errors on ambiguous, missing and non-numeric", {
     expect_error(.resolve_y(x, "sex"), "numeric")
     expect_error(.resolve_y(hitchip1006, taxon, assay.type = "clr"),
         "'assay.type' must be one of assayNames")
+
+    # A name that two rows share would silently give the first row.
+    dup <- SummarizedExperiment(list(counts = matrix(1:6, 3L,
+        dimnames = list(c("f", "f", "g"), NULL))))
+    expect_error(.resolve_y(dup, "f"), "'f' is used by 2 rows")
+    expect_error(.resolve_y(dup, "f", "counts"), "make.unique")
+    expect_identical(.resolve_y(dup, "g", "counts"), c(3, 6))
+    rownames(dup) <- NULL
+    expect_error(.resolve_y(dup, "f"), "not found .* no row names")
 })

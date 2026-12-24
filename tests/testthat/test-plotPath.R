@@ -132,6 +132,10 @@ test_that("plotPath draws mean paths per group and time", {
     p <- plotPath(x, "visit", "subject", dimred = "PCA",
         centroids = TRUE)
     expect_setequal(p$layers[[3L]]$data$.t, seq_len(nlevels(x$visit)))
+    # Times that no two subjects share give no mean path.
+    x$own <- seq_len(ncol(x))
+    expect_warning(plotPath(x, "own", "subject", dimred = "PCA",
+        centroids = TRUE), "so 'centroids' summarise single samples")
 })
 
 test_that("plotPath draws a movement field", {
