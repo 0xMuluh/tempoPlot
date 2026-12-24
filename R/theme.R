@@ -50,7 +50,7 @@
 # Columns of a legend below the plot: as many as fit in about 90 characters
 # (a key takes about six), but no more than the number of rows needs.
 .legend_columns <- function(labels) {
-    n <- length(labels)
+    n <- max(length(labels), 1L)
     width <- max(nchar(as.character(labels), "width"), 0L)
     fit <- max(1, 90 %/% (width + 6))
     max(1, ceiling(n / ceiling(n / fit)))
@@ -71,14 +71,15 @@
 }
 
 # Axis breaks at whole numbers, for counts, lags, visits and ranks. An axis
-# that starts at 1 has a break there.
+# that starts at 1 has a break there and fewer others, such as 1, 5, 10.
 .whole_breaks <- function(limits) {
     from <- ceiling(min(limits))
     to <- floor(max(limits))
-    if (from > to) {
-        return(numeric())
+    if (from >= to) {
+        return(if (from == to) from else numeric())
     }
-    breaks <- unique(round(pretty(c(from, to))))
+    n <- if (from == 1) 3 else 5
+    breaks <- unique(round(pretty(c(from, to), n)))
     breaks <- breaks[breaks >= from & breaks <= to]
     if (from == 1) union(1, breaks) else breaks
 }
