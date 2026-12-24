@@ -1,4 +1,4 @@
-Changes in version 0.99.72 (2026-12-24)
+Changes in version 0.99.73 (2026-12-24)
 + Clearer errors for character times, missing times, duplicated
   subject-time pairs, log ratios used as presence, and a fixed colour
   given as colour
@@ -13,6 +13,9 @@ Changes in version 0.99.72 (2026-12-24)
   drawn
 + events may have an end of NA only; plotSwimmer says how many events
   belong to subjects that are not in the data
+
+Changes in version 0.99.72 (2026-12-24)
++ plotGaps documentation: clearer unit of the intervals between visits
 
 Changes in version 0.99.71 (2026-11-25)
 + plotTransitionMatrix draws the transitions as a graph of states
