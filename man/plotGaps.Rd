@@ -56,7 +56,7 @@ consecutive samples of each subject.
 }
 \details{
 Intervals are in \code{time.col} units: days for \code{Date}, hours for
-\code{POSIXct} times and visit steps for visits.
+\code{POSIXct} times and steps from visit to visit for a factor of visits.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
