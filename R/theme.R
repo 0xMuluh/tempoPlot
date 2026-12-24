@@ -12,33 +12,105 @@
 .okabe_ito <- c("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9",
     "#D55E00")
 
-# White panel, light grey major grid, legend below the panel so that long
-# time axes keep the full width.
-#' @importFrom ggplot2 theme_bw theme element_blank
-.theme_tempoPlot <- function() {
-    theme_bw() +
-        theme(panel.grid.minor = element_blank(), legend.position = "bottom")
+# Six darker colours for levels 7 to 12. With them the worst pair of the
+# twelve for red-green colour blindness is still the 7.6 of Okabe-Ito
+# (protan and deutan, Delta E in OKLab x 100).
+.more_colours <- c("#0D5C5A", "#7C7FE5", "#9B4089", "#7F2022", "#4E387B",
+    "#7B5A19")
+
+# Text size of the active theme, so that theme_set(theme_bw(7)) also sizes
+# the plots of this package.
+#' @importFrom ggplot2 theme_get
+.base_size <- function() {
+    theme_get()$text$size %||% 11
 }
 
-# n categorical colours: Okabe-Ito in order. With more than six levels the
-# whole scale switches to viridis, so that no colour repeats.
+# Size (mm) of text inside the panel, rel times the text of the theme.
+#' @importFrom ggplot2 .pt
+.text_size <- function(rel = 0.8) {
+    .base_size() * rel / .pt
+}
+
+# White panel, light grey major grid, legend below the panel so that long
+# time axes keep the full width. The legend has its title on top and is
+# centred on the whole plot, which leaves the full width to its keys.
+#' @importFrom ggplot2 theme_bw theme element_blank unit
+.theme_tempoPlot <- function() {
+    theme_bw(base_size = .base_size()) +
+        theme(panel.grid.minor = element_blank(), legend.position = "bottom",
+            legend.location = "plot", legend.title.position = "top",
+            legend.byrow = TRUE, legend.key.height = unit(0.9, "lines"))
+}
+
+# Columns of a legend below the plot: as many as fit in about 90 characters
+# (a key takes about six), but no more than the number of rows needs.
+.legend_columns <- function(labels) {
+    n <- length(labels)
+    width <- max(nchar(as.character(labels), "width"), 0L)
+    fit <- max(1, 90 %/% (width + 6))
+    max(1, ceiling(n / ceiling(n / fit)))
+}
+
+# Legend with columns that suit the length of its labels, which are known
+# only when the plot is drawn. A legend at the side keeps one column.
+#' @importFrom ggplot2 guide_legend ggproto ggproto_parent
+.guide_names <- function(...) {
+    legend <- guide_legend(...)
+    ggproto(NULL, legend, setup_params = function(self, params) {
+        if (params$direction == "horizontal" && is.null(params$nrow) &&
+            is.null(params$ncol)) {
+            params$ncol <- .legend_columns(params$key$.label)
+        }
+        ggproto_parent(legend, self)$setup_params(params)
+    })
+}
+
+# Axis breaks at whole numbers, for counts, lags, visits and ranks. An axis
+# that starts at 1 has a break there.
+.whole_breaks <- function(limits) {
+    from <- ceiling(min(limits))
+    to <- floor(max(limits))
+    if (from > to) {
+        return(numeric())
+    }
+    breaks <- unique(round(pretty(c(from, to))))
+    breaks <- breaks[breaks >= from & breaks <= to]
+    if (from == 1) union(1, breaks) else breaks
+}
+
+# n categorical colours in a fixed order, so that a level keeps its colour
+# when levels are added. With more than twelve levels the whole scale
+# switches to viridis, so that no colour repeats.
 #' @importFrom grDevices hcl.colors
 .palette_categorical <- function(n) {
-    if (n <= length(.okabe_ito)) .okabe_ito[seq_len(n)] else
+    colours <- c(.okabe_ito, .more_colours)
+    if (n <= length(colours)) colours[seq_len(n)] else
         hcl.colors(n, "viridis")
 }
 
-# The level grey ("Other", "missing") is left out of the palette, so it is
-# drawn in the neutral grey of missing values.
+# The levels in grey ("Other", "missing") are left out of the palette. They
+# are drawn in the neutral grey of missing values, or in their own colour
+# when grey is named: c(Other = "grey75", missing = "grey50").
 #' @importFrom ggplot2 discrete_scale ggproto ggproto_parent
-.scale_categorical <- function(aesthetics, grey = NULL, ...) {
+#' @importFrom stats setNames
+.scale_categorical <- function(aesthetics, grey = NULL, ...,
+    guide = .guide_names()) {
     scale <- discrete_scale(aesthetics, palette = .palette_categorical,
-        na.value = .na_colour, ...)
+        na.value = .na_colour, guide = guide, ...)
     if (is.null(grey)) {
         return(scale)
     }
-    ggproto(NULL, scale, map = function(self, x, limits = self$get_limits())
-        ggproto_parent(scale, self)$map(x, setdiff(limits, grey)))
+    if (is.null(names(grey))) {
+        grey <- setNames(rep(.na_colour, length(grey)), grey)
+    }
+    ggproto(NULL, scale, map = function(self, x,
+        limits = self$get_limits()) {
+        colours <- ggproto_parent(scale, self)$map(x,
+            setdiff(limits, names(grey)))
+        own <- match(as.character(x), names(grey))
+        colours[!is.na(own)] <- grey[own[!is.na(own)]]
+        colours
+    })
 }
 
 # Highlight of a logical: TRUE ("yes") in the first categorical colour,
@@ -65,10 +137,17 @@
 }
 
 # Scale for the column col of df (colour.by, may be NULL): sequential for
-# numbers, else categorical.
+# numbers, dates, times and time differences, else categorical.
 .scale_by <- function(df, col, aesthetics, ...) {
-    if (!is.null(col) && is.numeric(df[[col]])) {
+    x <- if (!is.null(col)) df[[col]]
+    if (is.numeric(x)) {
         .scale_sequential(aesthetics, ...)
+    } else if (inherits(x, "Date")) {
+        .scale_sequential(aesthetics, transform = "date", ...)
+    } else if (inherits(x, "POSIXct")) {
+        .scale_sequential(aesthetics, transform = "time", ...)
+    } else if (inherits(x, "difftime")) {
+        .scale_sequential(aesthetics, transform = "timespan", ...)
     } else {
         .scale_categorical(aesthetics, ...)
     }

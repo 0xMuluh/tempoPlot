@@ -15,12 +15,80 @@ test_that(".theme_tempoPlot has a white panel and a light major grid", {
     expect_identical(th$legend.position, "right")
 })
 
-test_that(".palette_categorical is Okabe-Ito in order, then viridis", {
+test_that(".theme_tempoPlot takes its text size from the active theme", {
+    size <- function(...) calc_element("text", .theme_tempoPlot())$size
+    expect_equal(size(), 11)
+    expect_equal(.text_size(1), 11 / .pt)
+    old <- theme_set(theme_bw(7))
+    on.exit(theme_set(old))
+    expect_equal(size(), 7)
+    expect_equal(.text_size(), 7 * 0.8 / .pt)
+})
+
+test_that(".legend_columns follows the length and number of labels", {
+    expect_equal(.legend_columns(rep(strrep("x", 28), 9)), 2)
+    expect_equal(.legend_columns(rep("abcdef", 3)), 3)
+    # Two rows are needed: 5 and 4 keys, not 7 and 2.
+    expect_equal(.legend_columns(rep("abcdef", 9)), 5)
+    expect_equal(.legend_columns(strrep("x", 200)), 1)
+    expect_equal(.legend_columns(character()), 1)
+})
+
+test_that("the legend of names is drawn within the width of a page", {
+    d <- data.frame(x = 1:9, g = paste0(strrep("n", 27), 1:9))
+    p <- ggplot(d, aes(x, x, colour = g)) + geom_point() +
+        .scale_categorical("colour") + .theme_tempoPlot()
+    keys <- function(p, side = "bottom") {
+        box <- get_guide_box(p, side)
+        labels <- grep("^label", box$grobs[[1L]]$layout$name)
+        box$grobs[[1L]]$layout[labels, ]
+    }
+    get_guide_box <- function(p, side) {
+        g <- ggplotGrob(p)
+        g$grobs[[which(g$layout$name == paste0("guide-box-", side))]]
+    }
+    width <- function(p) grid::convertWidth(
+        sum(get_guide_box(p, "bottom")$widths), "mm", valueOnly = TRUE)
+    grDevices::pdf(NULL, width = 183 / 25.4, height = 113 / 25.4)
+    on.exit(grDevices::dev.off())
+    k <- keys(p)
+    expect_equal(nrow(k), 9L)
+    expect_length(unique(k$l), 2L)
+    # The keys are read along the rows.
+    expect_identical(k$t[1L], k$t[2L])
+    expect_lt(width(p), 183)
+    # At the side of the plot, one column.
+    expect_length(unique(keys(p + theme(legend.position = "right"),
+        "right")$l), 1L)
+    # Users choose the columns.
+    expect_length(unique(keys(p + guides(colour = guide_legend(ncol = 3)))$l),
+        3L)
+    old <- theme_set(theme_bw(7))
+    on.exit(theme_set(old), add = TRUE)
+    small <- ggplot(d, aes(x, x, colour = g)) + geom_point() +
+        .scale_categorical("colour") + .theme_tempoPlot()
+    expect_lt(width(small), 89)
+})
+
+test_that(".whole_breaks gives whole numbers and starts at 1", {
+    expect_equal(.whole_breaks(c(0.4, 12.6)), c(1, 5, 10))
+    expect_equal(.whole_breaks(c(1, 15)), c(1, 5, 10, 15))
+    expect_equal(.whole_breaks(c(15.7, 0.3)), c(1, 5, 10, 15))
+    expect_equal(.whole_breaks(c(-0.1, 2.1)), 0:2)
+    expect_equal(.whole_breaks(c(2.8, 3.2)), 3)
+    expect_length(.whole_breaks(c(1.2, 1.8)), 0L)
+})
+
+test_that(".palette_categorical keeps colours up to 12, then viridis", {
     expect_identical(.palette_categorical(2), c("#0072B2", "#E69F00"))
     expect_identical(.palette_categorical(6), .okabe_ito)
-    seven <- .palette_categorical(7)
-    expect_identical(seven, grDevices::hcl.colors(7, "viridis"))
-    expect_length(unique(seven), 7L)
+    twelve <- .palette_categorical(12)
+    expect_length(unique(twelve), 12L)
+    for (n in 1:11) {
+        expect_identical(.palette_categorical(n), twelve[seq_len(n)])
+    }
+    expect_identical(.palette_categorical(13),
+        grDevices::hcl.colors(13, "viridis"))
 })
 
 test_that(".scale_categorical colours levels in order and NA grey", {
@@ -31,10 +99,10 @@ test_that(".scale_categorical colours levels in order and NA grey", {
     p <- ggplot(df, aes(x, y, fill = g)) + geom_col() +
         .scale_categorical("fill")
     expect_identical(layer_data(p)$fill[1:2], c("#0072B2", "#E69F00"))
-    many <- data.frame(x = 1:8, g = letters[1:8])
+    many <- data.frame(x = 1:14, g = letters[1:14])
     p <- ggplot(many, aes(x, x, colour = g)) + geom_point() +
         .scale_categorical("colour")
-    expect_identical(layer_data(p)$colour, grDevices::hcl.colors(8,
+    expect_identical(layer_data(p)$colour, grDevices::hcl.colors(14,
         "viridis"))
 })
 
@@ -52,6 +120,20 @@ test_that(".scale_categorical draws the grey level in neutral grey", {
     p <- ggplot(d[-2L, ], aes(x, x, colour = g)) + geom_point() +
         .scale_categorical("colour", grey = "Other")
     expect_identical(layer_data(p)$colour, c("#0072B2", "#E69F00"))
+})
+
+test_that(".scale_categorical draws several levels in their own grey", {
+    d <- data.frame(x = 1:4, g = factor(c("Other", "a", "missing", "b"),
+        levels = c("a", "b", "Other", "missing")))
+    p <- ggplot(d, aes(x, x, colour = g)) + geom_point() +
+        .scale_categorical("colour",
+            grey = c(Other = "grey75", missing = "grey50"))
+    expect_identical(layer_data(p)$colour, c("grey75", "#0072B2", "grey50",
+        "#E69F00"))
+    key <- get_guide_data(p, "colour")
+    expect_identical(key$.label, c("a", "b", "Other", "missing"))
+    expect_identical(key$colour, c("#0072B2", "#E69F00", "grey75",
+        "grey50"))
 })
 
 test_that(".scale_highlight draws yes in the first colour, no grey", {
@@ -90,6 +172,20 @@ test_that(".scale_by picks sequential for numbers, else categorical", {
     expect_true(inherits(.scale_by(df, "g", "colour"), "ScaleDiscrete"))
     expect_true(inherits(.scale_by(df, NULL, "colour"), "ScaleDiscrete"))
     expect_identical(.scale_by(df, "g", "fill")$aesthetics, "fill")
+})
+
+test_that(".scale_by draws dates, times and time differences", {
+    day <- as.Date("2020-01-01") + c(0, 10, 40)
+    d <- data.frame(x = 1:3, date = day, time = as.POSIXct(day))
+    d$gap <- day - day[1L]
+    for (col in c("date", "time", "gap")) {
+        s <- .scale_by(d, col, "colour")
+        expect_true(inherits(s, "ScaleContinuous"))
+        p <- ggplot(d, aes(x, x, colour = .data[[col]])) + geom_point() + s
+        colour <- layer_data(p)$colour
+        expect_identical(colour[c(1L, 3L)], c("#440154", "#FDE725"))
+        expect_false(anyNA(get_guide_data(p, "colour")$.label))
+    }
 })
 
 test_that("users override the shared scales with + scale_*()", {
