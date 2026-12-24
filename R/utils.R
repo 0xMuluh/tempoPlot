@@ -19,12 +19,14 @@
 
     time <- colData(x)[[time.col]]
     if (anyNA(time)) {
-        stop("'time.col' must not contain NA values.", call. = FALSE)
+        stop("'time.col' must not contain NA values; ", sum(is.na(time)),
+            " of ", ncol(x), " samples have none.", call. = FALSE)
     }
 
     if (is.null(group)) {
         if (anyDuplicated(time)) {
-            stop("'time.col' must not contain duplicated times.",
+            stop("'time.col' has duplicated times; if the samples are from ",
+                "several subjects, give the subject column in 'group'.",
                 call. = FALSE)
         }
     } else {
@@ -32,9 +34,14 @@
         if (anyNA(subject)) {
             stop("'group' must not contain NA values.", call. = FALSE)
         }
-        if (anyDuplicated(data.frame(subject, time))) {
+        dup <- which(duplicated(data.frame(subject, time)))
+        if (length(dup) > 0L) {
             stop("'group' and 'time.col' must not contain duplicated ",
-                "subject-time pairs.", call. = FALSE)
+                "subject-time pairs; ", length(dup), " found, the first ",
+                "for '", as.character(subject[dup[1L]]), "' at ",
+                as.character(time[dup[1L]]), ". 'group' is the subject ",
+                "column; study groups go in 'group.by', where available.",
+                call. = FALSE)
         }
         singles <- sum(table(subject) == 1L)
         if (singles > 0L) {
@@ -46,7 +53,8 @@
 }
 
 # Classify times (the values of time.col) as "numeric", "date",
-# "datetime" (POSIXct) or "visit".
+# "datetime" (POSIXct) or "visit". Warns when visit levels look sorted as
+# text.
 .time_type <- function(time) {
     if (is.numeric(time)) {
         return("numeric")
@@ -58,13 +66,32 @@
         return("datetime")
     }
     if (is.factor(time)) {
+        .check_level_order(levels(time))
         return("visit")
     }
-    stop(
-        "'time.col' must be numeric, Date, POSIXct or factor; ",
-        "convert character times to a factor.",
-        call. = FALSE
-    )
+    stop("'time.col' is ", class(time)[1L], " but must be numeric, Date, ",
+        "POSIXct or factor",
+        if (is.character(time)) paste0("; convert it to a factor with its ",
+            "levels in time order, factor(x, levels = c(...))"),
+        if (inherits(time, "difftime"))
+            "; convert it with as.numeric(x, units = \"days\")",
+        ".", call. = FALSE)
+}
+
+# Warn when levels are in alphabetical order and this puts their numbers
+# out of order, as in "Week 10", "Week 2". Numbers are compared between
+# levels that start with the same text.
+.check_level_order <- function(levels) {
+    lv <- grep("[0-9]", levels, value = TRUE)
+    number <- as.numeric(sub("^[^0-9]*([0-9]+).*$", "\\1", lv))
+    mixed <- vapply(split(number, sub("[0-9].*$", "", lv)), is.unsorted,
+        logical(1))
+    if (any(mixed) && !is.unsorted(levels)) {
+        warning("The levels of 'time.col' are in alphabetical order (",
+            toString(levels[seq_len(min(3L, length(levels)))]),
+            if (length(levels) > 3L) ", ...", "); set them in time order ",
+            "with factor(x, levels = c(...)).", call. = FALSE)
+    }
 }
 
 # Order a data.frame by group (optional) then time.
@@ -134,7 +161,8 @@
 # Resolve y to a numeric vector of length ncol(x), named by colnames(x).
 # Places checked: colData column, assay row, "<dimred>:<component>". A row
 # is read from assay.type, checked by .get_assay(), or from the first
-# assay if NULL. Error messages name the argument arg.
+# assay if NULL, and its name must be unique. Error messages name the
+# argument arg.
 #' @importFrom SummarizedExperiment assay colData
 .resolve_y <- function(x, y, assay.type = NULL, arg = "y") {
     if (!.is_one_name(y)) {
@@ -164,7 +192,8 @@
     }
     if (length(places) == 0L) {
         stop("'", arg, "' was not found in colData, assay rows or reducedDim ",
-            "components.", call. = FALSE)
+            "components", if (is.null(rownames(x)))
+            "; 'x' has no row names", ".", call. = FALSE)
     }
 
     if (identical(places, "colData")) {
@@ -175,8 +204,9 @@
         }
         value <- as.numeric(col)
     } else if (identical(places, "assay")) {
+        .check_row_names(y, rownames(x))
         value <- as.numeric(if (is.null(assay.type)) assay(x)[y, ] else
-            .get_assay(x[y, ], assay.type))
+            .get_assay(x, assay.type, rows = y))
     } else {
         rd <- reducedDim(x, dimred_match$dimred)
         value <- as.numeric(rd[, dimred_match$j])
@@ -219,7 +249,8 @@
 }
 
 # Error unless col is NULL or one column name of colData(x) or rowData(x).
-# The message names the argument passed as col.
+# The message names the argument passed as col. R matches colour = "red"
+# to colour.by, so that message names the argument for a fixed colour.
 #' @importFrom SummarizedExperiment colData rowData
 .check_column <- function(x, col, arg = deparse(substitute(col)),
         where = c("colData", "rowData")) {
@@ -227,7 +258,9 @@
     cols <- names(if (where == "colData") colData(x) else rowData(x))
     if (!is.null(col) && !(.is_one_name(col) && col %in% cols)) {
         stop("'", arg, "' must be NULL or one column name of ", where,
-            "(x).", call. = FALSE)
+            "(x)", if (arg == "colour.by")
+            "; for one fixed colour use color = \"...\"", ".",
+            call. = FALSE)
     }
 }
 
@@ -266,7 +299,8 @@
 # (required), end and label (optional) and group (optional; without it,
 # each event applies to all subjects). start and end must have the type
 # of time.col: numeric, Date, POSIXct, or levels of the visit factor
-# (returned as that factor). end NA marks a single time point.
+# (returned as that factor). end NA marks a single time point. With group,
+# rows of subjects that are not in x are removed with a message.
 .check_events <- function(events, x, time.col, group = NULL) {
     if (is.null(events)) {
         return(NULL)
@@ -276,6 +310,10 @@
             call. = FALSE)
     }
     events <- as.data.frame(events)
+    # NA alone is logical, not of the type of time.col.
+    if (all(is.na(events[["end"]]))) {
+        events[["end"]] <- NULL
+    }
     time <- colData(x)[[time.col]]
     for (col in intersect(c("start", "end"), names(events))) {
         v <- events[[col]]
@@ -305,6 +343,15 @@
     }
     if ("label" %in% names(events)) {
         events$label <- as.character(events$label)
+    }
+    if (any(group %in% names(events))) {
+        known <- as.character(events[[group]]) %in%
+            as.character(colData(x)[[group]])
+        if (!all(known)) {
+            message("Removed ", sum(!known), " rows of 'events' whose '",
+                group, "' is not in 'x'.")
+            events <- events[known, , drop = FALSE]
+        }
     }
     events
 }
@@ -413,45 +460,79 @@
 }
 
 # Lower and upper edges of the tile of each sorted time: halfway to the
-# neighbouring times, mirrored at the ends. Visits (level codes) and a
-# single time span +-0.5.
-.tile_edges <- function(t, visit = FALSE) {
+# neighbouring times, mirrored at the ends. Visits (level codes) span
+# +-0.5. A single time spans the median of width, the tile widths of the
+# other panels, or +-0.5 without them.
+#' @importFrom stats median
+.tile_edges <- function(t, visit = FALSE, width = NULL) {
     n <- length(t)
     if (visit || n == 1L) {
-        return(list(lower = t - 0.5, upper = t + 0.5))
+        half <- if (visit || length(width) == 0L) 0.5 else median(width) / 2
+        return(list(lower = t - half, upper = t + half))
     }
     mid <- (t[-1L] + t[-n]) / 2
     list(lower = c(t[1L] - (mid[1L] - t[1L]), mid),
         upper = c(mid, t[n] + (t[n] - mid[n - 1L])))
 }
 
-# Features given, checked against rownames, or the top ones by mean.
+# Features given, checked against rownames, or the top ones by mean. The
+# names selected must be unique. mat may be any matrix-like assay.
 .select_features <- function(mat, features, top) {
     if (!is.null(features)) {
         if (!is.character(features) || !all(features %in% rownames(mat))) {
             stop("'features' must be row names of 'x'.", call. = FALSE)
         }
-        return(unique(features))
+        features <- unique(features)
+    } else {
+        .check_number(top, 1)
+        features <- rownames(mat)[order(-.row_means(mat))][
+            seq_len(min(top, nrow(mat)))]
     }
-    .check_number(top, 1)
-    m <- rowMeans(mat, na.rm = TRUE)
-    rownames(mat)[order(-m)][seq_len(min(top, nrow(mat)))]
+    if (nrow(mat) > 0L) {
+        .check_row_names(features, rownames(mat))
+    }
+    features
+}
+
+# Row means of a matrix-like assay without NA values, in blocks of rows so
+# that a sparse or file-backed assay is never dense as a whole.
+.row_means <- function(mat) {
+    i <- seq_len(nrow(mat))
+    m <- lapply(split(i, (i - 1L) %/% 1000L), function(b)
+        rowMeans(as.matrix(mat[b, , drop = FALSE]), na.rm = TRUE))
+    as.numeric(unlist(m))
+}
+
+# Error unless each of names is the name of exactly one row, given all row
+# names.
+.check_row_names <- function(names, rows) {
+    if (is.null(rows) || anyNA(names) || !all(nzchar(names))) {
+        stop("'x' has rows without a name; set rownames(x).",
+            call. = FALSE)
+    }
+    dup <- names[names %in% rows[duplicated(rows)]]
+    if (length(dup) > 0L) {
+        stop("The row name '", dup[1L], "' is used by ",
+            sum(rows %in% dup[1L]), " rows of 'x'; use rownames(x) <- ",
+            "make.unique(rownames(x)).", call. = FALSE)
+    }
 }
 
 # Long table of assay values of the selected features: columns .feature,
 # .panel (subject, group.by group or ""), .time (numeric) and .value.
 # value "change" subtracts the first sample of each subject and
 # "occupancy" marks values above detection. level "group" averages over
-# the samples of each panel at each time.
+# the samples of each panel at each time, without NA values; .panel is then
+# a factor.
 #' @importFrom SummarizedExperiment colData
 #' @importFrom stats aggregate na.pass
 .feature_table <- function(x, time.col, group, assay.type, features, top,
         value = "raw", level = "subject", group.by = NULL, detection = 0) {
     .check_longitudinal(x, time.col, group)
     .check_column(x, group.by)
-    mat <- .get_assay(x, assay.type)
-    features <- .select_features(mat, features, top)
-    mat <- mat[features, , drop = FALSE]
+    .check_assay_name(x, assay.type)
+    features <- .select_features(assay(x, assay.type), features, top)
+    mat <- .get_assay(x, assay.type, rows = features)
 
     time <- .time_numeric(colData(x)[[time.col]])
     subject <- if (is.null(group)) rep("", ncol(x)) else
@@ -466,28 +547,103 @@
     }
 
     panel <- if (level == "subject") subject else if (is.null(group.by))
-        rep("", ncol(x)) else as.character(colData(x)[[group.by]])
+        rep("", ncol(x)) else .group_factor(x, group.by)
+    if (level == "subject") {
+        .check_panels(length(unique(subject)),
+            "level = \"group\" or fewer subjects")
+    } else if (!is.null(group)) {
+        known <- !is.na(panel)
+        .single_sample_means(colData(x)[[time.col]][known], panel[known])
+    }
     df <- data.frame(
         .feature = rep(features, times = ncol(x)),
         .panel = rep(panel, each = length(features)),
         .time = rep(time, each = length(features)),
         .value = as.vector(mat))
     if (level == "group") {
-        # A factor keeps the selection order through aggregate().
+        # A factor keeps the selection order through aggregate(), which
+        # leaves out samples without a panel.
         df$.feature <- factor(df$.feature, levels = features)
         df <- aggregate(.value ~ .feature + .panel + .time, data = df,
-            FUN = mean, na.action = na.pass)
+            FUN = .mean_known, na.action = na.pass)
     }
     df
 }
 
-# Assay assay.type of x as a matrix, after checking the name.
-#' @importFrom SummarizedExperiment assay assayNames
-.get_assay <- function(x, assay.type) {
+# Mean of the values that are not NA; NA without any.
+.mean_known <- function(v) {
+    if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+}
+
+# Column col of colData(x) as a factor in the order of .levels_of(), with a
+# message on the samples without a value, which the caller leaves out. what
+# names the argument in errors.
+#' @importFrom SummarizedExperiment colData
+.group_factor <- function(x, col, what = "group.by") {
+    .require_column(x, col, what)
+    v <- colData(x)[[col]]
+    if (anyNA(v)) {
+        message("Removed ", sum(is.na(v)), " samples with a missing '", col,
+            "'.")
+    }
+    factor(as.character(v), levels = .levels_of(v))
+}
+
+# Warn when most times, within each group of by, have a single sample, so
+# that a mean over the samples at each time is no summary. what names the
+# summaries and hint the remedy. Visits are not checked.
+#' @importFrom stats median
+.single_sample_means <- function(time, by = NULL, what = "the group means",
+        hint = "a factor of visits") {
+    if (!is.factor(time) && isTRUE(median(table(paste(time, by))) < 2)) {
+        warning("Most times have a single sample, so ", what,
+            " summarise single samples; use ", hint, ".", call. = FALSE)
+    }
+}
+
+# Warn when a plot has more than 50 panels; hint names the remedy.
+.check_panels <- function(n, hint) {
+    if (n > 50L) {
+        warning(n, " panels are too small to read; use ", hint, ".",
+            call. = FALSE)
+    }
+}
+
+# Error if mat has negative values, which what cannot be computed from.
+.check_nonnegative <- function(mat, what) {
+    if (any(mat < 0, na.rm = TRUE)) {
+        stop(what, " needs non-negative abundances, not log ratios.",
+            call. = FALSE)
+    }
+}
+
+# x, by default mat, without the samples (columns) whose total in mat is
+# zero or NA, with a message on their number.
+.drop_empty_samples <- function(mat, x = mat) {
+    total <- colSums(mat)
+    keep <- !is.na(total) & total > 0
+    if (!all(keep)) {
+        message("Removed ", sum(!keep), " samples with a total of zero or ",
+            "NA.")
+    }
+    x[, keep, drop = FALSE]
+}
+
+# Error unless assay.type is the name of one assay of x.
+#' @importFrom SummarizedExperiment assayNames
+.check_assay_name <- function(x, assay.type) {
     if (!.is_one_name(assay.type) || !assay.type %in% assayNames(x)) {
         stop("'assay.type' must be one of assayNames(x).", call. = FALSE)
     }
-    as.matrix(assay(x, assay.type))
+}
+
+# Assay assay.type of x as a matrix, after checking the name. rows are
+# taken before a sparse assay is made dense.
+#' @importFrom SummarizedExperiment assay
+.get_assay <- function(x, assay.type, rows = NULL) {
+    .check_assay_name(x, assay.type)
+    mat <- assay(x, assay.type)
+    as.matrix(if (is.null(rows)) mat else mat[rows, , drop = FALSE])
 }
 
 # Error unless col is one column name of colData(x) or rowData(x); for
@@ -533,9 +689,13 @@
     as.character(sort(unique(x[!is.na(x)])))
 }
 
-# Presence as mia::getPrevalence() counts it: values above detection.
+# Presence as mia::getPrevalence() counts it: values above detection. Zero
+# is no detection limit for log ratios.
 .present <- function(mat, detection = 0) {
     .check_number(detection)
+    if (detection == 0) {
+        .check_nonnegative(mat, "Presence above 'detection' = 0")
+    }
     mat > detection
 }
 

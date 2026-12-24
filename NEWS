@@ -1,3 +1,19 @@
+Changes in version 0.99.72 (2026-12-24)
++ Clearer errors for character times, missing times, duplicated
+  subject-time pairs, log ratios used as presence, and a fixed colour
+  given as colour
++ Warnings for visit levels sorted as text ("Week 10" before "Week 2"),
+  for means of single samples in plotTiles, plotHorizon, plotProfiles and
+  plotPath, and for more than 50 panels in plotTiles and plotHorizon
++ plotTiles and plotHorizon keep the level order of group.by, and say how
+  many samples have no group
++ Group means of plotTiles, plotHorizon and plotProfiles leave out missing
+  values
++ Row names that are missing or used twice are an error when they are
+  drawn
++ events may have an end of NA only; plotSwimmer says how many events
+  belong to subjects that are not in the data
+
 Changes in version 0.99.71 (2026-11-25)
 + plotTransitionMatrix draws the transitions as a graph of states
   (layout = "graph")

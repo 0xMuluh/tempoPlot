@@ -500,12 +500,10 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
 #' @importFrom ggplot2 aes .data stat_summary geom_smooth
 #' @importFrom stats median quantile
 .trend_summaries <- function(df, time.col, smooth, band, group.by) {
-    if ((smooth %in% c("mean", "median") || !is.null(band)) &&
-            !is.factor(df[[time.col]]) &&
-            median(table(paste(df[[time.col]], df[[".part"]]))) < 2) {
-        warning("Most times have a single sample, so 'smooth' and 'band' ",
-            "summarise single samples; use smooth = \"loess\" or a factor ",
-            "of visits.", call. = FALSE)
+    if (smooth %in% c("mean", "median") || !is.null(band)) {
+        .single_sample_means(df[[time.col]], df[[".part"]],
+            "'smooth' and 'band'",
+            "smooth = \"loess\" or a factor of visits")
     }
     by <- aes(group = interaction(if (is.null(group.by)) 1L else
         .data[[group.by]], .data$.side))

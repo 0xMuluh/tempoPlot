@@ -154,6 +154,11 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
             p <- p + .field_layer(df, as.integer(field))
         }
         if (centroids) {
+            if (!is.null(group)) {
+                .single_sample_means(df[[time.col]],
+                    if (!is.null(group.by)) df[[group.by]],
+                    "'centroids'")
+            }
             p <- p + .centroid_layer(df, group.by, arrows)
         }
         if (animate) {
