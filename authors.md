@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/0xMuluh/tempoPlot/blob/devel/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/0xMuluh/tempoPlot/blob/ci-release/DESCRIPTION)
 
 0xMuluh (2026). *tempoPlot: Microbiome Time Series Visualization*. R
 package version 0.99.71, <https://github.com/0xMuluh/tempoPlot>.
