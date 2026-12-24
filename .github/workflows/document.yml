@@ -1,0 +1,134 @@
+# Runs roxygen2 and draws the example figures of a pull request. The results
+# are uploaded as artifacts; nothing is pushed, committed or commented.
+name: document
+'on':
+  pull_request:
+    branches:
+    - devel
+  workflow_dispatch:
+    inputs:
+      topics:
+        description: >
+          Topics to draw, separated by spaces, or "all". Empty draws the
+          topics whose R file differs from devel.
+        default: ''
+permissions:
+  contents: read
+jobs:
+  document:
+    runs-on: ubuntu-latest
+    container: ghcr.io/bioconductor/bioconductor_docker:devel
+    steps:
+    # The head of the pull request, not its merge with devel, so that the
+    # patch applies to the branch.
+    - uses: actions/checkout@v6
+      with:
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        fetch-depth: 0
+        persist-credentials: false
+
+    # Linux binaries from R-universe; packages in Remotes from GitHub.
+    - name: Install dependencies
+      env:
+        GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        os <- system(". /etc/os-release; echo $VERSION_CODENAME", intern = TRUE)
+        options(Ncpus = 4L, timeout = 600, repos = sprintf(
+            "https://%s.r-universe.dev/bin/linux/%s-%s/%s",
+            c("bioc", "cran"), os, R.version$arch,
+            as.character(getRversion()[, 1:2])))
+        install.packages(c("remotes", "roxygen2", "ragg"))
+        remotes <- desc::desc_get_remotes()
+        deps <- setdiff(desc::desc_get_deps()$package, "R")
+        install.packages(setdiff(deps, rownames(installed.packages())))
+        for (remote in remotes) {
+            remotes::install_github(remote, upgrade = "never")
+        }
+        # The version that wrote man/, so that a new release of roxygen2
+        # does not change every file.
+        version <- desc::desc_get("Config/roxygen2/version")[[1]]
+        if (packageVersion("roxygen2") != version) {
+            remotes::install_version("roxygen2", version,
+                upgrade = "never", repos = "https://cloud.r-project.org")
+        }
+      shell: Rscript {0}
+
+    - name: Run roxygen2
+      run: |
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        Rscript -e 'roxygen2::roxygenise()'
+        git add --intent-to-add man NAMESPACE
+        git diff --binary -- man NAMESPACE > documentation.patch
+        git diff --stat -- man NAMESPACE
+      shell: bash
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: documentation
+        path: |
+          man
+          NAMESPACE
+          documentation.patch
+
+    - name: Draw example figures
+      env:
+        TOPICS: ${{ inputs.topics }}
+      run: |
+        rd <- list.files("man", "[.]Rd$", full.names = TRUE)
+        names(rd) <- sub("[.]Rd$", "", basename(rd))
+        topics <- scan(text = Sys.getenv("TOPICS"), what = "", quiet = TRUE)
+        if (identical(topics, "all")) {
+            topics <- names(rd)
+        } else if (length(topics) == 0L) {
+            files <- system2("git", c("diff", "--name-only",
+                "origin/devel...HEAD", "--", "'R/plot*.R'"), stdout = TRUE)
+            # The head of an Rd file names the R files it comes from.
+            changed <- vapply(rd, function(f) {
+                head <- grep("^%", readLines(f), value = TRUE)
+                any(unlist(strsplit(head, "[ ,]+")) %in% files)
+            }, logical(1L))
+            topics <- names(rd)[changed]
+        }
+        unknown <- setdiff(topics, names(rd))
+        if (length(unknown) > 0L) {
+            stop("No such topic: ", toString(unknown))
+        }
+        message("Topics: ", toString(topics))
+        if (length(topics) == 0L) quit()
+
+        tools::Rcmd(c("INSTALL", "--no-docs", "."))
+        library(tempoPlot)
+        failed <- character()
+        # Width and height in mm; 183 mm has the proportions of the website.
+        for (size in list(c(183, 113), c(89, 70))) {
+            dir <- file.path("figures", paste0(size[1], "mm"))
+            dir.create(dir, recursive = TRUE)
+            for (topic in topics) {
+                code <- tempfile(fileext = ".R")
+                tools::Rd2ex(rd[[topic]], code)
+                if (!file.exists(code)) next
+                ragg::agg_png(file.path(dir, paste0(topic, "-%d.png")),
+                    width = size[1], height = size[2], units = "mm",
+                    res = 300)
+                set.seed(1)
+                tryCatch(
+                    source(code, local = new.env(), echo = TRUE),
+                    error = function(e) {
+                        message(topic, ": ", conditionMessage(e))
+                        failed <<- union(failed, topic)
+                    })
+                dev.off()
+            }
+        }
+        print(list.files("figures", recursive = TRUE))
+        if (length(failed) > 0L) {
+            stop("Examples failed: ", toString(failed))
+        }
+      shell: Rscript {0}
+
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: figures
+        path: figures
+        if-no-files-found: ignore

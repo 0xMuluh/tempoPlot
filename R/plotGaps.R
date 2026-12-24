@@ -28,7 +28,7 @@
 #'
 #' @details
 #' Intervals are in \code{time.col} units: days for \code{Date}, hours for
-#' \code{POSIXct} times and visit steps for visits.
+#' \code{POSIXct} times and steps from visit to visit for a factor of visits.
 #'
 #' @return
 #' A \code{ggplot} object.
