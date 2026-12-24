@@ -110,7 +110,7 @@ jobs:
         # Width and height in mm, and text size. 183 mm has the proportions
         # of the website.
         for (size in list(c(183, 113, 11), c(89, 70, 7))) {
-            ggplot2::theme_set(ggplot2::theme_bw(size[3]))
+            ggplot2::theme_set(ggplot2::theme_grey(size[3]))
             dir <- file.path("figures", paste0(size[1], "mm"))
             dir.create(dir, recursive = TRUE)
             for (topic in topics) {
