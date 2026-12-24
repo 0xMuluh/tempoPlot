@@ -23,6 +23,8 @@ test_that(".theme_tempoPlot takes its text size from the active theme", {
     on.exit(theme_set(old))
     expect_equal(size(), 7)
     expect_equal(.text_size(), 7 * 0.8 / .pt)
+    # Legend keys follow the text.
+    expect_equal(as.numeric(.theme_tempoPlot()$legend.key.size), 1.6 * 7)
 })
 
 test_that(".legend_columns follows the length and number of labels", {

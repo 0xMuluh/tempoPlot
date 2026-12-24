@@ -34,14 +34,17 @@
 # White panel, light grey major grid, legend below the panel so that long
 # time axes keep the full width. The legend has its title on top and is
 # centred on the whole plot, which leaves the full width to its keys; its
-# rows are close together, which leaves the height to the panel.
-#' @importFrom ggplot2 theme_bw theme element_blank rel
+# rows are close together, which leaves the height to the panel. Keys are
+# sized by the text (the "lines" of ggplot2 are always those of 12 pt).
+#' @importFrom ggplot2 theme_bw theme element_blank rel unit
 .theme_tempoPlot <- function() {
-    theme_bw(base_size = .base_size()) +
+    size <- .base_size()
+    theme_bw(base_size = size) +
         theme(panel.grid.minor = element_blank(), legend.position = "bottom",
             legend.location = "plot", legend.title.position = "top",
-            legend.byrow = TRUE, legend.key.height = rel(0.75),
-            legend.key.spacing.y = rel(0.4), legend.box.spacing = rel(1))
+            legend.byrow = TRUE, legend.key.size = unit(1.6 * size, "pt"),
+            legend.key.height = rel(0.7), legend.key.spacing.y = rel(0.4),
+            legend.box.spacing = rel(1))
 }
 
 # Columns of a legend below the plot: as many as fit in about 90 characters
