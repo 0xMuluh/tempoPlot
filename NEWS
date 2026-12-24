@@ -1,3 +1,6 @@
+Changes in version 0.99.72 (2026-12-24)
++ plotGaps documentation: clearer unit of the intervals between visits
+
 Changes in version 0.99.71 (2026-11-25)
 + plotTransitionMatrix draws the transitions as a graph of states
   (layout = "graph")

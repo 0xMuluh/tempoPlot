@@ -17,7 +17,9 @@ permissions:
 jobs:
   document:
     runs-on: ubuntu-latest
-    container: ghcr.io/bioconductor/bioconductor_docker:devel
+    # The release: devel binaries can be built against older versions of each
+    # other and then do not load. rworkflows checks the package on devel.
+    container: ghcr.io/bioconductor/bioconductor_docker:latest
     steps:
     # The head of the pull request, not its merge with devel, so that the
     # patch applies to the branch.
@@ -35,12 +37,14 @@ jobs:
         os <- system(". /etc/os-release; echo $VERSION_CODENAME", intern = TRUE)
         options(Ncpus = 4L, timeout = 600, repos = sprintf(
             "https://%s.r-universe.dev/bin/linux/%s-%s/%s",
-            c("bioc", "cran"), os, R.version$arch,
+            c("bioc-release", "cran"), os, R.version$arch,
             as.character(getRversion()[, 1:2])))
         install.packages(c("remotes", "roxygen2", "ragg"))
         remotes <- desc::desc_get_remotes()
         deps <- setdiff(desc::desc_get_deps()$package, "R")
         install.packages(setdiff(deps, rownames(installed.packages())))
+        # A failed installation is only a warning.
+        options(warn = 2)
         for (remote in remotes) {
             remotes::install_github(remote, upgrade = "never")
         }
@@ -51,6 +55,8 @@ jobs:
             remotes::install_version("roxygen2", version,
                 upgrade = "never", repos = "https://cloud.r-project.org")
         }
+        options(warn = 1)
+        for (package in deps) loadNamespace(package)
       shell: Rscript {0}
 
     - name: Run roxygen2
