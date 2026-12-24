@@ -73,7 +73,7 @@ A `ggplot` object.
 ## Details
 
 Intervals are in `time.col` units: days for `Date`, hours for `POSIXct`
-times and visit steps for visits.
+times and steps from visit to visit for a factor of visits.
 
 ## Examples
 
