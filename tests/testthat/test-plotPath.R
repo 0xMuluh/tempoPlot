@@ -127,6 +127,13 @@ test_that("plotPath colours by a column and breaks paths at gaps", {
     p <- plotPath(x, "time", "subject", dimred = "PCA", colour.by = "sex")
     expect_setequal(layer_data(p, 1L)$colour, c("#0072B2", "#E69F00"))
 
+    # A column may have the name of an aesthetic.
+    x$colour <- x$sex
+    p <- plotPath(x, "time", "subject", dimred = "PCA",
+        colour.by = "colour")
+    expect_setequal(layer_data(p, 1L)$colour, c("#0072B2", "#E69F00"))
+    expect_identical(get_labs(p)$colour, "colour")
+
     gaps <- unlist(tapply(x$time, x$subject, function(t) diff(sort(t))))
     p <- plotPath(x, "time", "subject", dimred = "PCA", max.gap = 0.3)
     expect_length(unique(layer_data(p, 1L)$group),

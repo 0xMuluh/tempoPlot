@@ -48,6 +48,7 @@
 #'   \code{colData(x)} that groups subjects for \code{centroids}, which it
 #'   requires. The mean paths have the colours of the groups, or are black
 #'   with a line type per group when \code{colour.by} is another column.
+#'   Samples without a group are left out of all paths, with a message.
 #'   (Default: \code{NULL})
 #'
 #' @param centroids \code{Logical scalar}. Draws the mean path of each
@@ -128,22 +129,27 @@
 #'     y.var = "Prevotella melaninogenica et rel.",
 #'     assay.type = "relabundance", colour.by = "subject")
 #'
-#' # Mean path per visit and sex
-#' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
-#' plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
-#'     group.by = "sex", centroids = TRUE)
-#'
 #' # Diversity against diversity at the next sample
 #' plotPath(tse, time.col = "time", group = "subject", x.var = "diversity",
 #'     lag = 1)
 #'
+#' # Mean path of each sex over the first three visits, from the subjects
+#' # sampled at least three times
+#' tse <- cohort[, cohort$subject %in% names(which(samples > 2))]
+#' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
+#' tse <- tse[, tse$visit %in% c("1", "2", "3")]
+#' tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
+#'     name = "PCoA")
+#' plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
+#'     group.by = "sex", centroids = TRUE)
+#'
 #' # Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled
-#' # at least twice
+#' # at least twice, with fainter paths behind the arrows
 #' tse <- cohort[, cohort$subject %in% names(which(samples > 1))]
 #' tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
 #'     name = "PCoA")
 #' plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
-#'     field = 6, arrows = FALSE)
+#'     field = 6, arrows = FALSE, alpha = 0.1)
 NULL
 
 #' @rdname plotPath
@@ -290,20 +296,20 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
     labels
 }
 
-# Paths coloured by the column colour of df (may be NULL), named title in
-# the legend.
+# Paths coloured by the column colour.col of df (may be NULL), named title in
+# the legend. In aes(), a column named colour would hide an argument colour.
 #' @importFrom ggplot2 ggplot aes .data geom_path geom_point labs arrow unit
 #' @importFrom utils modifyList
-.plot_path <- function(df, labels, arrows, colour, title, fade = FALSE,
-        ...) {
+.plot_path <- function(df, labels, arrows, colour.col, title,
+        fade = FALSE, ...) {
     alpha <- if (fade) list(alpha = 0.3) else list()
     ggplot(df, aes(x = .data$.x, y = .data$.y,
-            colour = if (!is.null(colour)) .data[[colour]])) +
+            colour = if (!is.null(colour.col)) .data[[colour.col]])) +
         do.call(geom_path, c(list(aes(group = .data$.line),
             arrow = if (arrows) arrow(length = unit(0.2, "cm"))),
             modifyList(alpha, list(...)))) +
         do.call(geom_point, c(list(size = 1), alpha)) +
-        .scale_by(df, colour, "colour") +
+        .scale_by(df, colour.col, "colour") +
         labs(x = labels[1L], y = labels[2L], colour = title) +
         .theme_tempoPlot()
 }
