@@ -116,6 +116,11 @@ the feature at their first sample are at risk. The number at risk at a
 time counts the subjects whose event or last sample is not before it.
 Times are in \code{time.col} units: days for \code{Date}, hours for
 \code{POSIXct} times and visit steps for visits.
+
+With \code{risk.table = TRUE}, the scale of the y axis and the theme also
+place the table. Titles and single settings of \code{theme()} can be
+added as usual, but another y scale or a complete theme such as
+\code{theme_bw()} breaks its layout.
 }
 \examples{
 # Time until the dominant genus changes, by sex, with the subjects at risk

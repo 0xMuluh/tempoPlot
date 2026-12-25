@@ -96,11 +96,12 @@ absence their return times, pooled over \code{features}. An absence is
 counted only if the feature was present in the subject before: a feature
 not yet seen does not return. With \code{layout = "ccdf"}, the curves are
 drawn on log-log axes, as the residence and return time distributions of
-Ji et al. (2020), who leave out the runs without an observed end; here
-these are censored. Runs of length zero and the drop to zero after the
-longest run are not drawn.
-Runs of a state give the durations of its episodes, as the dysbiotic
-episodes and the intervals between them of Lloyd-Price et al. (2019).
+Ji et al. (2020), who leave out the runs without an observed start or
+end; here runs count from the first sample and are censored at the last.
+Runs of length zero and the drop to zero after the longest run are not
+drawn. Runs of a state give the durations of its episodes, as the
+dysbiotic episodes and the intervals between them of Lloyd-Price et al.
+(2019).
 
 The runs of one subject are not independent, so the 95\% confidence band
 uses the robust variance of \code{\link[survival]{survfit}} clustered by
