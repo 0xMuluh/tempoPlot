@@ -106,18 +106,24 @@ The statistic is computed over the samples at each time, whose number
 subjects at both times. With \code{group.by}, it is computed within each
 group, whose \code{n} is in the legend (two numbers if they differ
 between the times); with \code{group}, a subject has the group of its
-first time.
+first time, and subjects without a group at that time are left out.
 
 The mean and the variance have log10 axes. Features with a value of zero
-at one time, such as those not detected then, are in the grey margin
-marked 0: at the left those absent at the first time, at the bottom those
-absent at the second. The other statistics, and the mean of an assay with
-negative values such as log ratios, have linear axes without a margin.
-Many features can have the same occupancy, so its points are sized by
-their number. A message gives the number of features that are not drawn:
-those whose mean, variance or occupancy is zero at both times, and those
-whose statistic is not defined at one of them, such as the coefficient of
-variation of a feature that is absent.
+at one time are in the grey margin marked 0: at the left those with zero
+at the first time, at the bottom those with zero at the second. A mean of
+zero is a feature that was not detected; a variance of zero is a feature
+with the same value in all samples. The other statistics, and the mean of
+an assay with negative values such as log ratios, have linear axes
+without a margin. Many features can have the same occupancy, so its
+points are sized by their number.
+
+A message gives the number of features that are not drawn: those with an
+occupancy or, on log axes, a mean or variance of zero at both times, and
+those whose statistic cannot be computed at one or both times, such as
+the coefficient of variation of a feature that is absent. With
+\code{group.by}, it gives the number left out in every group and the
+number left out in some groups, which are drawn in the others if they
+have a value there.
 
 Features that are extreme at the first time move towards the mean at the
 second time by chance alone (regression to the mean). Abundant features
@@ -171,6 +177,13 @@ plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
 plotFeatureScatter(tse, x.stat = "occupancy",
     assay.type = "relabundance", time.point = c("T0", "T1"),
     time.col = "visit", group = "subject_id")
+
+# The same within each type of the disease
+plotFeatureScatter(tse, x.stat = "occupancy",
+    assay.type = "relabundance", time.point = c("T0", "T1"),
+    time.col = "visit", group = "subject_id",
+    group.by = "disease_subtype") +
+    ggplot2::labs(colour = "Disease")
 }
 \references{
 Taylor LR (1961). Aggregation, variance and the mean. \emph{Nature}
