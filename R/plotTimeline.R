@@ -93,9 +93,11 @@
 #' tse <- temporalMicrobiome20
 #' # Samples without a profile have the enterotype "NA"
 #' tse <- tse[, tse$enterotype != "NA"]
-#' plotTimeline(tse, time.col = "day", group = "person_id", subject = 820,
-#'     y = "cell_count_per_gram", state.col = "enterotype", top = 6,
-#'     max.gap = 1) & ggplot2::labs(x = "Day")
+#' p <- plotTimeline(tse, time.col = "day", group = "person_id",
+#'     subject = 820, y = "cell_count_per_gram", state.col = "enterotype",
+#'     top = 6, max.gap = 1)
+#' p[[2]] <- p[[2]] + ggplot2::labs(y = "Cells per gram")
+#' p & ggplot2::labs(x = "Day")
 #'
 #' # A bioreactor of a defined community: species, butyrate, the dominant
 #' # species of each sample and the perturbations of its schedule

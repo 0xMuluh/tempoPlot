@@ -55,21 +55,25 @@ lines, one track each, as in \code{\link{plotTrend}}: columns of
 
 \item{state.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains the state of each sample, such as a
-community type, drawn as a strip of tiles. (Default: \code{NULL})}
+community type, drawn as a strip of tiles that reach halfway to the
+neighbouring samples. States that are features of \code{x}, such as
+the dominant taxon, have the colours of the composition, those not
+drawn there the grey of "Other". (Default: \code{NULL})}
 
 \item{events}{\code{data.frame}. Events to draw in a strip at the
 bottom, one per row, with columns \code{start}, and optionally
 \code{end}, \code{label} and the \code{group} column. \code{start} and
 \code{end} have the type of \code{time.col}; for visits, they are
 visit levels. Events with an \code{end} are drawn as bands, the others
-as vertical lines; \code{label} sets their fill or line type. Events
-with a \code{group} column are drawn for their subject only.
+as vertical lines, with their \code{label} beside them. Events with a
+\code{group} column are drawn for their subject only.
 (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Breaks lines, and areas of the
 composition, where consecutive samples are further apart than this,
-in \code{time.col} units. For visits, \code{NULL} breaks them at
-visits without a sample; otherwise \code{NULL} never breaks them.
+in \code{time.col} units, and leaves such gaps blank between bars and
+states. For visits, \code{NULL} breaks them at visits without a
+sample; otherwise \code{NULL} never breaks them.
 (Default: \code{NULL})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
@@ -104,7 +108,8 @@ tse <- temporalMicrobiome20
 # Samples without a profile have the enterotype "NA"
 tse <- tse[, tse$enterotype != "NA"]
 plotTimeline(tse, time.col = "day", group = "person_id", subject = 820,
-    y = "cell_count_per_gram", state.col = "enterotype", top = 6)
+    y = "cell_count_per_gram", state.col = "enterotype", top = 6,
+    max.gap = 1) & ggplot2::labs(x = "Day")
 
 # A bioreactor of a defined community: species, butyrate, the dominant
 # species of each sample and the perturbations of its schedule
@@ -116,7 +121,8 @@ events <- data.frame(
     label = c("batch", "Blautia added", "double dilution rate"))
 plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
     subject = "Bioreactor A", y = "Butyrate", state.col = "dominant",
-    events = events, top = 8, layout = "area")
+    events = events, top = 8, layout = "area") &
+    ggplot2::labs(x = "Time (h)")
 }
 \references{
 David LA, et al. (2014). Host lifestyle affects human microbiota on
