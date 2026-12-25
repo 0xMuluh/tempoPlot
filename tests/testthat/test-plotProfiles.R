@@ -96,6 +96,12 @@ test_that("plotProfiles marks events in every panel", {
     geoms <- unname(vapply(p$layers, function(l) class(l$geom)[1L],
         character(1)))
     expect_identical(geoms,
-        c("GeomRect", "GeomText", "GeomLine", "GeomLine", "GeomVline"))
+        c("GeomRect", "GeomText", "GeomLine", "GeomLine", "GeomVline",
+            "GeomText"))
     expect_equal(p$layers[[5L]]$data$.start, 1)
+    # Both events are named in every panel, without a legend.
+    expect_setequal(layer_data(p, 2L)$label, "batch")
+    expect_setequal(layer_data(p, 6L)$label, "added")
+    expect_identical(nrow(layer_data(p, 6L)), 2L)
+    expect_null(p$labels$linetype)
 })
