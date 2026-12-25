@@ -102,15 +102,22 @@
 #' several times counts at the first of them. Features that peak at the same
 #' time are sorted by their mean plotted value, larger ones higher. Features
 #' whose values in the first panel are all equal or missing have no peak and
-#' come last. With \code{level = "group"}, the values are the means of the
-#' groups, and the first level of \code{group.by} is the first panel.
+#' come last.
+#'
+#' With one panel per subject, also for a \code{data.frame}, the first panel
+#' is the first subject in alphabetical order, even if \code{group} is a
+#' factor. To choose the panel that sets the order, use \code{level =
+#' "group"} with a factor \code{group.by}: its first level is the first
+#' panel, and the values are the means of the groups.
 #'
 #' Sorting by peak gives a diagonal even from noise, because every feature is
 #' largest at some time. The panel that sets the order is therefore no
 #' evidence that features follow each other; only the other panels can show
 #' whether the order holds. To compare the timing of rare and common
 #' features, plot an assay in which each feature is standardised, as in the
-#' example.
+#' last example. All features then have a mean of zero, so give
+#' \code{features}, such as the most abundant ones: \code{top} cannot choose
+#' them, and features that peak at the same time are in no meaningful order.
 #'
 #' A categorical effect draws maps such as the strain of each species in
 #' the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
@@ -134,16 +141,6 @@
 #'     assay.type = "relabundance", value = "change",
 #'     order.by = "cluster", level = "group") +
 #'     ggplot2::labs(x = "Time (h)", fill = "Change in relative abundance")
-#'
-#' # Species in the order of their peaks after the first day in the first
-#' # bioreactor, each standardised to mean 0 and standard deviation 1. Do
-#' # the other two bioreactors keep the order?
-#' tse <- tse[, tse$Time.hr >= 24]
-#' tse <- mia::transformAssay(tse, assay.type = "relabundance",
-#'     method = "standardize", MARGIN = "rows", name = "z")
-#' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
-#'     assay.type = "z", order.by = "peak") +
-#'     ggplot2::labs(x = "Time (h)", fill = "Standardised abundance")
 #'
 #' # Clr difference between men and women at each visit, with Wilcoxon
 #' # q-values below 0.05 marked
@@ -189,6 +186,19 @@
 #' plotTiles(strains, time.col = "day", effect = "origin",
 #'     feature.col = "species", group = "infant") +
 #'     ggplot2::labs(x = "Day", fill = "Origin of the strain")
+#'
+#' # The ten most abundant species in the order of their peaks in the first
+#' # bioreactor, every second day after the first day, each standardised to
+#' # mean 0 and standard deviation 1. Do the other two bioreactors keep the
+#' # order?
+#' tse <- mia::transformAssay(minimalgut, method = "relabundance")
+#' tse <- tse[, tse$Time.hr %in% seq(24, 456, by = 48)]
+#' tse <- mia::transformAssay(tse, assay.type = "relabundance",
+#'     method = "standardize", MARGIN = "rows", name = "z")
+#' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
+#'     assay.type = "z", order.by = "peak",
+#'     features = mia::getTop(tse, top = 10, assay.type = "relabundance")) +
+#'     ggplot2::labs(x = "Time (h)", fill = "Standardised abundance")
 NULL
 
 #' @rdname plotTiles

@@ -284,6 +284,10 @@ test_that("plotTiles orders features by their peak in the first panel", {
     p <- plotTiles(peaks[, peaks$id == "s2"], "t", order.by = "peak")
     expect_identical(top_down(p), c("late", "flat", "early", "small",
         "big"))
+    # The first subject by name sets the order, not the first level.
+    peaks$id <- factor(peaks$id, levels = c("s2", "s1"))
+    p <- plotTiles(peaks, "t", "id", order.by = "peak")
+    expect_identical(top_down(p)[1L], "early")
     # The default order stays.
     expect_identical(levels(plotTiles(peaks, "t", "id")$data$.feature),
         levels(plotTiles(peaks, "t", "id", order.by = "mean")$data$.feature))

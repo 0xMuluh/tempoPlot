@@ -99,9 +99,7 @@ visits <- SummarizedExperiment(
         month = c(0, 0, 0, 0, 0, 1, 1, 1, 6)))
 visits$visit <- factor(c("v1", "v2", "v4")[match(visits$month, c(0, 1, 6))],
     levels = c("v1", "v2", "v3", "v4"))
-at_visits <- function(x, ...) {
-    suppressWarnings(plotStates(x, "state", "id", ...))
-}
+at_visits <- function(x, ...) plotStates(x, "state", "id", ...)
 # Upper edges, colours and x positions of the bars, and the numbers above.
 bars <- function(p) {
     ld <- layer_data(p, 1L)
@@ -149,6 +147,28 @@ test_that("plotStates counts the subjects at each time by panel", {
     visits$arm[1L] <- "y"
     expect_error(at_visits(visits, facet.by = "arm", time.col = "visit"),
         "constant within subjects")
+})
+
+test_that("plotStates counts subjects with one sample without a warning", {
+    # s4 and s5 have a sample at v1 only; s4 is one of the four counted.
+    expect_no_warning(p <- at_visits(visits, time.col = "visit"))
+    n <- layer_data(p, 2L)
+    expect_equal(n$label[as.numeric(n$x) == 1], 4)
+    expect_no_warning(at_visits(visits, facet.by = "arm",
+        time.col = "month"))
+})
+
+test_that("plotStates places bars by the times of their panel", {
+    p <- at_visits(visits, facet.by = "arm", time.col = "month")
+    n <- layer_data(p, 2L)
+    n <- n[order(n$PANEL, n$x), ]
+    # x has the times 0, 1 and 6, y only 0 and 1.
+    expect_equal(as.integer(n$PANEL), c(1, 1, 1, 2, 2))
+    expect_equal(n$x, c(0, 2, 6, 0, 1))
+    expect_equal(n$label, c(2, 2, 1, 2, 1))
+    ld <- unique(bars(p)[c("PANEL", "xmin", "xmax")])
+    expect_equal(ld$xmin, c(-0.5, 0.5, 3.5, -0.5, 0.5))
+    expect_equal(ld$xmax, c(0.5, 3.5, 8.5, 0.5, 1.5))
 })
 
 test_that("plotStates places shares at numbers, dates and times", {
@@ -206,20 +226,18 @@ test_that("plotStates checks time.col", {
     twice <- visits[, c(1L, 1L, 2L)]
     expect_error(plotStates(twice, "state", "id", time.col = "visit"),
         "duplicated subject-time pairs")
-    # Subjects s1 to s3 have at least two samples, so no other warning.
-    some <- visits[, visits$id %in% c("s1", "s2", "s3")]
-    late <- some
+    late <- visits
     late$month[2L] <- NA
     expect_error(plotStates(late, "state", "id", time.col = "month"),
         "must not contain NA")
     late$visit <- as.character(late$visit)
     expect_error(plotStates(late, "state", "id", time.col = "visit"),
         "convert it to a factor")
-    expect_no_warning(plotStates(some, "state", "id", time.col = "visit",
+    expect_no_warning(plotStates(visits, "state", "id", time.col = "visit",
         layout = "bar"))
-    expect_warning(plotStates(some, "state", "id", time.col = "visit",
+    expect_warning(plotStates(visits, "state", "id", time.col = "visit",
         order.by = "cluster"), "without 'order.by'")
-    expect_warning(plotStates(some, "state", "id", time.col = "visit",
+    expect_warning(plotStates(visits, "state", "id", time.col = "visit",
         layout = "heatmap", order.by = "dominant"),
         "without 'layout' and 'order.by'")
 })

@@ -53,9 +53,13 @@
 #' With \code{time.col}, a bar shows the subjects with a state at that time:
 #' its share is their number in the state divided by the number written
 #' above the bar. Numbers that would overlap are left out. With
-#' \code{facet.by}, each panel has its own bars and numbers. A visit without
-#' any state stays blank. Bars at numeric times or dates reach halfway to the
-#' neighbouring times of their panel.
+#' \code{facet.by}, each panel has its own bars and numbers. Subjects with a
+#' single sample count at the time of that sample.
+#'
+#' With a factor of visits, a visit without any state stays blank. Bars at
+#' numeric times or dates reach halfway to the neighbouring times of their
+#' panel that have a state, so they leave no blanks, and with uneven times
+#' the middle of a bar, where its number is, is not its sampling time.
 #'
 #' The bars do not show who changed state. When subjects drop out or miss
 #' visits, the bars describe different subjects, and a share can change
@@ -98,18 +102,26 @@
 #' # Share of the persons in each enterotype on one day of each week
 #' tse <- temporalMicrobiome20
 #' tse$enterotype[tse$enterotype == "NA"] <- NA
-#' tse <- tse[, tse$day %in% seq(1, 36, by = 7)]
-#' tse$visit <- factor(tse$day)
-#' plotStates(tse, state.col = "enterotype", group = "person_id",
+#' weekly <- tse[, tse$day %in% seq(1, 36, by = 7)]
+#' weekly$visit <- factor(weekly$day)
+#' plotStates(weekly, state.col = "enterotype", group = "person_id",
 #'     time.col = "visit") +
 #'     ggplot2::labs(x = "Day", y = "Share of persons",
 #'         fill = "Enterotype")
 #'
-#' # Dominant genus at the first three samples of each subject, by sex
+#' # Uneven days as numbers: each bar reaches halfway to the next days
+#' uneven <- tse[, tse$day %in% c(1, 3, 7, 14, 28)]
+#' plotStates(uneven, state.col = "enterotype", group = "person_id",
+#'     time.col = "day") +
+#'     ggplot2::labs(x = "Day", y = "Share of persons",
+#'         fill = "Enterotype")
+#'
+#' # Dominant genus at the first three samples of each subject, by sex. Most
+#' # subjects have only one sample, so the first bars describe many more
+#' # subjects than the others.
 #' tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
 #' tse$visit <- ave(tse$time, tse$subject, FUN = rank)
-#' tse <- tse[, tse$visit <= 3 &
-#'     tse$subject %in% names(which(table(tse$subject) >= 2))]
+#' tse <- tse[, tse$visit <= 3 & !is.na(tse$sex)]
 #' tse$visit <- factor(tse$visit)
 #' plotStates(tse, state.col = "dominant", group = "subject",
 #'     facet.by = "sex", time.col = "visit") +
@@ -136,7 +148,7 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
         .require_column(x, state.col)
         .require_column(x, group)
         if (!is.null(time.col)) {
-            .check_longitudinal(x, time.col, group)
+            .check_state_times(x, time.col, group)
             if (length(unused) > 0L) {
                 warning("'time.col' draws one stacked bar per time, without ",
                     paste(unused, collapse = " and "), ".", call. = FALSE)
@@ -174,6 +186,18 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
         .plot_states(df, state.col, group, facet.by, layout, ...)
     }
 )
+
+# .check_longitudinal() without its warning about subjects with a single
+# sample: they count in the bar of their time like all others.
+.check_state_times <- function(x, time.col, group) {
+    withCallingHandlers(.check_longitudinal(x, time.col, group),
+        warning = function(w) {
+            if (grepl("subjects with a single sample", conditionMessage(w),
+                    fixed = TRUE)) {
+                invokeRestart("muffleWarning")
+            }
+        })
+}
 
 # One row per subject with its panel by, or NULL without panels.
 .subject_panels <- function(subject, by) {
