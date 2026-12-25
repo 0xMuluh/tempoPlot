@@ -237,6 +237,13 @@ test_that("arrows of the graph end at the edge of the states", {
         expect_gt(sqrt((ab$x1 - ba$x2)^2 + (ab$y1 - ba$y2)^2), 0.9)
         expect_gt(sqrt((ab$x2 - ba$x1)^2 + (ab$y2 - ba$y1)^2), 0.9)
     }
+    # Names stand 1 mm outside the radius of their state: A at the top, B at
+    # the lower right and C, without a point, at the lower left.
+    names <- layer_data(p, 3L)
+    expect_equal(names$dx, c(0, 1, -1) * unname(r + 1),
+        tolerance = 0.001)
+    expect_equal(names$dy, c(1, -0.5, -0.5) * unname(r + 1),
+        tolerance = 0.001)
     # Arguments of geom_curve() still apply.
     p <- plotTransitionMatrix(long, "state", "t", "id", layout = "graph",
         curvature = 0, colour = "red")
@@ -297,4 +304,7 @@ test_that("panels follow the levels of facet.by", {
     expect_message(p <- plotTransitionMatrix(toy, "state", "t", "id",
         as.relative = FALSE, facet.by = "arm"), "Removed 3 samples")
     expect_identical(sum(p$data$n), 1L)
+    toy$arm <- NA_character_
+    expect_error(suppressMessages(plotTransitionMatrix(toy, "state", "t",
+        "id", facet.by = "arm")), "a state and a value of 'arm'")
 })

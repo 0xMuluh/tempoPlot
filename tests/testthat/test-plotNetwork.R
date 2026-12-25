@@ -244,6 +244,14 @@ test_that("plotNetwork marks edges that change sign", {
     p <- plotNetwork(toy, "e", split.by = "t", diff = TRUE)
     expect_identical(levels(p$layers[[1L]]$data$.change), c("only t1",
         "only t2", "kept"))
+    # Zero has no sign: only b-c changes.
+    S4Vectors::metadata(toy)$z <- data.frame(
+        from = c("a", "b", "a"), to = c("b", "c", "c"),
+        weight = c(0, 0.1, -0.2, -0.2, -0.1, 0),
+        t = rep(c("t1", "t2"), each = 3L))
+    p <- plotNetwork(toy, "z", split.by = "t", diff = TRUE)
+    expect_identical(as.character(p$layers[[1L]]$data$.change),
+        c("kept", "sign changed", "kept"))
 })
 
 test_that("plotNetwork matrix has upright names and no grid", {
@@ -263,9 +271,70 @@ test_that("node names have a white halo", {
     names <- p$layers[[3L]]
     expect_identical(names$aes_params$bg.colour, "white")
     expect_identical(names$aes_params$bg.r, 0.15)
-    # Names of directed graphs leave 2.5 mm for the heads of the arrows;
-    # a point of size 1 has a radius of 0.375 mm.
-    space <- layer_data(p, 3L)$point.size
-    p <- plotNetwork(toy, "e", directed = TRUE)
-    expect_equal(layer_data(p, 3L)$point.size - space, rep(2.5 / 0.375, 3L))
+})
+
+test_that("names of directed networks keep off the arrows", {
+    skip_if_not_installed("igraph")
+    genus <- c(B = "Bacteroides vulgatus et rel.",
+        C = "Clostridium cellulosi et rel.",
+        F = "Faecalibacterium prausnitzii et rel.",
+        O = "Oscillospira guillermondii et rel.",
+        P = "Prevotella melaninogenica et rel.",
+        R = "Ruminococcus obeum et rel.",
+        S = "Subdoligranulum variable at rel.")
+    from <- c("B", "P", "F", "F", "B", "F", "R", "F", "O", "F", "S", "S",
+        "C", "F", "P")
+    to <- c("P", "B", "P", "B", "O", "R", "F", "O", "F", "S", "F", "C",
+        "S", "F", "P")
+    S4Vectors::metadata(toy)$m <- data.frame(from = genus[from],
+        to = genus[to], weight = c(3, 2, 2, 2, 2, 4, 2, 2, 2, 5, 6, 2, 2,
+        40, 20))
+    # Sides (mm) of the names on the first panel, width mm wide.
+    names_mm <- function(p, width) {
+        panel <- ggplot_build(p)$layout$panel_params[[1L]]
+        height <- width * diff(panel$y.range) / diff(panel$x.range)
+        grob <- layer_grob(p, length(p$layers))[[1L]]
+        grDevices::pdf(NULL)
+        on.exit(grDevices::dev.off())
+        grid::pushViewport(grid::viewport(width = grid::unit(width, "mm"),
+            height = grid::unit(height, "mm")))
+        text <- grid::makeContent(grob)$children
+        text <- text[grepl("^textrepelgrob[0-9]+$", names(text))]
+        side <- function(t, theta) {
+            c(grid::convertX(grid::grobX(t, theta), "mm", TRUE),
+                grid::convertY(grid::grobY(t, theta), "mm", TRUE))
+        }
+        do.call(rbind, lapply(text, function(t) {
+            data.frame(left = side(t, "west")[1L],
+                right = side(t, "east")[1L],
+                bottom = side(t, "south")[2L],
+                top = side(t, "north")[2L])
+        }))
+    }
+    # Text of 11 pt on a page and of 7 pt in a column
+    for (page in list(c(170, 11), c(85, 7))) {
+        old <- theme_set(theme_bw(page[2L]))
+        p <- plotNetwork(toy, "m", directed = TRUE)
+        a <- arrows_mm(p, page[1L])
+        box <- names_mm(p, page[1L])
+        again <- names_mm(p, page[1L])
+        theme_set(old)
+        expect_identical(nrow(box), 7L)
+        # Every drawing has the names at the same places.
+        expect_identical(box, again)
+        # From the tip of a head to its base, away from the node
+        r <- sqrt((a$x2 - a$to.x)^2 + (a$y2 - a$to.y)^2)
+        for (d in c(0, 1, 2) * page[2L] / 11) {
+            x <- a$to.x + (a$x2 - a$to.x) * (r + d) / r
+            y <- a$to.y + (a$y2 - a$to.y) * (r + d) / r
+            hidden <- outer(x, box$left, ">") & outer(x, box$right, "<") &
+                outer(y, box$bottom, ">") & outer(y, box$top, "<")
+            expect_false(any(hidden))
+        }
+    }
+    # A name has the same start in every panel.
+    p <- plotNetwork(toy, "e", split.by = "t", directed = TRUE)
+    names <- layer_data(p, 3L)
+    names <- split(names[c("x", "y", "label")], names$PANEL)
+    expect_equal(names[[1L]], names[[2L]], ignore_attr = TRUE)
 })

@@ -54,7 +54,9 @@
 #' matrix, or all grey when no weight is negative. Self-loops (\code{from}
 #' equal to \code{to}), such as staying in a state, are drawn as rings
 #' around their node, as wide as an edge of the same weight. Node names are
-#' drawn for up to 40 nodes.
+#' drawn for up to 40 nodes. Where there is room, they keep off the nodes
+#' and, with up to 40 directed edges, off the arrows; a grey line joins a
+#' name that is moved away to its node.
 #'
 #' The matrix shows interaction strengths, such as those of a generalised
 #' Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
@@ -107,15 +109,16 @@
 #'     p.col = "q") +
 #'     ggplot2::labs(fill = "correlation")
 #'
-#' # Moves between the dominant genera of consecutive samples, those seen
-#' # at least twice
+#' # Moves from one dominant genus to another between consecutive samples,
+#' # those seen at least twice
 #' tse <- mia::addDominant(hitchip1006, name = "dominant")
 #' cd <- as.data.frame(SummarizedExperiment::colData(tse))
 #' cd <- cd[order(cd$subject, cd$time), ]
 #' n <- nrow(cd)
-#' same <- cd$subject[-1] == cd$subject[-n]
-#' moves <- data.frame(from = cd$dominant[-n][same],
-#'     to = cd$dominant[-1][same], weight = 1)
+#' moved <- cd$subject[-1] == cd$subject[-n] &
+#'     cd$dominant[-1] != cd$dominant[-n]
+#' moves <- data.frame(from = cd$dominant[-n][moved],
+#'     to = cd$dominant[-1][moved], weight = 1)
 #' moves <- aggregate(weight ~ from + to, data = moves, FUN = sum)
 #' S4Vectors::metadata(tse)$moves <- moves[moves$weight > 1, ]
 #' plotNetwork(tse, edges = "moves", directed = TRUE) +
@@ -216,10 +219,11 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     i2 <- which(df$.split == lv[2L])
     in1 <- key %in% key[i1]
     in2 <- key %in% key[i2]
-    # The sign of each edge in the two levels; NA where it is absent.
-    neg1 <- df$weight[i1][match(key, key[i1])] < 0
-    neg2 <- df$weight[i2][match(key, key[i2])] < 0
-    turned <- (neg1 != neg2) %in% TRUE
+    # The sign of each edge in the two levels; NA where it is absent. A
+    # weight of zero has no sign to change.
+    sign1 <- sign(df$weight[i1][match(key, key[i1])])
+    sign2 <- sign(df$weight[i2][match(key, key[i2])])
+    turned <- (sign1 * sign2 < 0) %in% TRUE
     only <- paste("only", lv)
     df$.change <- ifelse(turned, "sign changed", ifelse(in1 & in2, "kept",
         ifelse(in1, only[1L], only[2L])))
@@ -297,14 +301,17 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     p <- p + geom_point(aes(x = .data$.x, y = .data$.y), data = pos,
         size = 2.5 * k, stroke = 0.5, colour = "grey20")
     if (nrow(pos) <= 40L) {
-        # Names keep off the nodes and the heads of the arrows at them.
-        pos$.space <- (pos$.radius + if (directed) 2.5 * k else 0) / 0.375
+        names <- .name_space(pos, df[!loop, , drop = FALSE], directed,
+            list(...)[["curvature"]] %||% 0.2, k)
+        # The seed gives the names the same places in every drawing.
         p <- p + geom_text_repel(aes(x = .data$.x, y = .data$.y,
-            label = .data$.node, point.size = .data$.space),
-            data = pos, size = .text_size(),
+            label = .data$.label, point.size = .data$.size),
+            data = names, nudge_x = names$.dx, nudge_y = names$.dy,
+            size = .text_size(), seed = 1,
             max.overlaps = Inf, max.iter = 1e5, box.padding = 0.15,
             bg.colour = "white", bg.r = 0.15,
-            segment.colour = "grey50")
+            segment.colour = "grey50",
+            min.segment.length = unit(1.5 * k, "mm"))
     }
     # Room for node names at the edges of the panels; with equal axes the
     # height sets the size, which leaves width.
@@ -337,6 +344,79 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     }
     do.call(if (directed) .geom_arrow else geom_segment,
         modifyList(args, list(...)))
+}
+
+# Data for the names of the nodes at pos: their labels, the size at which
+# geom_text_repel() keeps names off a point, and the move (.dx, .dy) from
+# the node to where a name starts. The arrows in df are rows without a
+# label, which names keep off as well; among more than 40 arrows there is no
+# room for that. The rows are the same in every panel, and so are the names.
+.name_space <- function(pos, df, directed, curvature, k) {
+    names <- data.frame(pos[c(".x", ".y")], .label = pos$.node,
+        .size = .repel_size(pos$.radius), .dx = 0, .dy = 0)
+    df <- df[!duplicated(df[c("from", "to")]), , drop = FALSE]
+    if (!directed || nrow(df) == 0L) {
+        return(names)
+    }
+    # Width and height of the panel in units of the data; see the scales.
+    extent <- c(diff(range(pos$.x)), diff(range(pos$.y))) * c(1.6, 1.3)
+    extent <- pmax(extent, max(extent) / 4)
+    ratio <- extent[1L] / extent[2L]
+    names$.size <- .repel_size(pos$.radius, ratio)
+    side <- .free_side(pos$.node, df, curvature)
+    names$.dx <- 0.04 * extent[1L] * cos(side)
+    names$.dy <- 0.04 * extent[1L] * sin(side)
+    if (nrow(df) > 40L) {
+        return(names)
+    }
+    # Points closer to each other than the height of a name, each as wide as
+    # the head of an arrow.
+    points <- .arrow_points(df, curvature, extent[1L] / 50)
+    rbind(names, data.frame(points, .label = "",
+        .size = .repel_size(1.2 * k, ratio), .dx = 0, .dy = 0))
+}
+
+# Size of a point that geom_text_repel() keeps names mm away from, on a panel
+# of this ratio of width to height. ggrepel (makeContent.textrepeltree) takes
+# 1/13 of a line of 14.4 pt for a size of 1, times a power of the ratio, as a
+# share of the width of the panel and uses the same share of the height.
+#' @importFrom ggplot2 .pt
+.repel_size <- function(mm, ratio = 1) {
+    if (ratio > 1) {
+        ratio <- ratio^(1 / (1.15 * ratio) - 1)
+    }
+    mm / (14.4 / .pt / 13 * ratio)
+}
+
+# Direction from each node in which its name has the most room between the
+# arrows of df: below or above the node if no arrow is within 60 degrees,
+# else the side or corner furthest from an arrow. Arrows leave and arrive
+# turned as in .GeomArrow.
+.free_side <- function(nodes, df, curvature) {
+    along <- atan2(df$.yend - df$.y, df$.xend - df$.x)
+    turn <- 2 * atan(curvature)
+    at <- c(df$from, df$to)
+    angle <- c(along - turn, along + turn + pi)
+    side <- c(-2, 2, 0, 4, 1, 3, -1, -3) * pi / 4
+    vapply(nodes, function(node) {
+        free <- vapply(side, function(s) {
+            min(pi / 3, acos(cos(s - angle[at == node])))
+        }, numeric(1L))
+        side[which.max(free)]
+    }, numeric(1L), USE.NAMES = FALSE)
+}
+
+# Points along the curved arrows of df, at most step apart.
+.arrow_points <- function(df, curvature, step) {
+    dx <- df$.xend - df$.x
+    dy <- df$.yend - df$.y
+    n <- pmax(ceiling(sqrt(dx^2 + dy^2) / step), 2)
+    i <- rep(seq_along(n), n - 1)
+    t <- sequence(n - 1) / n[i]
+    # Arrows bend to their right.
+    bend <- 2 * curvature * t * (1 - t)
+    data.frame(.x = df$.x[i] + t * dx[i] + bend * dy[i],
+        .y = df$.y[i] + t * dy[i] - bend * dx[i])
 }
 
 # Line widths of the values w on a linear scale over range, as

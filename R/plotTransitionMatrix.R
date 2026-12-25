@@ -30,7 +30,8 @@
 #'
 #' @param facet.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that splits the transitions into panels. Each
-#'   transition takes the value of its later sample.
+#'   transition takes the value of its later sample; a transition to a
+#'   sample without a value is left out.
 #'   (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Skips the transitions between
@@ -133,8 +134,9 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     i <- .next_in_subject(df[[group]], segment = df$.segment)
     i <- i[!is.na(state[i]) & !is.na(state[i + 1L]) & !is.na(df$.by[i + 1L])]
     if (length(i) == 0L) {
-        stop("No subject has two consecutive samples with a state.",
-            call. = FALSE)
+        stop("No subject has two consecutive samples with a state",
+            if (!is.null(facet.by)) paste0(" and a value of '", facet.by,
+                "'"), ".", call. = FALSE)
     }
     tr <- data.frame(
         from = factor(as.character(state[i]), levels = lv),
