@@ -432,7 +432,7 @@
     ev$.hjust <- ifelse(right, 1.05, -0.05)
     geom_text(aes(x = .data$.x, y = Inf, label = .data$label,
         hjust = .data$.hjust), data = ev, inherit.aes = FALSE, vjust = 1.5,
-        size = 3, colour = "grey30")
+        size = .text_size(), colour = "grey30")
 }
 
 # Sample-by-sample dissimilarity matrix stored by mia::addDissimilarity()

@@ -77,3 +77,37 @@ test_that("plotPartner draws own partners alone without other partners", {
     expect_identical(as.character(unique(df$.partner)), "own partner")
     expect_equal(df$.y, c(0.2, 0.3, 0.9, 0.5))
 })
+
+test_that("each other partner counts once, whatever its samples", {
+    # A third partner p3 with one sample, so that f1 has the other partners
+    # p2 (two samples) and p3.
+    ids <- c(colnames(toy), "f3a", "p3")
+    d3 <- matrix(0.5, 9L, 9L, dimnames = list(ids, ids))
+    d3[1:7, 1:7] <- d
+    d3["f1a", "p3"] <- d3["p3", "f1a"] <- 0.1
+    three <- SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 9L)),
+        colData = DataFrame(id = c(toy$id, "f3", "p3"),
+            t = c(toy$t, 1, NA), partner = c(toy$partner, "p3", NA)))
+    colnames(three) <- ids
+    S4Vectors::metadata(three)$d <- d3
+    df <- suppressWarnings(plotPartner(three, "d", "t", "id",
+        "partner"))$data
+    value <- df$.y[df$id == "f1" & df$t == 1 &
+        df$.partner == "other partners"]
+    # p2 is at (0.6 + 0.8) / 2, p3 at 0.1; over samples it would be 0.5.
+    expect_equal(value, 0.4)
+})
+
+test_that("plotPartner draws subjects on the box of their comparison", {
+    p <- plotPartner(toy, "d", "t", "id", "partner", layout = "box")
+    x_of <- function(ld, colour) {
+        lapply(split(round(as.numeric(ld$x), 6), ld[[colour]]),
+            function(x) sort(unique(x)))
+    }
+    box <- x_of(layer_data(p, 1L), "fill")
+    expect_length(box, 2L)
+    expect_length(unique(unlist(box)), 4L)
+    expect_equal(x_of(layer_data(p, 2L), "colour"), box)
+    expect_equal(x_of(layer_data(p, 3L), "colour"), box)
+})
