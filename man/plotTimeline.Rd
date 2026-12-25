@@ -110,7 +110,9 @@ tse <- tse[, tse$enterotype != "NA"]
 p <- plotTimeline(tse, time.col = "day", group = "person_id",
     subject = 820, y = "cell_count_per_gram", state.col = "enterotype",
     top = 6, max.gap = 1)
+p[[1]] <- p[[1]] + ggplot2::labs(fill = "Genus")
 p[[2]] <- p[[2]] + ggplot2::labs(y = "Cells per gram")
+p[[3]] <- p[[3]] + ggplot2::labs(fill = "Enterotype")
 p & ggplot2::labs(x = "Day")
 
 # A bioreactor of a defined community: species, butyrate, the dominant
@@ -121,10 +123,11 @@ events <- data.frame(
     start = c(0, 152, 432),
     end = c(24, NA, 436),
     label = c("batch", "Blautia added", "double dilution rate"))
-plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
+p <- plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
     subject = "Bioreactor A", y = "Butyrate", state.col = "dominant",
-    events = events, top = 8, layout = "area") &
-    ggplot2::labs(x = "Time (h)")
+    events = events, top = 8, layout = "area")
+p[[1]] <- p[[1]] + ggplot2::labs(fill = "Species")
+p & ggplot2::labs(x = "Time (h)")
 }
 \references{
 David LA, et al. (2014). Host lifestyle affects human microbiota on
