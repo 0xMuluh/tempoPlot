@@ -1,8 +1,9 @@
-#' Plot the share of samples of each subject in each state
+#' Plot the share of samples in each state, by subject or over time
 #'
 #' \code{plotStates()} draws, for each subject, the share of its samples in
 #' each state, such as a community state type, as a subject by state
-#' heatmap or as stacked bars.
+#' heatmap or as stacked bars. With \code{time.col}, it draws the share of
+#' the subjects in each state at each time.
 #'
 #' @param x a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 #'   object.
@@ -27,6 +28,14 @@
 #'   hierarchical clustering of their shares (\code{"cluster"}).
 #'   (Default: \code{"dominant"})
 #'
+#' @param time.col \code{Character scalar}. Specifies the column from
+#'   \code{colData(x)} that contains times: numeric, \code{Date},
+#'   \code{POSIXct} or, best, a factor of visits. If given, draws one
+#'   stacked bar of state shares per time, in time order, instead of one row
+#'   per subject; \code{layout} and \code{order.by} are then not used, with
+#'   a warning. Each subject has at most one sample per time.
+#'   (Default: \code{NULL})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_tile]{geom_tile}} or
 #'   \code{\link[ggplot2:geom_col]{geom_col}}.
@@ -40,6 +49,18 @@
 #' community state type frequencies of Gajer et al. (2012), clustered into
 #' community classes, and the bars those of DiGiulio et al. (2015), split
 #' by pregnancy outcome.
+#'
+#' With \code{time.col}, a bar shows the subjects with a state at that time:
+#' its share is their number in the state divided by the number written
+#' above the bar. Numbers that would overlap are left out. With
+#' \code{facet.by}, each panel has its own bars and numbers. A visit without
+#' any state stays blank. Bars at numeric times or dates reach halfway to the
+#' neighbouring times of their panel.
+#'
+#' The bars do not show who changed state. When subjects drop out or miss
+#' visits, the bars describe different subjects, and a share can change
+#' although nobody changed state. \code{\link{plotAlluvial}} follows the
+#' subjects from visit to visit.
 #'
 #' @references
 #' Gajer P, et al. (2012). Temporal dynamics of the human vaginal
@@ -73,6 +94,27 @@
 #'     facet.by = "sex", layout = "bar", order.by = "cluster") +
 #'     ggplot2::labs(x = "Share of samples", y = "Subject",
 #'         fill = "Dominant genus")
+#'
+#' # Share of the persons in each enterotype on one day of each week
+#' tse <- temporalMicrobiome20
+#' tse$enterotype[tse$enterotype == "NA"] <- NA
+#' tse <- tse[, tse$day %in% seq(1, 36, by = 7)]
+#' tse$visit <- factor(tse$day)
+#' plotStates(tse, state.col = "enterotype", group = "person_id",
+#'     time.col = "visit") +
+#'     ggplot2::labs(x = "Day", y = "Share of persons",
+#'         fill = "Enterotype")
+#'
+#' # Dominant genus at the first three samples of each subject, by sex
+#' tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
+#' tse$visit <- ave(tse$time, tse$subject, FUN = rank)
+#' tse <- tse[, tse$visit <= 3 &
+#'     tse$subject %in% names(which(table(tse$subject) >= 2))]
+#' tse$visit <- factor(tse$visit)
+#' plotStates(tse, state.col = "dominant", group = "subject",
+#'     facet.by = "sex", time.col = "visit") +
+#'     ggplot2::labs(x = "Sample", y = "Share of subjects",
+#'         fill = "Dominant genus")
 NULL
 
 #' @rdname plotStates
@@ -82,7 +124,9 @@ NULL
 setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
     function(x, state.col, group, facet.by = NULL,
             layout = c("heatmap", "bar"),
-            order.by = c("dominant", "cluster"), ...) {
+            order.by = c("dominant", "cluster"), time.col = NULL, ...) {
+        unused <- c(if (!missing(layout) && !identical(layout, "bar"))
+            "'layout'", if (!missing(order.by)) "'order.by'")
         layout <- match.arg(layout)
         order.by <- match.arg(order.by)
         # Else it would go to the geom, and the panels would be missing.
@@ -91,9 +135,17 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
         }
         .require_column(x, state.col)
         .require_column(x, group)
+        if (!is.null(time.col)) {
+            .check_longitudinal(x, time.col, group)
+            if (length(unused) > 0L) {
+                warning("'time.col' draws one stacked bar per time, without ",
+                    paste(unused, collapse = " and "), ".", call. = FALSE)
+            }
+        }
 
         state <- colData(x)[[state.col]]
         keep <- !is.na(state)
+        by <- NULL
         if (!is.null(facet.by)) {
             by <- .group_factor(x, facet.by, "facet.by")
             keep <- keep & !is.na(by)
@@ -102,24 +154,57 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
             stop("No sample has a state.", call. = FALSE)
         }
         subject <- as.character(colData(x)[[group]])[keep]
-        share <- prop.table(table(subject, factor(as.character(state[keep]),
-            levels = .state_levels(state[keep]))), 1L)
+        state <- factor(as.character(state[keep]),
+            levels = .state_levels(state[keep]))
+        by <- by[keep]
+        pairs <- .subject_panels(subject, by)
+        if (!is.null(time.col)) {
+            df <- .states_at_times(state, colData(x)[[time.col]][keep], by)
+            return(.plot_states_at_times(df, state.col, time.col, ...))
+        }
+        share <- prop.table(table(subject, state), 1L)
         df <- as.data.frame(share)
         names(df) <- c(".subject", ".state", ".share")
         # The first subject at the top.
         df$.subject <- factor(df$.subject,
             levels = rev(.order_subjects(share, order.by)))
         if (!is.null(facet.by)) {
-            pairs <- unique(data.frame(subject, by = by[keep]))
-            if (anyDuplicated(pairs$subject)) {
-                stop("'facet.by' must be constant within subjects.",
-                    call. = FALSE)
-            }
             df$.by <- pairs$by[match(df$.subject, pairs$subject)]
         }
         .plot_states(df, state.col, group, facet.by, layout, ...)
     }
 )
+
+# One row per subject with its panel by, or NULL without panels.
+.subject_panels <- function(subject, by) {
+    if (is.null(by)) {
+        return(NULL)
+    }
+    pairs <- unique(data.frame(subject, by))
+    if (anyDuplicated(pairs$subject)) {
+        stop("'facet.by' must be constant within subjects.", call. = FALSE)
+    }
+    pairs
+}
+
+# Share of the samples in each state (.value) at each time (.time) of each
+# panel (.by, if given), and the number of samples (.n) that it is a share
+# of. All three arguments have one value per sample, without NA.
+.states_at_times <- function(state, time, by = NULL) {
+    .single_sample_means(time, by, "the shares")
+    key <- paste(by, .time_numeric(time), sep = "\r")
+    first <- which(!duplicated(key))
+    count <- table(state, factor(key, levels = key[first]))
+    i <- rep(first, each = nrow(count))
+    df <- data.frame(.time = time[i],
+        .feature = factor(rownames(count), levels = rownames(count)),
+        .value = as.vector(prop.table(count, 2L)),
+        .n = rep(as.vector(colSums(count)), each = nrow(count)))
+    if (!is.null(by)) {
+        df$.by <- by[i]
+    }
+    df[df$.value > 0, , drop = FALSE]
+}
 
 # Levels of a state column in the order of .levels_of(), with "Other", the
 # rest of the taxa, last.
@@ -177,4 +262,26 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
             space = "free_y")
     }
     p
+}
+
+# Stacked bars of the shares of .states_at_times(), the first state on top,
+# with the number of subjects above each bar.
+#' @importFrom ggplot2 aes .data geom_text labs scale_y_continuous expansion
+.plot_states_at_times <- function(df, state.col, time.col, ...) {
+    panel <- if (".by" %in% names(df)) ".by"
+    n <- df[!duplicated(df[c(".time", panel)]), , drop = FALSE]
+    n$.x <- n$.time
+    if (!is.factor(n$.time) && !"width" %in% ...names()) {
+        # The middle of the bar, which is not always its time.
+        n$.x <- .bar_edges(n$.time, if (!is.null(panel)) n$.by)$.mid
+    }
+    .plot_composition(df, ".time", panel, "bar", NULL, "share of subjects",
+            grey = .state_greys(), ...) +
+        geom_text(aes(x = .data$.x, y = 1, label = .data$.n), data = n,
+            inherit.aes = FALSE, vjust = -0.5, size = .text_size(),
+            colour = "grey30", check_overlap = TRUE) +
+        # Room for the numbers.
+        scale_y_continuous(expand = expansion(mult = c(0.02, 0.12))) +
+        labs(x = time.col, fill = state.col,
+            subtitle = "Above the bars: number of subjects")
 }

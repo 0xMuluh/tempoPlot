@@ -87,3 +87,137 @@ test_that("plotStates keeps the order of facet.by and reports NA", {
     expect_identical(levels(p$data$.by), c("y", "x"))
     expect_false("s1" %in% p$data$.subject)
 })
+
+# Five subjects at visits 1, 2 and 4 of four. v1: A, A, B, B and a missing
+# state; v2: A, B, B (s4 and s5 have no sample); v4: s1 A.
+visits <- SummarizedExperiment(
+    assays = list(counts = matrix(0, 1L, 9L)),
+    colData = DataFrame(
+        id = c("s1", "s2", "s3", "s4", "s5", "s1", "s2", "s3", "s1"),
+        state = c("A", "A", "B", "B", NA, "A", "B", "B", "A"),
+        arm = c("x", "x", "y", "y", "y", "x", "x", "y", "x"),
+        month = c(0, 0, 0, 0, 0, 1, 1, 1, 6)))
+visits$visit <- factor(c("v1", "v2", "v4")[match(visits$month, c(0, 1, 6))],
+    levels = c("v1", "v2", "v3", "v4"))
+at_visits <- function(x = visits, ...) {
+    suppressWarnings(plotStates(x, "state", "id", ...))
+}
+# Upper edges, colours and x positions of the bars, and the numbers above.
+bars <- function(p) {
+    ld <- layer_data(p, 1L)
+    ld[order(ld$PANEL, ld$x, -ld$ymax), ]
+}
+
+test_that("plotStates shares the subjects at each time", {
+    p <- at_visits(time.col = "visit")
+    ld <- bars(p)
+    # 2 of 4 in A at v1, 1 of 3 at v2, 1 of 1 at v4; A is on top.
+    expect_equal(as.numeric(ld$x), c(1, 1, 2, 2, 4))
+    expect_equal(ld$ymax - ld$ymin, c(2 / 4, 2 / 4, 1 / 3, 2 / 3, 1))
+    expect_identical(as.vector(ld$fill), .okabe_ito[c(1, 2, 1, 2, 1)])
+    expect_equal(ld$ymax, c(1, 0.5, 1, 2 / 3, 1))
+    # The subject without a state at v1 is not counted.
+    n <- layer_data(p, 2L)
+    expect_equal(n$label[order(n$x)], c(4, 3, 1))
+    expect_equal(unique(n$y), 1)
+    # The visit without samples keeps its place.
+    expect_identical(ggplot_build(p)$layout$panel_params[[1L]]$x$get_labels(),
+        c("v1", "v2", "v3", "v4"))
+    expect_identical(p$labels$y, "share of subjects")
+    expect_identical(p$labels$x, "visit")
+    expect_identical(p$labels$fill, "state")
+    expect_match(p$labels$subtitle, "number of subjects")
+})
+
+test_that("plotStates counts the subjects at each time by panel", {
+    visits$arm <- factor(visits$arm, levels = c("y", "x"))
+    p <- at_visits(facet.by = "arm", time.col = "visit")
+    expect_s3_class(p$facet, "FacetWrap")
+    n <- layer_data(p, 2L)
+    n <- n[order(n$PANEL, n$x), ]
+    # y: two at v1 (s5 has no state) and one at v2; x: two, two and one.
+    expect_equal(n$label, c(2, 1, 2, 2, 1))
+    expect_equal(as.integer(n$PANEL), c(1, 1, 2, 2, 2))
+    ld <- bars(p)
+    expect_equal(ld$ymax - ld$ymin, c(1, 1, 1, 0.5, 0.5, 1))
+    visits$arm[1L] <- NA
+    expect_message(p <- at_visits(visits, facet.by = "arm",
+        time.col = "visit"), "Removed 1 samples with a missing 'arm'")
+    expect_equal(sum(layer_data(p, 2L)$label), 7)
+    visits$arm[1L] <- "y"
+    expect_error(at_visits(visits, facet.by = "arm", time.col = "visit"),
+        "constant within subjects")
+})
+
+test_that("plotStates places shares at numbers, dates and times", {
+    # Bars reach halfway to the times 0, 1 and 6 next to them.
+    p <- at_visits(time.col = "month")
+    ld <- unique(bars(p)[c("xmin", "xmax")])
+    expect_equal(ld$xmin, c(-0.5, 0.5, 3.5))
+    expect_equal(ld$xmax, c(0.5, 3.5, 8.5))
+    # The number is above the middle of its bar.
+    expect_equal(sort(layer_data(p, 2L)$x), c(0, 2, 6))
+    p <- at_visits(time.col = "month", width = 0.8)
+    expect_equal(sort(layer_data(p, 2L)$x), c(0, 1, 6))
+    expect_equal(unique(bars(p)$xmin), c(-0.4, 0.6, 5.6))
+    visits$date <- as.Date("2020-01-01") + visits$month
+    p <- at_visits(visits, time.col = "date")
+    expect_s3_class(p$data$.time, "Date")
+    first <- as.numeric(as.Date("2020-01-01"))
+    expect_equal(unique(bars(p)$xmin), first + c(-0.5, 0.5, 3.5))
+    visits$hour <- as.POSIXct("2020-01-01", tz = "UTC") +
+        3600 * visits$month
+    p <- at_visits(visits, time.col = "hour")
+    first <- as.numeric(as.POSIXct("2020-01-01", tz = "UTC"))
+    expect_equal(unique(bars(p)$xmin), first + 3600 * c(-0.5, 0.5, 3.5))
+})
+
+test_that("plotStates draws one visit and one subject over time", {
+    p <- at_visits(visits[, visits$month == 0], time.col = "month")
+    ld <- bars(p)
+    expect_equal(ld$ymax - ld$ymin, c(0.5, 0.5))
+    expect_equal(layer_data(p, 2L)$label, 4)
+    expect_warning(p <- plotStates(visits[, visits$id == "s1"], "state",
+        "id", time.col = "month"), "Most times have a single sample")
+    expect_equal(layer_data(p, 2L)$label, c(1, 1, 1))
+    # A visit where nobody has a state stays blank.
+    visits$state[visits$visit == "v2"] <- NA
+    p <- at_visits(visits, time.col = "visit")
+    expect_equal(sort(as.numeric(layer_data(p, 2L)$x)), c(1, 4))
+})
+
+test_that("plotStates keeps state levels and greys over time", {
+    visits$state[c(1L, 6L)] <- "Other"
+    visits$state <- factor(visits$state, levels = c("Other", "B", "A"))
+    p <- at_visits(visits, time.col = "visit")
+    key <- get_guide_data(p, "fill")
+    expect_identical(key$.label, c("B", "A", "Other"))
+    expect_identical(key$fill, c(.okabe_ito[1:2], "grey75"))
+    # Other is at the bottom of the bar.
+    ld <- bars(p)
+    expect_identical(as.vector(ld$fill[ld$x == 1 & ld$ymin == 0]), "grey75")
+})
+
+test_that("plotStates checks time.col", {
+    expect_error(plotStates(visits, "state", "id", time.col = "none"),
+        "'time.col' must be one column name")
+    twice <- visits[, c(1L, 1L, 2L)]
+    expect_error(plotStates(twice, "state", "id", time.col = "visit"),
+        "duplicated subject-time pairs")
+    # Subjects s1 to s3 have at least two samples, so no other warning.
+    some <- visits[, visits$id %in% c("s1", "s2", "s3")]
+    late <- some
+    late$month[2L] <- NA
+    expect_error(plotStates(late, "state", "id", time.col = "month"),
+        "must not contain NA")
+    late$visit <- as.character(late$visit)
+    expect_error(plotStates(late, "state", "id", time.col = "visit"),
+        "convert it to a factor")
+    expect_no_warning(plotStates(some, "state", "id", time.col = "visit",
+        layout = "bar"))
+    expect_warning(plotStates(some, "state", "id", time.col = "visit",
+        order.by = "cluster"), "without 'order.by'")
+    expect_warning(plotStates(some, "state", "id", time.col = "visit",
+        layout = "heatmap", order.by = "dominant"),
+        "without 'layout' and 'order.by'")
+})

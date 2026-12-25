@@ -254,3 +254,98 @@ test_that("plotTiles warns that group.by needs level = 'group'", {
         "only with level = \"group\"")
     expect_no_warning(plotTiles(toy, "t", "id"))
 })
+
+# Peaks in s1: late at 3, early at 1, big and small at 2, flat never.
+peaks <- SummarizedExperiment(
+    assays = list(counts = matrix(c(
+        1, 2, 9,   9, 1, 1,
+        5, 1, 1,   0, 0, 7,
+        2, 8, 3,   0, 0, 0,
+        1, 3, 1,   1, 1, 3,
+        4, 4, 4,   1, 9, 1), 5L, byrow = TRUE,
+        dimnames = list(c("late", "early", "big", "small", "flat"), NULL))),
+    colData = DataFrame(id = rep(c("s1", "s2"), each = 3L),
+        t = rep(1:3, 2L), arm = rep(c("x", "y"), each = 3L)))
+top_down <- function(p) rev(levels(p$data$.feature))
+
+test_that("plotTiles orders features by their peak in the first panel", {
+    p <- plotTiles(peaks, "t", "id", order.by = "peak")
+    # big and small peak together; the mean of big is larger. flat has no
+    # peak in s1, whatever it does in s2.
+    expect_identical(top_down(p), c("early", "big", "small", "late",
+        "flat"))
+    # The y positions of both panels follow this order.
+    ld <- layer_data(p)
+    y <- tapply(as.numeric(ld$y), list(p$data$.feature, ld$PANEL), unique)
+    expect_equal(y[c("flat", "late", "small", "big", "early"), ],
+        cbind(1:5, 1:5), ignore_attr = TRUE)
+    # s2 alone: late at 1, flat at 2, early (mean 7 / 3) and small (5 / 3)
+    # at 3, big never.
+    p <- plotTiles(peaks[, peaks$id == "s2"], "t", order.by = "peak")
+    expect_identical(top_down(p), c("late", "flat", "early", "small",
+        "big"))
+    # The default order stays.
+    expect_identical(levels(plotTiles(peaks, "t", "id")$data$.feature),
+        levels(plotTiles(peaks, "t", "id", order.by = "mean")$data$.feature))
+})
+
+test_that("plotTiles takes the first of tied peaks and skips NA", {
+    # early is also 5 at time 3, and still peaks at time 1.
+    assay(peaks)["early", 3L] <- 5
+    # Without its value at 3, late peaks at 2, with a mean below small.
+    assay(peaks)["late", 3:6] <- c(NA, 0, 0, 0)
+    # small has no value in s1.
+    assay(peaks)["small", 1:3] <- NA
+    p <- plotTiles(peaks, "t", "id", order.by = "peak")
+    expect_identical(top_down(p)[1:3], c("early", "big", "late"))
+    expect_setequal(top_down(p)[4:5], c("small", "flat"))
+})
+
+test_that("plotTiles orders by peak in the first level of group.by", {
+    peaks$visit <- factor(peaks$t)
+    p <- plotTiles(peaks, "visit", "id", level = "group", group.by = "arm",
+        order.by = "peak")
+    expect_identical(top_down(p)[1L], "early")
+    peaks$arm <- factor(peaks$arm, levels = c("none", "y", "x"))
+    p <- plotTiles(peaks, "visit", "id", level = "group", group.by = "arm",
+        order.by = "peak")
+    expect_identical(top_down(p), c("late", "flat", "early", "small",
+        "big"))
+    # The means of both subjects: late 5, 1.5, 5; early 2.5, 0.5, 4;
+    # big 1, 4, 1.5; small 1, 2, 2; flat 2.5, 6.5, 2.5.
+    p <- plotTiles(peaks, "visit", "id", level = "group", order.by = "peak")
+    expect_identical(top_down(p), c("late", "flat", "big", "small",
+        "early"))
+})
+
+test_that("plotTiles orders by peak with visits, dates and one time", {
+    peaks$visit <- factor(c("w1", "w2", "w10")[peaks$t],
+        levels = c("w1", "w2", "w10"))
+    peaks$day <- as.Date("2020-01-01") + peaks$t
+    order <- c("early", "big", "small", "late", "flat")
+    for (time in c("visit", "day")) {
+        p <- plotTiles(peaks, time, "id", order.by = "peak")
+        expect_identical(top_down(p), order)
+    }
+    # One time has no peaks, which leaves the order of the means.
+    one <- peaks[, 1L]
+    expect_identical(plotTiles(one, "t", order.by = "peak")$data$.feature,
+        plotTiles(one, "t")$data$.feature)
+})
+
+test_that("plotTiles orders the effects of a results table by peak", {
+    res <- data.frame(feature = rep(c("a", "b", "c"), each = 3),
+        t = rep(1:3, 3), lfc = c(-3, -2, -1, 0, 2, 1, 4, 0, 0))
+    p <- plotTiles(res, "t", effect = "lfc", order.by = "peak")
+    # The largest value, not the largest absolute one: a peaks at 3.
+    expect_identical(top_down(p), c("c", "b", "a"))
+    # A feature that is not in the first panel comes last.
+    two <- rbind(cbind(res, id = "s1"),
+        data.frame(feature = "d", t = 1:3, lfc = c(9, 0, 0), id = "s2"))
+    p <- plotTiles(two, "t", effect = "lfc", group = "id",
+        order.by = "peak")
+    expect_identical(top_down(p), c("c", "b", "a", "d"))
+    res$strain <- "x"
+    expect_error(plotTiles(res, "t", effect = "strain", order.by = "peak"),
+        "needs a numeric 'effect'")
+})

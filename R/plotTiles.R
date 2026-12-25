@@ -61,7 +61,10 @@
 #'   larger means towards the top. For a categorical
 #'   effect, \code{"mean"} puts the features with the most cells with a
 #'   value at the top, and clustering counts the cells where two features
-#'   differ. (Default: \code{"mean"})
+#'   differ. \code{"peak"} puts the features that peak first at the top: they
+#'   are sorted by the time of their largest plotted value in the first
+#'   panel, and all panels keep this order. It needs numeric values.
+#'   (Default: \code{"mean"})
 #'
 #' @param level \code{Character scalar}. Draws one panel per subject
 #'   (\code{"subject"}) or averages the subjects of each \code{group.by}
@@ -95,6 +98,20 @@
 #' rare features. Compare presence between samples of similar sequencing
 #' depth, for example after \code{mia::rarefyAssay()}.
 #'
+#' With \code{order.by = "peak"}, a feature that reaches its largest value at
+#' several times counts at the first of them. Features that peak at the same
+#' time are sorted by their mean plotted value, larger ones higher. Features
+#' whose values in the first panel are all equal or missing have no peak and
+#' come last. With \code{level = "group"}, the values are the means of the
+#' groups, and the first level of \code{group.by} is the first panel.
+#'
+#' Sorting by peak gives a diagonal even from noise, because every feature is
+#' largest at some time. The panel that sets the order is therefore no
+#' evidence that features follow each other; only the other panels can show
+#' whether the order holds. To compare the timing of rare and common
+#' features, plot an assay in which each feature is standardised, as in the
+#' example.
+#'
 #' A categorical effect draws maps such as the strain of each species in
 #' the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 #' \doi{10.1016/j.chom.2018.06.005}).
@@ -117,6 +134,15 @@
 #'     assay.type = "relabundance", value = "change",
 #'     order.by = "cluster", level = "group") +
 #'     ggplot2::labs(x = "Time (h)", fill = "Change in relative abundance")
+#'
+#' # Species in the order of their peaks in the first bioreactor, each
+#' # standardised to mean 0 and standard deviation 1. Do the other two
+#' # bioreactors keep the order?
+#' tse <- mia::transformAssay(tse, assay.type = "relabundance",
+#'     method = "standardize", MARGIN = "rows", name = "z")
+#' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
+#'     assay.type = "z", order.by = "peak") +
+#'     ggplot2::labs(x = "Time (h)", fill = "Standardised abundance")
 #'
 #' # Clr difference between men and women at each visit, with Wilcoxon
 #' # q-values below 0.05 marked
@@ -172,7 +198,7 @@ setMethod("plotTiles", signature = c(x = "SummarizedExperiment"),
     function(x, time.col, group = NULL, assay.type = "counts",
             features = NULL, top = 20,
             value = c("raw", "change", "occupancy"), detection = 0,
-            order.by = c("mean", "cluster"),
+            order.by = c("mean", "cluster", "peak"),
             level = c("subject", "group"), group.by = NULL, max.gap = NULL,
             ...) {
         value <- match.arg(value)
@@ -199,7 +225,7 @@ setMethod("plotTiles", signature = c(x = "SummarizedExperiment"),
 #' @export
 setMethod("plotTiles", signature = c(x = "data.frame"),
     function(x, time.col, effect, p.col = NULL, threshold = 0.05,
-            features = NULL, top = 20, order.by = c("mean", "cluster"),
+            features = NULL, top = 20, order.by = c("mean", "cluster", "peak"),
             feature.col = "feature", group = NULL, max.gap = NULL, ...) {
         order.by <- match.arg(order.by)
         .check_effects(x, time.col, effect, p.col, threshold, feature.col,
@@ -270,7 +296,9 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
 # order of a hierarchical clustering of the feature profiles, whose branches
 # are turned so that larger means come later. Categories count instead:
 # cells with a value, or as one indicator column per cell and category, so
-# that the distance grows with the cells that differ.
+# that the distance grows with the cells that differ. By "peak", the first
+# to peak is on top, then the larger mean; features without a peak are at
+# the bottom.
 #' @importFrom stats as.dendrogram dist hclust order.dendrogram reorder
 .order_features <- function(df, order.by) {
     num <- is.numeric(df$.value)
@@ -278,6 +306,14 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
         tapply(!is.na(df$.value), df$.feature, sum)
     if (order.by == "mean") {
         return(names(sort(m, na.last = FALSE)))
+    }
+    if (order.by == "peak") {
+        if (!num) {
+            stop("order.by = \"peak\" needs a numeric 'effect'.",
+                call. = FALSE)
+        }
+        peak <- .peak_times(df)[names(m)]
+        return(names(m)[order(-peak, m, na.last = FALSE)])
     }
     key <- paste(df$.panel, df$.time)
     wide <- if (num) tapply(df$.value, list(df$.feature, key), mean) else
@@ -291,6 +327,18 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
     weight[is.na(weight)] <- 0
     tree <- reorder(as.dendrogram(hclust(dist(wide))), weight, mean)
     rownames(wide)[order.dendrogram(tree)]
+}
+
+# Time of the largest value of each feature in the first panel, the first
+# such time in a tie; NA for features with equal or missing values there.
+.peak_times <- function(df) {
+    first <- df$.panel %in% .levels_of(df$.panel)[1L] & !is.na(df$.value)
+    df <- df[first, , drop = FALSE]
+    df <- df[order(df$.time), , drop = FALSE]
+    vapply(split(df, as.character(df$.feature)), function(d) {
+        if (min(d$.value) == max(d$.value)) NA_real_ else
+            as.numeric(d$.time[which.max(d$.value)])
+    }, numeric(1))
 }
 
 # Tile centre and width of each time within each panel, for the times of
