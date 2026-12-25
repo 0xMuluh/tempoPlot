@@ -402,13 +402,13 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     if (labelled && (!is.null(bands) || !on.rows)) {
         res <- c(res, list(labs(linetype = "event"),
             scale_linetype_discrete(limits = labels, na.value = "solid",
-                guide = .guide_names(order = 100)))
+                guide = .guide_names(order = 100))))
     }
     if (labelled && on.rows) {
         res <- c(res, list(labs(shape = "event"),
             scale_shape_manual(limits = labels, na.value = 25,
                 values = c(25, 23, 22, 24, 8, 4, 3, 7, 9, 10, 12, 13, 14, 11),
-                guide = .guide_names(order = 100)))
+                guide = .guide_names(order = 100))))
     }
     res
 }
