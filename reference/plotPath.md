@@ -96,12 +96,16 @@ plotPath(x, ..., experiment = 1L)
 - colour.by:
 
   `Character scalar`. Specifies the column from `colData(x)` that
-  colours the paths. (Default: `NULL`)
+  colours the paths. If `NULL`, paths with `centroids` have the colours
+  of `group.by`. (Default: `NULL`)
 
 - group.by:
 
   `Character scalar`. Specifies the column from `colData(x)` that groups
-  subjects for `centroids`. (Default: `NULL`)
+  subjects for `centroids`, which it requires. The mean paths have the
+  colours of the groups, or are black with a line type per group when
+  `colour.by` is another column. Samples without a group are left out of
+  all paths, with a message. (Default: `NULL`)
 
 - centroids:
 
@@ -112,8 +116,9 @@ plotPath(x, ..., experiment = 1L)
 - field:
 
   `Integer scalar`. Draws the mean movement to the next sample from each
-  cell of a `field` by `field` grid as an arrow. If `NULL`, draws no
-  field. (Default: `NULL`)
+  cell of a `field` by `field` grid as an arrow, which starts at the
+  mean position of the samples that move. If `NULL`, draws no field.
+  (Default: `NULL`)
 
 - lag:
 
@@ -152,18 +157,34 @@ alone is enough. Points near the identity line of a lag plot change
 little over `lag` samples. Ordinations and lag plots have equal axis
 scales.
 
+The axis titles of an ordination give the percentage of variance of each
+component when `reducedDim(x, dimred)` has an attribute `percentVar`, as
+from
+[`scater::runPCA()`](https://rdrr.io/pkg/BiocSingular/man/runPCA.html),
+or `eig`, as from
+[`mia::addMDS()`](https://microbiome.github.io/mia/reference/addMDS.html):
+the eigenvalue as a share of the sum of the positive eigenvalues. The
+attributes are lost when samples are selected after the ordination.
+
+The arrows of a `field` tend to point to the middle of the samples even
+when subjects only vary at random around a stable state: an extreme
+sample is usually followed by a less extreme one (regression to the
+mean). Arrows to the middle alone are therefore no sign of attraction,
+and an arrow from few samples may show the path of one subject.
+
 ## Examples
 
 ``` r
 data("hitchip1006", package = "miaTime")
-tse <- hitchip1006
+cohort <- mia::transformAssay(hitchip1006, method = "relabundance")
 # Some profiles are stored twice; keep the first copy
-tse <- tse[, !duplicated(t(SummarizedExperiment::assay(tse, "counts")))]
-# Subjects sampled five times
-tse <- tse[, tse$subject %in% names(which(table(tse$subject) == 5))]
+counts <- SummarizedExperiment::assay(cohort, "counts")
+cohort <- cohort[, !duplicated(t(counts))]
+samples <- table(cohort$subject)
 
-# Paths of subjects in a PCoA of Bray-Curtis dissimilarities
-tse <- mia::transformAssay(tse, method = "relabundance")
+# Paths of the subjects sampled five times in a PCoA of Bray-Curtis
+# dissimilarities
+tse <- cohort[, cohort$subject %in% names(which(samples == 5))]
 tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
     name = "PCoA")
 plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
@@ -182,12 +203,8 @@ plotPath(tse, time.col = "time", group = "subject",
     assay.type = "relabundance", colour.by = "subject")
 
 
-# Mean movement over a 6 x 6 grid of the PCoA
-plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
-    field = 6, arrows = FALSE)
-
-
-# Mean path per visit and sex
+# Mean path per visit and sex; only one of the five subjects is male, so
+# that mean path is his own
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
     group.by = "sex", centroids = TRUE)
@@ -196,4 +213,13 @@ plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
 # Diversity against diversity at the next sample
 plotPath(tse, time.col = "time", group = "subject", x.var = "diversity",
     lag = 1)
+
+
+# Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled
+# at least twice, with fainter paths behind the arrows
+tse <- cohort[, cohort$subject %in% names(which(samples > 1))]
+tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
+    name = "PCoA")
+plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
+    field = 6, arrows = FALSE, alpha = 0.1)
 ```

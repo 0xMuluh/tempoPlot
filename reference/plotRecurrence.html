@@ -11,7 +11,7 @@ draws a recurrence plot: the pairs of samples closer than the threshold."></head
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.78</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.82</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -118,7 +118,9 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Each sample covers the time from halfway to its previous sample to
 halfway to its next one, so the axes keep the spacing of the sampling
-times. Visits are evenly spaced.</p>
+times. Visits are evenly spaced. The pairs of a sample with itself are
+grey: their dissimilarity is zero by definition, so they are neither
+recurrences nor part of the colour scale.</p>
     </div>
 
     <div class="section level2">
@@ -128,13 +130,16 @@ times. Visits are evenly spaced.</p>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">addDissimilarity</a></span><span class="op">(</span><span class="va">minimalgut</span>, method <span class="op">=</span> <span class="st">"bray"</span>,</span></span>
 <span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"counts"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotRecurrence</span><span class="op">(</span><span class="va">tse</span>, dissimilarity <span class="op">=</span> <span class="st">"bray"</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Bray-Curtis"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotRecurrence-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Pairs of samples within a Bray-Curtis dissimilarity of 0.2</span></span></span>
 <span class="r-in"><span><span class="fu">plotRecurrence</span><span class="op">(</span><span class="va">tse</span>, dissimilarity <span class="op">=</span> <span class="st">"bray"</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>,</span></span>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, subjects <span class="op">=</span> <span class="st">"Bioreactor A"</span>,</span></span>
-<span class="r-in"><span>    threshold <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    threshold <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Time (h)"</span>,</span></span>
+<span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Bray-Curtis dissimilarity of at most 0.2"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotRecurrence-2.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

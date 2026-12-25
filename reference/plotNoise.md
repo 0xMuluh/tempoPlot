@@ -11,7 +11,15 @@ subject.
 plotNoise(x, ...)
 
 # S4 method for class 'SummarizedExperiment'
-plotNoise(x, time.col, group = NULL, assay.type = "counts", ...)
+plotNoise(
+  x,
+  time.col,
+  group = NULL,
+  assay.type = "counts",
+  features = NULL,
+  top = NULL,
+  ...
+)
 
 # S4 method for class 'MultiAssayExperiment'
 plotNoise(x, ..., experiment = 1L)
@@ -46,6 +54,16 @@ plotNoise(x, ..., experiment = 1L)
   `Character scalar`. Specifies the assay of the features. (Default:
   `"counts"`)
 
+- features:
+
+  `Character vector`. Features to classify. If `NULL`, the `top`
+  features with the largest mean. (Default: `NULL`)
+
+- top:
+
+  `Integer scalar`. Number of features to classify when `features` is
+  `NULL`. If `NULL`, all features. (Default: `NULL`)
+
 - experiment:
 
   `Character scalar` or `integer scalar`. For a `MultiAssayExperiment`,
@@ -70,9 +88,17 @@ for series of up to 100 samples. Faust et al. used relative abundances
 of evenly sampled series; uneven sampling flattens the slope towards
 white noise.
 
-A feature with fewer than four non-missing samples in a subject, or with
-the same value in all of them, has no colour there and is left out. The
-plot data hold the slope and colour of each feature.
+Short series do not determine the slope: a feature with fewer than ten
+non-missing samples in a subject, or with the same value in all of them,
+has no colour there and is left out with a message, and series of fewer
+than 50 samples give a warning: of white-noise series of ten samples,
+about one in ten is classed brown or black. The spectrum of a random
+walk has a slope of -2 at low frequencies only and flattens towards half
+the sampling rate, so random walks are often classed pink instead of
+brown.
+
+White noise is drawn light grey. The plot data hold the slope, colour
+and number of samples of each feature.
 
 ## See also
 
@@ -93,5 +119,7 @@ tse <- tse[, !duplicated(paste(tse$Vessel, tse$Time.hr))]
 tse <- mia::transformAssay(tse, method = "relabundance")
 tse <- tse[mia::getTop(tse, top = 50), ]
 plotNoise(tse, time.col = "Time.hr", group = "Vessel",
-    assay.type = "relabundance")
+    assay.type = "relabundance") +
+    ggplot2::labs(x = "vessel")
+#> Removed 8 of 200 series with the same value in all samples.
 ```

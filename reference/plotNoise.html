@@ -13,7 +13,7 @@ subject."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.78</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.82</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,15 @@ subject.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">plotNoise</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SummarizedExperiment'</span></span>
-<span><span class="fu">plotNoise</span><span class="op">(</span><span class="va">x</span>, <span class="va">time.col</span>, group <span class="op">=</span> <span class="cn">NULL</span>, assay.type <span class="op">=</span> <span class="st">"counts"</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">plotNoise</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  <span class="va">time.col</span>,</span>
+<span>  group <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  assay.type <span class="op">=</span> <span class="st">"counts"</span>,</span>
+<span>  features <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  top <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'MultiAssayExperiment'</span></span>
 <span><span class="fu">plotNoise</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, experiment <span class="op">=</span> <span class="fl">1L</span><span class="op">)</span></span></code></pre></div>
@@ -88,6 +96,18 @@ form one series. (Default: <code>NULL</code>)</p></dd>
 features. (Default: <code>"counts"</code>)</p></dd>
 
 
+<dt id="arg-features">features<a class="anchor" aria-label="anchor" href="#arg-features"></a></dt>
+<dd><p><code>Character vector</code>. Features to classify. If
+<code>NULL</code>, the <code>top</code> features with the largest mean.
+(Default: <code>NULL</code>)</p></dd>
+
+
+<dt id="arg-top">top<a class="anchor" aria-label="anchor" href="#arg-top"></a></dt>
+<dd><p><code>Integer scalar</code>. Number of features to classify when
+<code>features</code> is <code>NULL</code>. If <code>NULL</code>, all features.
+(Default: <code>NULL</code>)</p></dd>
+
+
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
 <dd><p><code>Character scalar</code> or <code>integer scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiment to plot; its samples get
@@ -110,9 +130,16 @@ take the steepest slope of a smoothing spline, which is this straight
 line for series of up to 100 samples. Faust et al. used relative
 abundances of evenly sampled series; uneven sampling flattens the
 slope towards white noise.</p>
-<p>A feature with fewer than four non-missing samples in a subject, or
-with the same value in all of them, has no colour there and is left
-out. The plot data hold the slope and colour of each feature.</p>
+<p>Short series do not determine the slope: a feature with fewer than ten
+non-missing samples in a subject, or with the same value in all of
+them, has no colour there and is left out with a message, and series
+of fewer than 50 samples give a warning: of white-noise series of ten
+samples, about one in ten is classed brown or black. The spectrum of a
+random walk has a slope of -2 at low frequencies only and flattens
+towards half the sampling rate, so random walks are often classed pink
+instead of brown.</p>
+<p>White noise is drawn light grey. The plot data hold the slope, colour
+and number of samples of each feature.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -133,7 +160,9 @@ and slope of one feature.</p></div>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span><span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/summary.html" class="external-link">getTop</a></span><span class="op">(</span><span class="va">tse</span>, top <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span><span class="fu">plotNoise</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"Vessel"</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"vessel"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Removed 8 of 200 series with the same value in all samples.</span>
 <span class="r-plt img"><img src="plotNoise-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

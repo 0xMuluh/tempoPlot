@@ -78,7 +78,8 @@ A `ggplot` object.
 ## Details
 
 Requires the ggalluvial package. Subjects that follow the same states
-through all time points form one flow.
+through all time points form one flow. The state `"Other"` comes after
+the named states and before `"missing"`; both are grey.
 
 ## Examples
 
@@ -91,5 +92,6 @@ tse <- tse[, tse$visit <= 3 &
     tse$subject %in% names(which(table(tse$subject) >= 2))]
 tse$visit <- factor(tse$visit)
 plotAlluvial(tse, state.col = "dominant", time.col = "visit",
-    group = "subject")
+    group = "subject") +
+    ggplot2::labs(x = "Sample", y = "Subjects", fill = "Dominant genus")
 ```
