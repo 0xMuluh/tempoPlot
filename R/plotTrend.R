@@ -321,7 +321,8 @@
 #'
 #' # Simulated daily rhythm: six people sampled every three hours for two
 #' # days, with the night from 22 to 6 and a cosinor curve with its 95%
-#' # confidence interval, both in hours of the day
+#' # confidence interval, both in hours of the day. The people do not differ
+#' # here; with real data, use a mixed model with an effect of each person
 #' set.seed(1)
 #' cd <- expand.grid(hour = seq(0, 45, by = 3), person = paste0("P", 1:6))
 #' cd$diversity <- 3 + 0.4 * cos(2 * pi * (cd$hour - 15) / 24) +
