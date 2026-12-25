@@ -1,3 +1,50 @@
+Changes in version 0.99.77 (2026-12-25)
++ plotDOC changed: the curve has the span of 0.2 of Bashan et al. (2016),
+  set by span; above 20,000 pairs, tiles show the number of pairs
++ plotDOC documentation: overlap and root Jensen-Shannon divergence of the
+  shared taxa; mia >= 1.22 returns 1 - overlap for method = "overlap"
++ plotLandscape changed: the curve ends at the smallest and largest value,
+  and the axis title names the assay; a message names groups without a
+  curve
++ plotProcrustes changed: the second ordination is scaled to the first, so
+  that the drawn distances match m2; new arguments arrow.linewidth and
+  arrow.alpha
++ plotRmcorr changed: the subtitle gives the 95% confidence interval and
+  the numbers of subjects and samples; more than six subjects are grey
+  points with lines in one colour
++ plotFeatureScatter names features (label)
++ plotFeatureScatter changed: the neutral fit leaves out samples without
+  reads and keeps m at most 1, estimates of groups are in the legend, and
+  points are transparent with a fit
++ plotChanges changed: group.by uses the later sample of each pair;
+  negative values are an error
++ plotLandscape, plotFeatureScatter and plotChanges keep the level order
+  of group.by and say how many samples have no group
+
+Changes in version 0.99.76 (2026-12-25)
++ plotHorizon default figures changed: darker bands lie on top below the
+  centre too, bands follow the line between samples, so that red and blue
+  no longer overlap, and the legend is in one row with a title that names
+  the centre
++ plotHorizon changed: the band height comes from the 95% quantile of the
+  deviations that are not zero, instead of the largest deviation; larger
+  ones are cut off at the darkest band
++ plotHorizon warns when group.by is given without level = "group"
+
+Changes in version 0.99.75 (2026-12-25)
++ plotSurvival: end and tolerance set when a subject counts as a dropout;
+  without end, a message gives the number of dropouts for continuous
+  times
++ plotSurvival: risk.table = TRUE writes the numbers at risk below the
+  curves; event.col may be 0 and 1; data without follow-up are an error
++ plotRuns default figures changed: confidence bands are clustered by
+  subject and need five subjects, absences count only after a presence in
+  the same subject, and strips give the number of runs
++ plotRuns (layout = "ccdf") changed: the axis of shares ends at 1
++ plotSurvival and plotRuns changed: curves follow the level order of
+  group.by, and visits have breaks at whole numbers; a message gives the
+  number of subjects (plotSurvival) or samples (plotRuns) without a group
+
 Changes in version 0.99.74 (2026-12-24)
 + Default figures look different: legends below the plot have their title on
   top and as many columns as the names allow; 7 to 12 categories have fixed
