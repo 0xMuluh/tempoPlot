@@ -18,7 +18,7 @@ plotTiles(x, ...)
   top = 20,
   value = c("raw", "change", "occupancy"),
   detection = 0,
-  order.by = c("mean", "cluster"),
+  order.by = c("mean", "cluster", "peak"),
   level = c("subject", "group"),
   group.by = NULL,
   max.gap = NULL,
@@ -33,7 +33,7 @@ plotTiles(x, ...)
   threshold = 0.05,
   features = NULL,
   top = 20,
-  order.by = c("mean", "cluster"),
+  order.by = c("mean", "cluster", "peak"),
   feature.col = "feature",
   group = NULL,
   max.gap = NULL,
@@ -89,7 +89,10 @@ clustering of their profiles (\code{"cluster"}), with the branches of
 larger means towards the top. For a categorical
 effect, \code{"mean"} puts the features with the most cells with a
 value at the top, and clustering counts the cells where two features
-differ. (Default: \code{"mean"})}
+differ. \code{"peak"} puts the features that peak first at the top: they
+are sorted by the time of their largest plotted value in the first
+panel, and all panels keep this order. It needs numeric values.
+(Default: \code{"mean"})}
 
 \item{level}{\code{Character scalar}. Draws one panel per subject
 (\code{"subject"}) or averages the subjects of each \code{group.by}
@@ -146,6 +149,20 @@ With \code{value = "occupancy"}, a sample with more reads shows more of the
 rare features. Compare presence between samples of similar sequencing
 depth, for example after \code{mia::rarefyAssay()}.
 
+With \code{order.by = "peak"}, a feature that reaches its largest value at
+several times counts at the first of them. Features that peak at the same
+time are sorted by their mean plotted value, larger ones higher. Features
+whose values in the first panel are all equal or missing have no peak and
+come last. With \code{level = "group"}, the values are the means of the
+groups, and the first level of \code{group.by} is the first panel.
+
+Sorting by peak gives a diagonal even from noise, because every feature is
+largest at some time. The panel that sets the order is therefore no
+evidence that features follow each other; only the other panels can show
+whether the order holds. To compare the timing of rare and common
+features, plot an assay in which each feature is standardised, as in the
+example.
+
 A categorical effect draws maps such as the strain of each species in
 the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 \doi{10.1016/j.chom.2018.06.005}).
@@ -163,6 +180,16 @@ plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
     assay.type = "relabundance", value = "change",
     order.by = "cluster", level = "group") +
     ggplot2::labs(x = "Time (h)", fill = "Change in relative abundance")
+
+# Species in the order of their peaks after the first day in the first
+# bioreactor, each standardised to mean 0 and standard deviation 1. Do
+# the other two bioreactors keep the order?
+tse <- tse[, tse$Time.hr >= 24]
+tse <- mia::transformAssay(tse, assay.type = "relabundance",
+    method = "standardize", MARGIN = "rows", name = "z")
+plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
+    assay.type = "z", order.by = "peak") +
+    ggplot2::labs(x = "Time (h)", fill = "Standardised abundance")
 
 # Clr difference between men and women at each visit, with Wilcoxon
 # q-values below 0.05 marked
