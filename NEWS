@@ -1,3 +1,22 @@
+Changes in version 0.99.79 (2026-12-25)
++ plotSpectrum and plotNoise changed: each series is tapered by samples,
+  and not below ten samples; spectra and slopes differ, mostly for short
+  series
++ plotSpectrum and plotNoise changed: the spectrum ends just below half
+  the sampling rate, where the last point was arbitrary for even sampling
++ plotSpectrum leaves out subjects with a constant series, with a message,
+  and also reports subjects with fewer than four samples
++ plotSpectrum and plotNoise changed: subjects are in the order of their
+  factor levels, which changes their colours where that order differs
++ plotSpectrum changed: with fit = "power" the spectra are pale and the
+  fits solid; more than six subjects have no legend, and the subtitle
+  gives the median and range of their slopes; long lists of slopes have
+  several lines
++ plotNoise classifies chosen features (features, top)
++ plotNoise stops on missing or duplicated row names
++ plotNoise changed: series of fewer than 10 samples are left out, fewer
+  than 50 give a warning, and white noise is light grey
+
 Changes in version 0.99.78 (2026-12-25)
 + plotTrend and plotPartner, boxes and violins with groups, changed: the
   points and lines of the subjects are on the box of their own group,

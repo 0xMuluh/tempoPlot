@@ -209,6 +209,7 @@ importFrom(stats,
   residuals,
   sd,
   setNames,
+  spec.taper,
   var
 )
 importFrom(survival,
