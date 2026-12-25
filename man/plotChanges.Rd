@@ -48,7 +48,8 @@ feature is above this in both samples. (Default: \code{0})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the changes into one distribution per
-group, by its value in the later sample. (Default: \code{NULL})}
+group, by its value in the later sample. Changes that end in a sample
+without a value are left out. (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Skips the intervals between
 consecutive samples of a subject that are further apart than this, in
@@ -111,7 +112,8 @@ plotChanges(tse, time.col = "day", group = "person_id", max.gap = 1,
 # bioreactors
 data("minimalgut", package = "miaTime")
 tse <- mia::transformAssay(minimalgut, method = "relabundance")
-plotChanges(tse, time.col = "Time.hr", group = "StudyIdentifier",
+tse$hour <- tse$Time.hr
+plotChanges(tse, time.col = "hour", group = "StudyIdentifier",
     assay.type = "relabundance", max.gap = 4,
     group.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
 }

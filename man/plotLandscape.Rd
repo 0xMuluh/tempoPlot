@@ -67,7 +67,8 @@ density, valleys of the potential, suggest alternative states.
 Densities are Gaussian kernel estimates, drawn from the smallest to the
 largest value; the bandwidth sets how many states can appear. Each
 sample counts once, so subjects with more samples weigh more. Ticks on
-the x axis mark the samples.
+the x axis mark the samples. A group needs two different values for a
+curve.
 }
 \examples{
 # Prevotella abundance at the first sample of each subject
