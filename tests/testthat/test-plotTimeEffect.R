@@ -102,3 +102,85 @@ test_that("plotTimeEffect draws the line at null.value", {
     expect_error(plotTimeEffect(effect, "t", null.value = "1"),
         "'null.value'")
 })
+
+test_that("plotTimeEffect draws points with intervals at visits", {
+    effect$visit <- factor(effect$t, levels = c(9, 0, 1, 2))
+    p <- plotTimeEffect(effect, "visit", group.by = "contrast")
+    geoms <- unname(vapply(p$layers, function(l) class(l$geom)[1L],
+        character(1)))
+    expect_identical(geoms,
+        c("GeomHline", "GeomLine", "GeomLinerange", "GeomPoint",
+            "GeomBlank"))
+    # Visits without an effect are left out; a and b are side by side.
+    expect_identical(as.vector(layer_scales(p)$x$get_limits()),
+        c("0", "1", "2"))
+    points <- layer_data(p, 4L)
+    expect_equal(as.numeric(points$x), c(0.9, 1.9, 2.9, 1.1, 2.1, 3.1))
+    expect_equal(points$y, effect$estimate)
+    expect_identical(points$colour, rep(.okabe_ito[1:2], each = 3L))
+    range <- layer_data(p, 3L)
+    expect_equal(as.numeric(range$x), as.numeric(points$x))
+    expect_equal(range$ymin, effect$lower)
+    expect_equal(range$ymax, effect$upper)
+    line <- layer_data(p, 2L)
+    expect_equal(sort(as.numeric(line$x)), sort(as.numeric(points$x)))
+    expect_length(unique(line$group), 2L)
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    expect_no_warning(ggplotGrob(p))
+
+    # One group stays at the visits; ... goes to the line.
+    a <- effect[effect$contrast == "a", ]
+    p <- plotTimeEffect(a, "visit", linewidth = 3)
+    expect_equal(as.numeric(layer_data(p, 4L)$x), 1:3)
+    expect_true(all(layer_data(p, 2L)$linewidth == 3))
+    # One line joins the visits.
+    expect_length(unique(layer_data(p, 2L)$group), 1L)
+    # An estimate without an interval keeps its point.
+    a$lower[3L] <- a$upper[3L] <- NA
+    expect_identical(nrow(layer_data(plotTimeEffect(a, "visit"), 4L)), 3L)
+    # Without intervals, points and their line.
+    p <- plotTimeEffect(a[c("visit", "estimate")], "visit")
+    expect_length(p$layers, 3L)
+})
+
+test_that("visits of an effect can be renamed", {
+    effect$visit <- factor(effect$t, levels = c(9, 0, 1, 2))
+    for (by in list(NULL, "contrast")) {
+        d <- if (is.null(by)) effect[1:3, ] else effect
+        p <- suppressMessages(plotTimeEffect(d, "visit", group.by = by) +
+            scale_x_discrete(labels = function(v) paste0("V", v)))
+        expect_identical(as.vector(layer_scales(p)$x$get_limits()),
+            c("0", "1", "2"))
+        expect_identical(as.character(get_guide_data(p, "x")$.label),
+            c("V0", "V1", "V2"))
+    }
+})
+
+test_that("permutations and p-values follow the visits", {
+    a <- transform(effect[effect$contrast == "a", ], t = factor(t),
+        p = c(0.01, 0.1, 1), n = 1:3)
+    p <- plotTimeEffect(a, "t", null = transform(null, t = factor(t)))
+    curves <- layer_data(p, 2L)
+    expect_equal(as.numeric(curves$x), rep(1:3, 2L))
+    expect_equal(curves$y, null$estimate)
+    # With group.by, they are drawn at the place of their group.
+    grouped <- rbind(transform(null, contrast = "a"),
+        transform(null, contrast = "b"))
+    curves <- layer_data(plotTimeEffect(transform(effect, t = factor(t)),
+        "t", group.by = "contrast",
+        null = transform(grouped, t = factor(t))), 2L)
+    x_of <- function(i) {
+        at <- curves$colour == .okabe_ito[[i]]
+        sort(unique(round(as.numeric(curves$x[at]), 6)))
+    }
+    expect_equal(x_of(1L), c(0.9, 1.9, 2.9))
+    expect_equal(x_of(2L), c(1.1, 2.1, 3.1))
+    # size.by sizes the points, which are drawn once.
+    p <- plotTimeEffect(a, "t", p.col = "p", size.by = "n")
+    geoms <- unname(vapply(p$layers, function(l) class(l$geom)[1L],
+        character(1)))
+    expect_identical(geoms, c("GeomHline", "GeomLine", "GeomPoint"))
+    expect_equal(layer_data(p, 3L)$y, c(-2, -1, 0))
+    expect_identical(order(layer_data(p, 3L)$size), 1:3)
+})

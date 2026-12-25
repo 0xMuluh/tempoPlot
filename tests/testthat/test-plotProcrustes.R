@@ -12,12 +12,21 @@ reducedDim(toy, "A") <- a
 reducedDim(toy, "B") <- 3 * a %*% rot + 5
 reducedDim(toy, "C") <- matrix(rnorm(60), 20L)
 
+# The subtitle is an expression, with m2 as a superscript.
+subtitle <- function(p) {
+    deparse(p$labels$subtitle, width.cutoff = 500L)
+}
+
 test_that("plotProcrustes checks its arguments", {
     expect_error(plotProcrustes(toy, "none"), "'dimred'")
     expect_error(plotProcrustes(toy, "A", "C", ncomponents = 3),
         "'ncomponents'")
     expect_error(plotProcrustes(toy, "A", "C", ncomponents = 1),
         "at least two")
+    expect_error(plotProcrustes(toy, "A", "C", arrow.alpha = 2),
+        "'arrow.alpha'")
+    expect_error(plotProcrustes(toy, "A", "C", arrow.linewidth = -1),
+        "'arrow.linewidth'")
 })
 
 test_that("plotProcrustes selects components as scater does", {
@@ -32,7 +41,8 @@ test_that("plotProcrustes selects components as scater does", {
 test_that("plotProcrustes undoes rotation, scaling and shift", {
     p <- plotProcrustes(toy, "A", "B", colour.by = "g")
     expect_equal(p$data$.x2, p$data$.x, tolerance = 1e-8)
-    expect_match(p$labels$subtitle, "m2 = 0.000")
+    expect_identical(subtitle(p), paste0("\"A (points) to B (arrows); \" ",
+        "* italic(m)^2 == \"0.000\""))
     expect_identical(p$labels$colour, "g")
     expect_setequal(layer_data(p, 2L)$colour, c("#0072B2", "#E69F00"))
     expect_identical(p$theme$legend.position, "bottom")
@@ -43,7 +53,25 @@ test_that("plotProcrustes agrees with vegan", {
     p <- plotProcrustes(toy, "A", "C")
     v <- vegan::procrustes(a, reducedDim(toy, "C")[, 1:2],
         symmetric = TRUE)
-    expect_match(p$labels$subtitle, sprintf("m2 = %.3f", v$ss))
+    expect_match(subtitle(p), sprintf("italic(m)^2 == \"%.3f\"", v$ss),
+        fixed = TRUE)
+    # Both drawn configurations are those of vegan, so the drawn squared
+    # distances add up to m2.
+    df <- p$data
+    expect_equal(cbind(df$.x, df$.y), v$X, ignore_attr = TRUE)
+    expect_equal(cbind(df$.x2, df$.y2), v$Yrot, ignore_attr = TRUE)
+    expect_equal(sum((df$.x2 - df$.x)^2 + (df$.y2 - df$.y)^2), v$ss)
+})
+
+test_that("plotProcrustes passes width and opacity to the arrows", {
+    p <- plotProcrustes(toy, "A", "C")
+    arrows <- layer_data(p, 1L)
+    expect_true(all(arrows$linewidth == 0.5 & arrows$alpha == 0.6))
+    p <- plotProcrustes(toy, "A", "C", arrow.linewidth = 0.2,
+        arrow.alpha = 0.3, size = 3)
+    arrows <- layer_data(p, 1L)
+    expect_true(all(arrows$linewidth == 0.2 & arrows$alpha == 0.3))
+    expect_true(all(layer_data(p, 2L)$size == 3))
 })
 
 test_that("plotProcrustes matches samples across experiments", {
