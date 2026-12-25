@@ -79,6 +79,7 @@ pointing forward in time. (Default: \code{TRUE})}
 \code{colData(x)} that groups subjects for \code{centroids}, which it
 requires. The mean paths have the colours of the groups, or are black
 with a line type per group when \code{colour.by} is another column.
+Samples without a group are left out of all paths, with a message.
 (Default: \code{NULL})}
 
 \item{centroids}{\code{Logical scalar}. Draws the mean path of each
@@ -163,7 +164,8 @@ plotPath(tse, time.col = "time", group = "subject",
     y.var = "Prevotella melaninogenica et rel.",
     assay.type = "relabundance", colour.by = "subject")
 
-# Mean path per visit and sex
+# Mean path per visit and sex; only one of the five subjects is male, so
+# that mean path is his own
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
     group.by = "sex", centroids = TRUE)
@@ -173,10 +175,10 @@ plotPath(tse, time.col = "time", group = "subject", x.var = "diversity",
     lag = 1)
 
 # Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled
-# at least twice
+# at least twice, with fainter paths behind the arrows
 tse <- cohort[, cohort$subject \%in\% names(which(samples > 1))]
 tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
     name = "PCoA")
 plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
-    field = 6, arrows = FALSE)
+    field = 6, arrows = FALSE, alpha = 0.1)
 }
