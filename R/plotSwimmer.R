@@ -1,7 +1,9 @@
 #' Plot sampling timelines of subjects
 #'
 #' \code{plotSwimmer()} draws one row per subject with time on the x axis
-#' and one point per sample. A lane joins the samples of each subject.
+#' and one point per sample. A lane joins the samples of each subject. With
+#' \code{layout = "tile"}, the row of each subject is filled instead with one
+#' tile per sample, coloured by its state or value.
 #'
 #' @param x a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 #'   or \code{\link[MultiAssayExperiment]{MultiAssayExperiment}} object.
@@ -49,7 +51,8 @@
 #'   bands and markers on a row and the line type of markers that span all
 #'   subjects. With \code{layout = "tile"}, events are black: bands become
 #'   boxes, and \code{label} sets the line type of boxes and lines and the
-#'   shape of markers on a row.
+#'   shape of markers on a row. Events without a label are then called
+#'   \code{"no label"} if others have one.
 #'   (Default: \code{NULL})
 #'
 #' @param layout \code{Character scalar}. Draws a lane that joins the
@@ -77,10 +80,16 @@
 #' samples of its subject, at most \code{max.gap / 2} from its own time, so
 #' longer gaps stay blank in the middle. The row of a subject starts at its
 #' first sample and ends at its last one. A subject with a single sample
-#' gets a tile of the median width, centred on its time. A visit fills its
-#' own place on the axis, and a visit without a sample stays blank, whatever
-#' \code{max.gap} is. A tick below the tile marks the time of its sample.
-#' Samples without a value of \code{colour.by} are grey.
+#' gets a tile centred on its time, as wide as the median tile of the other
+#' subjects before their rows are cut at the first and last sample, and at
+#' most \code{max.gap}. If no subject has samples at two times, tiles are
+#' one unit of time wide, such as a day for \code{Date} times. A visit fills
+#' its own place on the axis, and a visit without a sample stays blank,
+#' whatever \code{max.gap} is; a band of \code{events} then covers its first
+#' and last visit completely. A tick below the tile marks the time of its
+#' sample. Lines of events are broken at the height of the ticks, so that
+#' every mark there is a sample. Samples without a value of
+#' \code{colour.by} are grey.
 #'
 #' Between two samples, a tile shows the value of the nearest one, not a
 #' measurement: the place where the colour changes is not the time of the
@@ -160,6 +169,15 @@
 #'     colour.by = "type", max.gap = 5, missing = "show",
 #'     events = events, layout = "tile") +
 #'     ggplot2::labs(x = "Week", y = "Infant", fill = "Community type")
+#'
+#' # The same samples by visit. The band covers visits 2 and 3 of all infants
+#' se$visit <- factor(paste0("V", c(1:6, 1:4, 6, 1:3, 5)))
+#' events <- data.frame(start = c("V2", "V1"), end = c("V3", NA),
+#'     label = c("antibiotics", "vaccine"))
+#' plotSwimmer(se, time.col = "visit", group = "infant",
+#'     colour.by = "type", missing = "show", events = events,
+#'     layout = "tile") +
+#'     ggplot2::labs(x = "Visit", y = "Infant", fill = "Community type")
 NULL
 
 #' @rdname plotSwimmer
@@ -291,10 +309,12 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         ...) {
     rows <- levels(df[[group]])
     tile <- layout == "tile"
-    # Under tiles, bands are plain grey: the fill belongs to colour.by.
-    behind <- if (tile) events[setdiff(names(events), "label")] else events
-    p <- ggplot(df, aes(x = .data[[time.col]], y = .data[[group]])) +
-        .events_layer(behind, "bands", group, rows)
+    if (tile) {
+        events <- .tile_events(events, group, rows)
+    }
+    p <- ggplot(df, aes(x = .data[[time.col]], y = .data[[group]]))
+    p <- p + if (tile) .bands_under_tiles(events$bands) else
+        .events_layer(events, "bands", group, rows)
     # The first layer sets the order of the rows. The dashed lines cannot, as
     # not every subject has one.
     p <- p + if (tile) geom_blank() else
@@ -309,14 +329,10 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     }
     p <- p + if (tile) {
         # Tiles cover the dashed lines except in the blank gaps. A nudge
-        # keeps y discrete, so that panels may have their own rows. The
-        # ticks at the sampling times are tiles without a width.
-        list(geom_tile(aes(x = .data$.mid, width = .data$.width,
+        # keeps y discrete, so that panels may have their own rows.
+        geom_tile(aes(x = .data$.mid, width = .data$.width,
             fill = .data[[colour.by]]), height = 0.65,
-            position = position_nudge(y = 0.075), ...),
-            geom_tile(width = 0, height = 0.15, colour = "black",
-                linewidth = 0.3, linejoin = "bevel",
-                position = position_nudge(y = -0.325)))
+            position = position_nudge(y = 0.075), ...)
     } else {
         geom_point(aes(colour = if (!is.null(colour.by)) .data[[colour.by]]),
             ...)
@@ -326,7 +342,8 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         p <- p + geom_point(data = missed, shape = 1, colour = "grey50")
     }
     p <- p + if (tile) {
-        list(.events_on_tiles(events, group, rows), labs(fill = colour.by))
+        list(.events_on_tiles(events), .tile_ticks(df, events$lines),
+            labs(fill = colour.by))
     } else {
         list(.events_layer(events, "markers", group, rows),
             labs(colour = colour.by))
@@ -340,7 +357,7 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
             # Event fills are categorical whatever colour.by is.
             list(.scale_by(df, colour.by, "colour"),
                 .scale_categorical("fill"))
-    p + .theme_tempoPlot() + if (tile && "label" %in% names(events)) {
+    p + .theme_tempoPlot() + if (tile && length(events$labels)) {
         # Side by side, the two legends are wider than a narrow plot.
         theme(legend.box = "vertical", legend.spacing.y = unit(0, "pt"))
     }
@@ -355,38 +372,99 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         guide_colourbar(order = 1) else .guide_names(order = 1))
 }
 
-# Events in black on a white edge, visible on every fill: boxes for bands,
-# lines or markers for single times. label sets the line type and the shape,
-# in one legend. Returns a list of layers and scales.
-#' @importFrom ggplot2 aes .data geom_point geom_rect geom_vline labs
-#'   scale_linetype_discrete scale_shape_manual
-.events_on_tiles <- function(events, group, rows) {
-    # The events that are drawn, with their positions.
+# Ticks at the sampling times below the tiles: tiles without a width. Lines
+# of events that cross all rows, at the times in lines, are first covered in
+# white at the height of the ticks: a tick on a line would not be seen.
+#' @importFrom ggplot2 aes .data geom_tile position_nudge
+.tile_ticks <- function(df, lines = NULL) {
+    tick <- function(...) {
+        geom_tile(..., width = 0, height = 0.15, linejoin = "bevel",
+            position = position_nudge(y = -0.325))
+    }
+    # From the rows of df, so that each panel covers its own subjects.
+    n <- nrow(df)
+    cover <- df[rep(seq_len(n), length(lines)), , drop = FALSE]
+    cover$.line <- rep(lines, each = n)
+    list(if (length(lines)) tick(aes(x = .data$.line), data = cover,
+        colour = "white", linewidth = 0.9),
+        tick(colour = "black", linewidth = 0.3))
+}
+
+# Events for the tile layout: the bands and markers that are drawn, with
+# their positions, their labels in legend order, and the times of the lines
+# that cross all rows.
+.tile_events <- function(events, group, rows) {
     drawn <- lapply(c(bands = "bands", markers = "markers"), function(what) {
         layer <- .events_layer(events, what, group, rows)
         if (length(layer)) layer[[1L]]$data
     })
-    bands <- drawn$bands
-    markers <- drawn$markers
-    labels <- sort(unique(c(bands[["label"]], markers[["label"]])))
+    # A visit is as wide as its tile.
+    if (is.factor(events$start) && !is.null(drawn$bands)) {
+        drawn$bands$.start <- drawn$bands$.start - 0.5
+        drawn$bands$.end <- drawn$bands$.end + 0.5
+    }
+    used <- c(drawn$bands[["label"]], drawn$markers[["label"]])
+    labels <- sort(unique(used))
+    if (length(labels) && anyNA(used)) {
+        # A name of its own, so that no other event has the same mark.
+        none <- "no label"
+        drawn <- lapply(drawn, function(ev) {
+            if (!is.null(ev)) {
+                ev$label[is.na(ev$label)] <- none
+            }
+            ev
+        })
+        labels <- c(setdiff(labels, none), none)
+    }
+    on.rows <- group %in% names(events)
+    # Without NULL, which would drop the class of times in c().
+    lines <- if (!on.rows) do.call(c, Filter(length, list(
+        drawn$bands$.start, drawn$bands$.end, drawn$markers$.start)))
+    c(drawn, list(labels = labels, on.rows = on.rows,
+        lines = unique(lines)))
+}
+
+# Bands are plain grey under the tiles: the fill belongs to colour.by.
+#' @importFrom ggplot2 aes .data geom_rect
+.bands_under_tiles <- function(bands) {
+    if (!is.null(bands)) {
+        geom_rect(aes(xmin = .data$.start, xmax = .data$.end,
+            ymin = .data$.ymin, ymax = .data$.ymax), data = bands,
+            inherit.aes = FALSE, fill = "grey50", alpha = 0.3)
+    }
+}
+
+# Events from .tile_events() in black on a white edge, visible on every fill:
+# boxes for bands, lines or markers for single times. label sets the line
+# type and the shape, in one legend. Returns a list of layers and scales.
+#' @importFrom ggplot2 aes .data geom_point geom_rect geom_vline labs
+#'   scale_linetype_discrete scale_shape_manual
+.events_on_tiles <- function(events) {
+    bands <- events$bands
+    markers <- events$markers
+    labels <- events$labels
     labelled <- length(labels) > 0L
-    on.rows <- ".y" %in% names(markers)
+    on.rows <- events$on.rows
+    # The white edge is narrow, as it hides the tiles in a short band.
+    edge <- 0.5
+    line <- 0.3
     res <- list()
     if (!is.null(bands)) {
+        # On a row, the box ends above the ticks.
         box <- function(mapping, ...) {
             geom_rect(mapping, data = bands, inherit.aes = FALSE, fill = NA,
                 ...)
         }
         res <- list(
             box(aes(xmin = .data$.start, xmax = .data$.end,
-                ymin = .data$.ymin, ymax = .data$.ymax), colour = "white",
-                linewidth = 0.9),
+                ymin = .data$.ymin + 0.15, ymax = .data$.ymax),
+                colour = "white", linewidth = edge),
             box(aes(xmin = .data$.start, xmax = .data$.end,
-                ymin = .data$.ymin, ymax = .data$.ymax,
+                ymin = .data$.ymin + 0.15, ymax = .data$.ymax,
                 linetype = if (labelled) .data$label), colour = "black",
-                linewidth = 0.4))
+                linewidth = line))
     }
-    if (on.rows) {
+    if (!is.null(markers) && on.rows) {
         mark <- function(...) {
             geom_point(aes(x = .data$.start, y = .data$.y,
                 shape = if (labelled) .data$label), data = markers,
@@ -401,20 +479,20 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     } else if (!is.null(markers)) {
         res <- c(res, list(
             geom_vline(aes(xintercept = .data$.start), data = markers,
-                colour = "white", linewidth = 0.9),
+                colour = "white", linewidth = edge),
             geom_vline(aes(xintercept = .data$.start,
                 linetype = if (labelled) .data$label), data = markers,
-                colour = "black", linewidth = 0.4)))
+                colour = "black", linewidth = line)))
     }
     # The same limits give both scales one common legend.
     if (labelled && (!is.null(bands) || !on.rows)) {
         res <- c(res, list(labs(linetype = "event"),
-            scale_linetype_discrete(limits = labels, na.value = "solid",
+            scale_linetype_discrete(limits = labels,
                 guide = .guide_names())))
     }
-    if (labelled && on.rows) {
+    if (labelled && !is.null(markers) && on.rows) {
         res <- c(res, list(labs(shape = "event"),
-            scale_shape_manual(limits = labels, na.value = 25,
+            scale_shape_manual(limits = labels,
                 values = c(25, 23, 22, 24, 8, 4, 3, 7, 9, 10, 12, 13, 14, 11),
                 guide = .guide_names())))
     }

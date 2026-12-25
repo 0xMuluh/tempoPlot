@@ -22,8 +22,8 @@ geoms <- function(p) {
     unname(vapply(p$layers, function(l) class(l$geom)[1L], character(1)))
 }
 
-# Tiles from the bottom row up, by time; the ticks are the second layer of
-# this geom.
+# Tiles from the bottom row up, by time. The ticks are the last layer of this
+# geom: the second, or the third with events that cross all rows.
 tiles <- function(p, i = 1L) {
     ld <- layer_data(p, which(geoms(p) == "GeomTile")[i])
     ld[order(as.numeric(ld$y), ld$xmin), ]
@@ -86,7 +86,7 @@ test_that("tiles are filled by a discrete or a numeric column", {
     p <- swim(toy, "t", colour.by = "day")
     expect_identical(tiles(p)$fill, fill)
 
-    # Factor levels keep their order, also those not in use.
+    # The levels in use keep their order: B has the first colour.
     toy$state <- factor(toy$state, levels = c("C", "B", "A"))
     expect_identical(tiles(swim(toy, "t"))$fill[1:3],
         .okabe_ito[c(2, 2, 1)])
@@ -138,12 +138,12 @@ test_that("missing samples are shown in the blank gaps", {
     p <- swim(visits, "visit", missing = "show")
     # The dashed line lies under the tiles.
     expect_identical(geoms(p),
-        c("GeomBlank", "GeomSegment", "GeomTile", "GeomTile", "GeomPoint"))
+        c("GeomBlank", "GeomSegment", "GeomTile", "GeomPoint", "GeomTile"))
     # Only a has a gap, which does not move its row.
     expect_identical(layer_scales(p)$y$get_limits(), c("b", "a"))
     gap <- layer_data(p, 2L)
     expect_equal(as.numeric(c(gap$x, gap$xend)), c(2, 4))
-    missed <- layer_data(p, 5L)
+    missed <- layer_data(p, 4L)
     expect_equal(as.numeric(missed$x), c(3, 4))
     expect_equal(as.numeric(missed$y), c(2, 1))
 
@@ -162,17 +162,21 @@ test_that("events stay visible on tiles", {
         label = c("drug", "visit"))
     p <- swim(toy, "t", events = events)
     # A grey band under the tiles, then a box and a marker over them, each on
-    # a white edge.
+    # a white edge, and the ticks on top.
     expect_identical(geoms(p), c("GeomRect", "GeomBlank", "GeomTile",
-        "GeomTile", "GeomRect", "GeomRect", "GeomPoint", "GeomPoint"))
-    expect_identical(layer_data(p, 1L)$fill, "grey50")
-    box <- layer_data(p, 6L)
-    expect_equal(as.numeric(box[c("xmin", "xmax", "ymin", "ymax")]),
+        "GeomRect", "GeomRect", "GeomPoint", "GeomPoint", "GeomTile"))
+    band <- layer_data(p, 1L)
+    expect_identical(band$fill, "grey50")
+    expect_equal(as.numeric(band[c("xmin", "xmax", "ymin", "ymax")]),
         c(1, 5, 2.6, 3.4))
+    # The box ends above the ticks.
+    box <- layer_data(p, 5L)
+    expect_equal(as.numeric(box[c("xmin", "xmax", "ymin", "ymax")]),
+        c(1, 5, 2.75, 3.4))
     expect_true(is.na(box$fill))
-    expect_identical(c(layer_data(p, 5L)$colour, box$colour),
+    expect_identical(c(layer_data(p, 4L)$colour, box$colour),
         c("white", "black"))
-    marker <- layer_data(p, 8L)
+    marker <- layer_data(p, 7L)
     expect_equal(as.numeric(c(marker$x, marker$y)), c(3, 2.3))
     # The fill still belongs to colour.by, and the events have one legend.
     expect_identical(tiles(p)$fill, tiles(swim(toy, "t"))$fill)
@@ -187,26 +191,108 @@ test_that("events stay visible on tiles", {
 
     # Events of all subjects, with a numeric fill and without labels.
     p <- swim(toy, "t", colour.by = "score", events = events[2:3])
-    expect_identical(geoms(p)[5:8],
+    expect_identical(geoms(p)[4:7],
         c("GeomRect", "GeomRect", "GeomVline", "GeomVline"))
-    expect_equal(layer_data(p, 6L)$ymax, Inf)
-    expect_equal(layer_data(p, 8L)$xintercept, 3)
+    expect_equal(layer_data(p, 5L)$ymin, -Inf)
+    expect_equal(layer_data(p, 5L)$ymax, Inf)
+    expect_equal(layer_data(p, 7L)$xintercept, 3)
     expect_null(p$scales$get_scales("linetype"))
 
     # Two events have two line types or two shapes.
     events$end <- NULL
     p <- swim(toy, "t", events = events)
-    expect_length(unique(layer_data(p, 5L)$shape), 2L)
+    expect_length(unique(layer_data(p, 4L)$shape), 2L)
     p <- swim(toy, "t", events = events[-1L])
-    expect_length(unique(layer_data(p, 5L)$linetype), 2L)
-    # An event without a label is still drawn.
-    events$label[1L] <- NA
+    expect_length(unique(layer_data(p, 4L)$linetype), 2L)
+})
+
+test_that("ticks stay visible where lines of events cross the rows", {
+    # Lines at 0, 2 and 5: a and b have samples at 0, a at 2, none at 5.
+    events <- data.frame(start = c(0, 5), end = c(2, NA))
+    p <- swim(toy, "t", events = events)
+    expect_identical(geoms(p), c("GeomRect", "GeomBlank", "GeomTile",
+        "GeomRect", "GeomRect", "GeomVline", "GeomVline", "GeomTile",
+        "GeomTile"))
+    # The lines are covered in white in every row at the height of the ticks.
+    cover <- unique(tiles(p, 2L)[c("xmin", "xmax", "ymin", "ymax",
+        "colour")])
+    expect_equal(cover$xmin, rep(c(0, 2, 5), 3L))
+    expect_equal(cover$xmax, cover$xmin)
+    expect_equal(as.numeric(cover$ymin), rep(1:3, each = 3L) - 0.4)
+    expect_equal(as.numeric(cover$ymax), rep(1:3, each = 3L) - 0.25)
+    expect_identical(unique(cover$colour), "white")
+    # The cover is wider than the line and its white edge.
+    expect_gt(tiles(p, 2L)$linewidth[1L], layer_data(p, 4L)$linewidth[1L])
+    # Then come the ticks, as without events.
+    expect_equal(tiles(p, 3L)$xmin, tiles(swim(toy, "t"), 2L)$xmin)
+    expect_identical(unique(tiles(p, 3L)$colour), "black")
+
+    # Dates stay dates, with and without bands.
+    day <- as.Date("2024-01-01")
+    toy$date <- day + toy$t
+    dated <- data.frame(start = day + c(0, 5), end = c(day + 2, NA))
+    for (ev in list(dated, dated["start"])) {
+        p <- swim(toy, "date", events = ev)
+        expect_s3_class(layer_scales(p)$x, "ScaleContinuousDate")
+        expect_true(all(c(0, 5) %in% (tiles(p, 2L)$xmin - as.numeric(day))))
+    }
+
+    # A panel covers only its own subjects.
+    p <- swim(toy, "t", events = events) +
+        facet_wrap(vars(arm), scales = "free_y")
+    cover <- tiles(p, 2L)
+    expect_equal(tapply(as.numeric(cover$ymin) + 0.4, cover$PANEL, max),
+        c(1, 2), ignore_attr = TRUE)
+})
+
+test_that("events without a label have a mark of their own", {
+    events <- data.frame(id = c("b", "a", "a"), start = c(1, 3, 5),
+        label = c(NA, "visit", "a drug"))
+    p <- swim(toy, "t", events = events)
+    limits <- c("a drug", "visit", "no label")
+    expect_identical(p$scales$get_scales("shape")$get_limits(), limits)
+    expect_length(unique(layer_data(p, 4L)$shape), 3L)
+
     p <- swim(toy, "t", events = events[-1L])
-    expect_identical(as.character(layer_data(p, 5L)$linetype),
-        c("solid", "solid"))
+    expect_identical(p$scales$get_scales("linetype")$get_limits(), limits)
+    line <- layer_data(p, 4L)
+    expect_equal(line$xintercept, c(1, 3, 5))
+    expect_length(unique(line$linetype), 3L)
+    expect_false(anyNA(line$linetype))
+
+    # A band without a label, next to a labelled marker.
+    events$end <- c(2, NA, NA)
+    p <- swim(toy, "t", events = events[-1L])
+    expect_false(layer_data(p, 5L)$linetype %in% layer_data(p, 7L)$linetype)
+
+    # Without any label there is no legend.
     events$label <- NA
-    expect_identical(unique(layer_data(swim(toy, "t", events = events),
-        5L)$shape), 25)
+    p <- swim(toy, "t", events = events[c("id", "start", "label")])
+    expect_null(p$scales$get_scales("shape"))
+    expect_identical(unique(layer_data(p, 4L)$shape), 25)
+})
+
+test_that("bands cover their first and last visit", {
+    events <- data.frame(start = c("v2", "v4", "v1"),
+        end = c("v3", "v4", NA), label = c("diet", "drug", "test"))
+    p <- swim(visits, "visit", events = events)
+    # The tiles of v2 and v3 span 1.5 to 3.5, that of v4 spans 3.5 to 4.5.
+    for (i in c(1L, 4L, 5L)) {
+        ld <- layer_data(p, i)
+        expect_equal(as.numeric(ld$xmin), c(1.5, 3.5))
+        expect_equal(as.numeric(ld$xmax), c(3.5, 4.5))
+    }
+    # A single visit is a line in the middle of its tile.
+    expect_equal(as.numeric(layer_data(p, 7L)$xintercept), 1)
+    expect_identical(layer_scales(p)$x$get_limits(), paste0("v", 1:4))
+    # On the row of one subject.
+    events$id <- "a"
+    ld <- layer_data(swim(visits, "visit", events = events), 5L)
+    expect_equal(as.numeric(ld$xmin), c(1.5, 3.5))
+    # Lanes keep their bands from visit to visit.
+    lane <- swim(visits, "visit", events = events, layout = "lane")
+    expect_equal(as.numeric(layer_data(lane, 1L)$xmin), c(2, 4))
+    expect_equal(as.numeric(layer_data(lane, 1L)$xmax), c(3, 4))
 })
 
 test_that("tiles can be split into panels", {
