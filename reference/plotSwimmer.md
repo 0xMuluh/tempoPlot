@@ -62,10 +62,9 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
 - order.by:
 
   `Character scalar`. Orders subjects by their first sampling time
-  (`"first"`) or by number of samples, most first (`"n"`). Ties are
-  broken by the time from the first to the last sample, longest first,
-  then keep the order of `group`. The first subject is at the top.
-  (Default: `"first"`)
+  (`"first"`) or by number of samples, most first (`"n"`). Ties keep the
+  order of `group`. The first subject is at the top. (Default:
+  `"first"`)
 
 - max.gap:
 
@@ -99,8 +98,8 @@ A `ggplot` object.
 ## Details
 
 Numeric and `Date` times are drawn on a continuous axis. Visits are
-drawn in level order, including levels without samples. Subject labels
-that would overlap are left out.
+drawn in level order, including levels without samples. Above 60
+subjects, subject labels are hidden.
 
 For visits, a sample is missing when a subject has no sample at a visit
 after its first one, including visits after its last sample (dropout).
@@ -114,15 +113,12 @@ data("hitchip1006", package = "miaTime")
 tse <- hitchip1006
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 3))]
 plotSwimmer(tse, time.col = "time", group = "subject",
-    colour.by = "bmi_group") +
-    ggplot2::labs(x = "Time from the first sample (months)", y = "Subject",
-        colour = "BMI group")
+    colour.by = "bmi_group")
 
 
-# Mark gaps longer than a month
+# Mark gaps longer than a year
 plotSwimmer(tse, time.col = "time", group = "subject", max.gap = 1,
-    missing = "show") +
-    ggplot2::labs(x = "Time from the first sample (months)", y = "Subject")
+    missing = "show")
 
 
 # Perturbations of three bioreactors run on the same schedule
@@ -133,8 +129,7 @@ events <- data.frame(
     end = c(24, NA, 436),
     label = c("batch", "Blautia added", "double dilution rate"))
 plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
-    events = events) +
-    ggplot2::labs(x = "Time (h)", y = NULL)
+    events = events)
 
 
 # Which samples have species counts, short-chain fatty acids and
@@ -149,6 +144,5 @@ mae <- MultiAssayExperiment::MultiAssayExperiment(
         density = SummarizedExperiment::SummarizedExperiment(
             t(as.matrix(cd[od, "OpticalDensity", drop = FALSE])))),
     colData = cd)
-plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
-    ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
+plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier")
 ```

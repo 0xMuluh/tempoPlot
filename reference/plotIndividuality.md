@@ -108,14 +108,12 @@ data("hitchip1006", package = "miaTime")
 tse <- hitchip1006
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 2))]
 tse <- mia::addDissimilarity(tse, method = "bray", assay.type = "counts")
-plotIndividuality(tse, dissimilarity = "bray", group = "subject") +
-    ggplot2::labs(x = "Bray-Curtis dissimilarity", colour = "Subjects")
+plotIndividuality(tse, dissimilarity = "bray", group = "subject")
 
 
 # By sex
 plotIndividuality(tse, dissimilarity = "bray", group = "subject",
-    layout = "box", facet.by = "sex") +
-    ggplot2::labs(x = "Subjects", y = "Bray-Curtis dissimilarity")
+    layout = "box", facet.by = "sex")
 
 
 # Across age windows, with pairs of subjects of the same and of
@@ -123,7 +121,5 @@ plotIndividuality(tse, dissimilarity = "bray", group = "subject",
 tse$age.window <- cut(tse$age, c(18, 30, 40, 50, 60, 80),
     include.lowest = TRUE)
 plotIndividuality(tse, dissimilarity = "bray", group = "subject",
-    layout = "time", time.col = "age.window", group.by = "sex") +
-    ggplot2::labs(x = "Age (years)", y = "Bray-Curtis dissimilarity",
-        colour = "Subjects", fill = "Subjects")
+    layout = "time", time.col = "age.window", group.by = "sex")
 ```

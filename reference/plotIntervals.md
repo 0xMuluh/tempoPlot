@@ -104,14 +104,12 @@ intervals <- data.frame(
     start = c(10, 60, 30, 0, 45),
     end = c(25, 90, 75, 20, 45),
     dominant = c("case", "control", "case", "control", "case"))
-plotIntervals(intervals, colour.by = "dominant") +
-    ggplot2::labs(x = "Time (days)", colour = "Higher in")
+plotIntervals(intervals, colour.by = "dominant")
 
 
 # The same intervals stored in metadata(tse)
 data("minimalgut", package = "miaTime")
 tse <- minimalgut
 S4Vectors::metadata(tse)$intervals <- intervals
-plotIntervals(tse, name = "intervals", colour.by = "dominant") +
-    ggplot2::labs(x = "Time (days)", colour = "Higher in")
+plotIntervals(tse, name = "intervals", colour.by = "dominant")
 ```

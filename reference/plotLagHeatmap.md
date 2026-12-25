@@ -109,23 +109,7 @@ differences between subjects do not drive the correlation, and the
 Spearman correlation is computed over all pairs. Positive lags show
 features that change before the target, negative lags features that
 follow it. For other times, lags count samples, so they are comparable
-across subjects only for even sampling. The caption gives the smallest
-and the largest number of pairs behind a cell.
-
-Series that change slowly resemble themselves at the next samples. A
-correlation at one lag is then seen at the lags beside it, and two
-series that have nothing to do with each other can correlate strongly
-(Dean and Dunsmuir 2016). Read a row of similar colours as a shared slow
-trend, not as evidence of which came first, and look at the changes
-between samples instead, for example with an assay of differences.
-
-## References
-
-Dean RT, Dunsmuir WTM (2016). Dangers and uses of cross-correlation in
-analyzing time series in perception, performance, movement, and
-neuroscience: The importance of constructing transfer function
-autoregressive models. *Behavior Research Methods* 48(2):783-802.
-[doi:10.3758/s13428-015-0611-2](https://doi.org/10.3758/s13428-015-0611-2)
+across subjects only for even sampling.
 
 ## Examples
 

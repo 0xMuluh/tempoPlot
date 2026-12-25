@@ -79,8 +79,7 @@ plotTurnover(x, ..., experiment = 1L)
 
   `Character scalar`. Specifies the column from `colData(x)` that groups
   subjects when `level = "group"`. If `NULL`, all subjects form one
-  group. Not used, with a warning, when `level = "subject"`. (Default:
-  `NULL`)
+  group. (Default: `NULL`)
 
 - max.gap:
 
@@ -101,13 +100,6 @@ A `ggplot` object.
 
 ## Details
 
-The width of a bar is the time between the two samples and says nothing
-about the size of the change, which is the height of the bar.
-
-A sample with more reads shows more of the rare features. Compare
-presence between samples of similar sequencing depth, for example after
-[`mia::rarefyAssay()`](https://microbiome.github.io/mia/reference/rarefyAssay.html).
-
 With `type = "components"`, the bars stack appearance and disappearance;
 their sum is the total turnover of Hallett et al. (2016).
 
@@ -122,12 +114,10 @@ metrics. *Methods in Ecology and Evolution* 7(10):1146-1151.
 # 16 species in three bioreactors
 data("minimalgut", package = "miaTime")
 tse <- minimalgut
-plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier") +
-    ggplot2::labs(x = "Time (h)", y = "Species")
+plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier")
 
 
 # Turnover components, averaged over the bioreactors
 plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier",
-    type = "components", level = "group") +
-    ggplot2::labs(x = "Time (h)", y = "Turnover")
+    type = "components", level = "group")
 ```
