@@ -204,9 +204,10 @@ test_that("plotComposition bars leave gaps longer than max.gap blank", {
 })
 
 test_that("plotComposition bars take a fixed width", {
-    p <- suppressWarnings(plotComposition(irregular, "t", "id", width = 1))
-    expect_equal(bars(p, 1L), list(c(0, 10, 10.5, 20) - 0.5,
-        c(0, 10, 10.5, 20) + 0.5))
+    p <- suppressWarnings(plotComposition(irregular, "t", "id",
+        width = 0.4))
+    expect_equal(bars(p, 1L), list(c(0, 10, 10.5, 20) - 0.2,
+        c(0, 10, 10.5, 20) + 0.2))
 })
 
 test_that("plotComposition bars keep the units of dates and times", {
@@ -278,7 +279,7 @@ test_that("plotComposition keeps the group order and reports groups", {
     # Panels are in level order.
     expect_identical(levels(p$data$arm), c("Placebo", "Low"))
     expect_length(unique(layer_data(p, 1L)$PANEL), 2L)
-    unknown <- failed
+    unknown <- failed[, failed$id %in% c("a", "d")]
     unknown$arm[unknown$id == "d"] <- NA
     expect_message(p <- plotComposition(unknown, "visit", "id",
         level = "group", group.by = "arm"),
