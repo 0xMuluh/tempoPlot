@@ -741,9 +741,10 @@ plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
     group.by = "sex", centroids = TRUE)
 ```
 
-Each grey arrow is one step of one subject. Most steps are short next to
-the distances between subjects. The mean paths of women and men stay near
-the centre, so the cohort has no common direction of change.
+Each faint arrow is one step of one subject, in the colour of its group.
+Most steps are short next to the distances between subjects. The mean paths
+of women and men stay near the centre, so the cohort has no common direction
+of change.
 
 With many samples per subject, `plotDirection()` summarises the directions
 of the steps between consecutive samples.

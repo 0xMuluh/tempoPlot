@@ -1,3 +1,22 @@
+Changes in version 0.99.81 (2026-12-25)
++ plotPath and plotDirection changed: axis titles of ordinations are "PCoA
+  1 (32%)", with the percentage of variance when it is stored with the
+  ordination
++ plotPath changed: with centroids = TRUE, the mean paths and the paths of
+  the subjects have the colours of group.by
++ plotPath: group.by without centroids = TRUE is an error; samples without
+  a group are left out with a message
++ plotPath changed: the arrows of field start at the mean position of the
+  samples that move
++ plotPath changed: the y title of lag plots is "diversity, 1 sample
+  later"
++ plotRecurrence changed: pairs of a sample with itself are grey, outside
+  the colour scale; with threshold, the legend always shows both keys
++ plotDirection changed: the breaks of the radius are whole numbers,
+  evenly spaced on its square-root scale, such as 0, 1, 4 and 9
++ plotDirection changed: the direction axis has no ticks, so that its
+  labels fit in small panels
+
 Changes in version 0.99.80 (2026-12-25)
 + plotStates: group.by is now facet.by
 + plotComposition and plotOrigin changed: bars at numeric and date times
