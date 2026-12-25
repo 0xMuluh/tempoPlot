@@ -95,3 +95,80 @@ test_that("plotTimeline keeps all visits on every track", {
     expect_identical(labels, paste0("V", 1:4))
     expect_equal(layer_data(p[[3L]])$xintercept, 3)
 })
+
+test_that("plotTimeline draws states up to the neighbouring samples", {
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        state.col = "state")
+    ld <- layer_data(p[[2L]])
+    expect_equal(ld$xmin, c(0.5, 1.5, 2.5, 4))
+    expect_equal(ld$xmax, c(1.5, 2.5, 4, 6))
+    # Gaps longer than max.gap stay blank.
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        state.col = "state", max.gap = 1)
+    ld <- layer_data(p[[2L]])
+    expect_equal(ld$xmin, c(0.5, 1.5, 2.5, 4.5))
+    expect_equal(ld$xmax, c(1.5, 2.5, 3.5, 5.5))
+    # Other states have their own colours and legend.
+    expect_identical(ld$fill, rep(.okabe_ito[1:2], each = 2L))
+    expect_identical(get_guide_data(p[[2L]], "fill")$.label, c("x", "y"))
+})
+
+test_that("plotTimeline colours feature states as the composition", {
+    # f2 is not drawn in the composition, where it is part of Other.
+    se$state <- c("f1", "f3", "f2", NA, "f1", "f1", "f1")
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        state.col = "state", features = c("f3", "f1"))
+    comp <- ggplot_build(p[[1L]])$plot$scales$get_scales("fill")
+    colours <- comp$map(c("f1", "f3", "Other"))
+    expect_identical(colours, c(.okabe_ito[2:1], "grey75"))
+    ld <- layer_data(p[[2L]])
+    expect_identical(ld$fill[order(ld$x)], c(colours, "grey50"))
+    # The legend of the composition is enough.
+    expect_null(get_guide_data(p[[2L]], "fill"))
+    # A state that is no feature keeps the strip on its own scale.
+    se$state[2L] <- "unknown"
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        state.col = "state", features = c("f3", "f1"))
+    expect_identical(get_guide_data(p[[2L]], "fill")$.label[1:3],
+        c("f1", "f2", "unknown"))
+})
+
+test_that("plotTimeline writes the labels of events beside them", {
+    events <- data.frame(start = c(1, 2, 4), end = c(1.5, NA, 5),
+        label = c("diet", "a long label", "course"))
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)
+    strip <- p[[2L]]
+    expect_length(strip$layers, 3L)
+    # Grey without a legend.
+    expect_identical(unique(layer_data(strip, 1L)$fill), "grey50")
+    expect_null(get_guide_data(strip, "fill"))
+    ld <- layer_data(strip, 3L)
+    expect_identical(ld$label, events$label)
+    # From the start on the left, up to the end on the right.
+    expect_equal(ld$x, c(1, 2, 5))
+    expect_equal(ld$hjust, c(-0.05, -0.05, 1.05))
+    expect_equal(length(unique(ld$y)), 1L)
+    # Labels that would meet are on different rows.
+    events$start[2L] <- 1.2
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)
+    expect_equal(layer_data(p[[2L]], 3L)$y, c(0.75, 0.25, 0.75))
+    # Labels too long for their side stay inside the axis, 0.5 to 6.
+    long <- strrep("a", 24L)
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = data.frame(start = c(3, 3.5), label = long))
+    ld <- layer_data(p[[2L]], 2L)
+    expect_equal(ld$x, c(6, 0.5))
+    expect_equal(ld$hjust, c(1.05, -0.05))
+    expect_equal(ld$y, c(0.25, 0.75))
+    days <- as.Date("2026-01-01") + 0:6
+    se$date <- days[se$time]
+    p <- plotTimeline(se, "date", "subject", subject = "a",
+        events = data.frame(start = days[3L], label = long))
+    expect_equal(layer_data(p[[2L]], 2L)$x, as.numeric(days[1L]) + 5)
+    # No text without labels.
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = data.frame(start = 2))
+    expect_length(p[[2L]]$layers, 1L)
+})

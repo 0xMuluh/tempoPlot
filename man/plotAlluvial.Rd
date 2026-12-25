@@ -60,7 +60,8 @@ point as stacked strata and the subjects moving between states as flows.
 }
 \details{
 Requires the ggalluvial package. Subjects that follow the same states
-through all time points form one flow.
+through all time points form one flow. The state \code{"Other"} comes
+after the named states and before \code{"missing"}; both are grey.
 }
 \examples{
 # Dominant genus at the first three samples of each subject
@@ -71,5 +72,6 @@ tse <- tse[, tse$visit <= 3 &
     tse$subject \%in\% names(which(table(tse$subject) >= 2))]
 tse$visit <- factor(tse$visit)
 plotAlluvial(tse, state.col = "dominant", time.col = "visit",
-    group = "subject")
+    group = "subject") +
+    ggplot2::labs(x = "Sample", y = "Subjects", fill = "Dominant genus")
 }

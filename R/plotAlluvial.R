@@ -31,7 +31,8 @@
 #'
 #' @details
 #' Requires the ggalluvial package. Subjects that follow the same states
-#' through all time points form one flow.
+#' through all time points form one flow. The state \code{"Other"} comes
+#' after the named states and before \code{"missing"}; both are grey.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -47,7 +48,8 @@
 #'     tse$subject %in% names(which(table(tse$subject) >= 2))]
 #' tse$visit <- factor(tse$visit)
 #' plotAlluvial(tse, state.col = "dominant", time.col = "visit",
-#'     group = "subject")
+#'     group = "subject") +
+#'     ggplot2::labs(x = "Sample", y = "Subjects", fill = "Dominant genus")
 NULL
 
 #' @rdname plotAlluvial
@@ -70,7 +72,7 @@ setMethod("plotAlluvial", signature = c(x = "SummarizedExperiment"),
         time <- colData(x)[[time.col]]
         axes <- .levels_of(time)
         state <- colData(x)[[state.col]]
-        states <- .levels_of(state)
+        states <- .state_levels(state)
         subject <- as.character(colData(x)[[group]])
         wide <- matrix(NA_character_, length(unique(subject)), length(axes),
             dimnames = list(unique(subject), axes))
@@ -117,13 +119,14 @@ setMethod("plotAlluvial", signature = c(x = "SummarizedExperiment"),
         .n = rep(as.vector(n[keep]), times = length(axes)))
 }
 
-#' @importFrom ggplot2 ggplot aes .data labs
+#' @importFrom ggplot2 ggplot aes .data labs scale_y_continuous
 .plot_alluvial <- function(df, state.col, time.col, ...) {
     ggplot(df, aes(x = .data$.time, stratum = .data$.state,
             alluvium = .data$.flow, y = .data$.n, fill = .data$.state)) +
         ggalluvial::geom_flow(...) +
         ggalluvial::geom_stratum(colour = "white", linewidth = 0.3) +
-        .scale_categorical("fill", grey = "missing") +
+        .scale_categorical("fill", grey = .state_greys()) +
+        scale_y_continuous(breaks = .whole_breaks) +
         labs(x = time.col, y = "subjects", fill = state.col) +
         .theme_tempoPlot()
 }

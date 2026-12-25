@@ -1,3 +1,108 @@
+Changes in version 0.99.80 (2026-12-25)
++ plotStates: group.by is now facet.by
++ plotComposition and plotOrigin changed: bars at numeric and date times
+  reach halfway to the neighbouring samples, at most max.gap / 2
++ plotComposition, plotTimeline, plotStates and plotAlluvial changed:
+  "Other" is light grey and the last state; "new" in plotOrigin has the
+  same grey
++ plotTimeline changed: states are drawn up to the neighbouring samples,
+  in the colours of the composition when they are features, and the labels
+  of events are beside them instead of in a legend
++ plotStates changed: bars stack in the order of the legend, and shares of
+  zero are blank in the heatmap
++ plotRanks changed: the axis has whole numbers that include rank 1
++ plotComposition leaves out samples with a total of zero or NA, with a
+  message, and stops on negative values
++ plotOrigin leaves out linked subjects without a reference sample, with a
+  message, and counts missing values as absent
++ plotComposition and plotOrigin keep the level order of group.by, say how
+  many samples have no group, and warn when group.by is given with level =
+  "subject" or when group means summarise single samples
+
+Changes in version 0.99.79 (2026-12-25)
++ plotSpectrum and plotNoise changed: each series is tapered by samples,
+  and not below ten samples; spectra and slopes differ, mostly for short
+  series
++ plotSpectrum and plotNoise changed: the spectrum ends just below half
+  the sampling rate, where the last point was arbitrary for even sampling
++ plotSpectrum leaves out subjects with a constant series, with a message,
+  and also reports subjects with fewer than four samples
++ plotSpectrum and plotNoise changed: subjects are in the order of their
+  factor levels, which changes their colours where that order differs
++ plotSpectrum changed: with fit = "power" the spectra are pale and the
+  fits solid; more than six subjects have no legend, and the subtitle
+  gives the median and range of their slopes; long lists of slopes have
+  several lines
++ plotNoise classifies chosen features (features, top)
++ plotNoise stops on missing or duplicated row names
++ plotNoise changed: series of fewer than 10 samples are left out, fewer
+  than 50 give a warning, and white noise is light grey
+
+Changes in version 0.99.78 (2026-12-25)
++ plotTrend and plotPartner, boxes and violins with groups, changed: the
+  points and lines of the subjects are on the box of their own group,
+  boxes are paler, and each group keeps its place at every visit
++ plotTrend and plotProfiles changed: all events are named in the panel
+  instead of in a legend, with room above the data; named events without
+  an end are dashed lines, and the names follow the text size of the
+  theme
++ plotTimeEffect changed: visits are drawn as points with intervals
++ plotTrend changed: the band ends where a group has fewer than three
+  values, and period shows the whole period
++ plotPartner changed: each other partner counts once in the mean
++ plotTrend: baseline ratios stop at zero or negative values; for visits,
+  a message counts the subjects that miss the first visit
++ plotTrend: rolling slopes are right with missing values; rolling =
+  "acf1" warns about windows of fewer than 10 samples; detection = 0
+  stops for values below zero
+
+Changes in version 0.99.77 (2026-12-25)
++ plotDOC changed: the curve has the span of 0.2 of Bashan et al. (2016),
+  set by span; above 20,000 pairs, tiles show the number of pairs
++ plotDOC documentation: overlap and root Jensen-Shannon divergence of the
+  shared taxa; mia >= 1.22 returns 1 - overlap for method = "overlap"
++ plotLandscape changed: the curve ends at the smallest and largest value,
+  and the axis title names the assay; a message names groups without a
+  curve
++ plotProcrustes changed: the second ordination is scaled to the first, so
+  that the drawn distances match m2; new arguments arrow.linewidth and
+  arrow.alpha
++ plotRmcorr changed: the subtitle gives the 95% confidence interval and
+  the numbers of subjects and samples; more than six subjects are grey
+  points with lines in one colour
++ plotFeatureScatter names features (label)
++ plotFeatureScatter changed: the neutral fit leaves out samples without
+  reads and keeps m at most 1, estimates of groups are in the legend, and
+  points are transparent with a fit
++ plotChanges changed: group.by uses the later sample of each pair;
+  negative values are an error
++ plotLandscape, plotFeatureScatter and plotChanges keep the level order
+  of group.by and say how many samples have no group
+
+Changes in version 0.99.76 (2026-12-25)
++ plotHorizon default figures changed: darker bands lie on top below the
+  centre too, bands follow the line between samples, so that red and blue
+  no longer overlap, and the legend is in one row with a title that names
+  the centre
++ plotHorizon changed: the band height comes from the 95% quantile of the
+  deviations that are not zero, instead of the largest deviation; larger
+  ones are cut off at the darkest band
++ plotHorizon warns when group.by is given without level = "group"
+
+Changes in version 0.99.75 (2026-12-25)
++ plotSurvival: end and tolerance set when a subject counts as a dropout;
+  without end, a message gives the number of dropouts for continuous
+  times
++ plotSurvival: risk.table = TRUE writes the numbers at risk below the
+  curves; event.col may be 0 and 1; data without follow-up are an error
++ plotRuns default figures changed: confidence bands are clustered by
+  subject and need five subjects, absences count only after a presence in
+  the same subject, and strips give the number of runs
++ plotRuns (layout = "ccdf") changed: the axis of shares ends at 1
++ plotSurvival and plotRuns changed: curves follow the level order of
+  group.by, and visits have breaks at whole numbers; a message gives the
+  number of subjects (plotSurvival) or samples (plotRuns) without a group
+
 Changes in version 0.99.74 (2026-12-24)
 + Default figures look different: legends below the plot have their title on
   top and as many columns as the names allow; 7 to 12 categories have fixed

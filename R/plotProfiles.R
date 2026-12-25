@@ -46,8 +46,8 @@
 #' @param events \code{data.frame}. Events or intervals to mark in every
 #'   panel, one per row, with columns \code{start} and optionally
 #'   \code{end} and \code{label}, in the units of \code{time.col} (visit
-#'   levels for visits). Rows with an \code{end} are drawn as grey bands
-#'   with their label at the top, the others as vertical lines.
+#'   levels for visits). Rows with an \code{end} are drawn as grey bands,
+#'   the others as dashed vertical lines, with their label at the top.
 #'   (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to
@@ -60,7 +60,9 @@
 #' The clusters come from upstream, such as a clustering of the features
 #' by \code{mia::addCluster()} on a scaled assay; they are drawn in the
 #' order of the levels of \code{clust.col}, or sorted. The panel titles
-#' give each cluster and its number of plotted features.
+#' give each cluster and its number of plotted features. Labelled
+#' \code{events} set the y scale, for room above the lines; a y scale added
+#' to the plot replaces it, so give that scale an \code{expand}.
 #'
 #' The panels follow the trajectory clusters of Bodein et al. (2019,
 #' doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the
@@ -90,14 +92,16 @@
 #' SummarizedExperiment::rowData(tse)$cluster <- factor(
 #'     cutree(hclust(dist(z), method = "ward.D2"), k = 4))
 #' plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
-#'     assay.type = "relabundance")
+#'     assay.type = "relabundance") +
+#'     ggplot2::labs(x = "Time (h)", y = "Scaled mean relative abundance")
 #'
 #' # Unscaled relative abundances, with the batch phase and the addition
 #' # of Blautia hydrogenotrophica at 152 h marked
 #' events <- data.frame(start = c(0, 152), end = c(24, NA),
 #'     label = c("batch", "Blautia added"))
 #' plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
-#'     assay.type = "relabundance", scale = FALSE, events = events)
+#'     assay.type = "relabundance", scale = FALSE, events = events) +
+#'     ggplot2::labs(x = "Time (h)", y = "Mean relative abundance")
 NULL
 
 #' @rdname plotProfiles
@@ -161,7 +165,8 @@ setMethod("plotProfiles", signature = c(x = "SummarizedExperiment"),
             alpha = 0.5), list(...)))) +
         geom_line(aes(group = .data$.segment), data = means,
             colour = .okabe_ito[[1L]], linewidth = 1.2) +
-        list(.events_layer(events, "markers"),
+        list(.events_layer(events, "markers", text = TRUE, x = df$.time),
+            .label_room(events),
             facet_wrap(vars(.data$.cluster)),
             if (!is.null(levels)) scale_x_continuous(
                 breaks = seq_along(levels), labels = levels),
