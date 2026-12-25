@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.82</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.79</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -727,10 +727,9 @@ The legend gives the variance each component explains.</p>
 <span><span class="fu"><a href="../reference/plotPath.html">plotPath</a></span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span>
 <span>    group.by <span class="op">=</span> <span class="st">"sex"</span>, centroids <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p><img src="tempoPlot_files/figure-html/plot-path-1.png" class="r-plt" alt="" width="700"></p>
-<p>Each faint arrow is one step of one subject, in the colour of its
-group. Most steps are short next to the distances between subjects. The
-mean paths of women and men stay near the centre, so the cohort has no
-common direction of change.</p>
+<p>Each grey arrow is one step of one subject. Most steps are short next
+to the distances between subjects. The mean paths of women and men stay
+near the centre, so the cohort has no common direction of change.</p>
 <p>With many samples per subject, <code><a href="../reference/plotDirection.html">plotDirection()</a></code>
 summarises the directions of the steps between consecutive samples.</p>
 <div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
@@ -774,7 +773,7 @@ and after Blautia hydrogenotrophica was added at 152 h;
 <p>Most strong correlations of the first 152 h are absent afterwards.
 After the addition, Blautia hydrogenotrophica correlates with
 Faecalibacterium prausnitzii, and only the edge between the two
-Bacteroides species is there in both periods.</p>
+Bacteroides species is kept.</p>
 </div>
 <div class="section level2">
 <h2 id="one-subject-at-a-time">One subject at a time<a class="anchor" aria-label="anchor" href="#one-subject-at-a-time"></a>
@@ -858,7 +857,7 @@ Session info
 <span><span class="co">#&gt; [13] IRanges_2.48.0                  S4Vectors_0.52.1               </span></span>
 <span><span class="co">#&gt; [15] BiocGenerics_0.60.1             generics_0.1.4                 </span></span>
 <span><span class="co">#&gt; [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              </span></span>
-<span><span class="co">#&gt; [19] tempoPlot_0.99.82               knitr_1.53                     </span></span>
+<span><span class="co">#&gt; [19] tempoPlot_0.99.79               knitr_1.53                     </span></span>
 <span><span class="co">#&gt; [21] BiocStyle_2.42.0               </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>

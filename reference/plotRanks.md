@@ -104,26 +104,22 @@ Collins SL, et al. (2008). Rank clocks and plant community dynamics.
 ## Examples
 
 ``` r
+# 16 species in three bioreactors
+data("minimalgut", package = "miaTime")
+tse <- minimalgut
+plotRanks(tse, time.col = "Time.hr", group = "StudyIdentifier")
+
+
+# As rank clocks
+plotRanks(tse, time.col = "Time.hr", group = "StudyIdentifier",
+    coord = "polar")
+
+
 # Phyla of the subjects sampled five times
 data("hitchip1006", package = "miaTime")
 tse <- hitchip1006[, !duplicated(t(SummarizedExperiment::assay(
     hitchip1006, "counts")))]
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) == 5))]
 tse <- mia::agglomerateByRank(tse, rank = "Phylum")
-plotRanks(tse, time.col = "time", group = "subject", top = 3) +
-    ggplot2::labs(x = "Time since the first sample", y = "Rank",
-        colour = "Phylum")
-
-
-# The top five of 16 species in three bioreactors
-data("minimalgut", package = "miaTime")
-tse <- minimalgut
-plotRanks(tse, time.col = "Time.hr", group = "StudyIdentifier") +
-    ggplot2::labs(x = "Time (h)", y = "Rank", colour = "Species")
-
-
-# As rank clocks
-plotRanks(tse, time.col = "Time.hr", group = "StudyIdentifier",
-    coord = "polar") +
-    ggplot2::labs(x = "Time (h)", y = "Rank", colour = "Species")
+plotRanks(tse, time.col = "time", group = "subject", top = 3)
 ```

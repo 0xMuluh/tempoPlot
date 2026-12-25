@@ -14,7 +14,7 @@ plotStates(
   x,
   state.col,
   group,
-  facet.by = NULL,
+  group.by = NULL,
   layout = c("heatmap", "bar"),
   order.by = c("dominant", "cluster"),
   ...
@@ -50,7 +50,7 @@ plotStates(x, ..., experiment = 1L)
   `Character scalar`. Specifies the column from `colData(x)` that
   identifies subjects.
 
-- facet.by:
+- group.by:
 
   `Character scalar`. Specifies the column from `colData(x)`, constant
   within subjects, that splits the subjects into panels. (Default:
@@ -80,12 +80,11 @@ A `ggplot` object.
 ## Details
 
 Shares are of the samples with a state: samples without one are left
-out, and states that a subject was never in are blank in the heatmap.
-The state `"Other"` comes last. Each sample counts once, whatever the
-time to the next sample, so subjects should be sampled at regular times.
-The heatmap follows the community state type frequencies of Gajer et al.
-(2012), clustered into community classes, and the bars those of DiGiulio
-et al. (2015), split by pregnancy outcome.
+out. Each sample counts once, whatever the time to the next sample, so
+subjects should be sampled at regular times. The heatmap follows the
+community state type frequencies of Gajer et al. (2012), clustered into
+community classes, and the bars those of DiGiulio et al. (2015), split
+by pregnancy outcome.
 
 ## References
 
@@ -105,9 +104,7 @@ doi:10.1073/pnas.1502875112
 data("temporalMicrobiome20", package = "miaTime")
 tse <- temporalMicrobiome20
 tse$enterotype[tse$enterotype == "NA"] <- NA
-plotStates(tse, state.col = "enterotype", group = "person_id") +
-    ggplot2::labs(x = "Enterotype", y = "Person",
-        fill = "Share of samples")
+plotStates(tse, state.col = "enterotype", group = "person_id")
 
 
 # Dominant genus of the subjects with at least five samples, by sex
@@ -115,7 +112,5 @@ data("hitchip1006", package = "miaTime")
 tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 5))]
 plotStates(tse, state.col = "dominant", group = "subject",
-    facet.by = "sex", layout = "bar", order.by = "cluster") +
-    ggplot2::labs(x = "Share of samples", y = "Subject",
-        fill = "Dominant genus")
+    group.by = "sex", layout = "bar", order.by = "cluster")
 ```

@@ -92,10 +92,7 @@ A `ggplot` object.
 Angles are measured counterclockwise from the first component (east), so
 90 degrees points along the second component. Moves of zero length have
 no direction and are left out. The radius is on a square-root scale, so
-that the area of a sector follows its number of moves. The names of the
-components give their percentage of variance when it is stored with the
-ordination, as in
-[`plotPath`](https://0xmuluh.github.io/tempoPlot/reference/plotPath.md).
+that the area of a sector follows its number of moves.
 
 ## Examples
 
