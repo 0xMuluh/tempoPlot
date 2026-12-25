@@ -54,9 +54,10 @@ jobs:
         run_vignettes: ${{ true }}
         has_testthat: ${{ true }}
         # On Linux only, so the Ubuntu release job alone uploads the coverage
-        # and the website. Codecov rejects uploads without a token.
+        # and the website. Codecov rejects uploads without a token. The website
+        # is published after a merge only, never from an open pull request.
         run_covr: ${{ matrix.config.bioc == 'release' && secrets.CODECOV_TOKEN != '' }}
-        run_pkgdown: ${{ matrix.config.bioc == 'release' }}
+        run_pkgdown: ${{ matrix.config.bioc == 'release' && github.event_name == 'push' }}
         has_runit: ${{ false }}
         has_latex: ${{ false }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
