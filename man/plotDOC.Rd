@@ -70,10 +70,10 @@ In Bashan et al. (2016), the overlap of two samples is the mean of the
 total relative abundances of their shared taxa, and the dissimilarity is
 the root Jensen-Shannon divergence of the shared taxa alone, renormalised
 to a sum of one in both samples. The renormalisation makes the two
-measures mathematically independent. A dissimilarity of all taxa, such as mia's
-\code{"jsd"} or \code{"bray"}, counts the taxa that are not shared, so it
-falls as the overlap rises whatever the dynamics are, and its curve is no
-evidence about them. The examples compute both measures.
+measures mathematically independent. A dissimilarity of all taxa, such as
+mia's \code{"jsd"} or \code{"bray"}, counts the taxa that are not shared,
+so it falls as the overlap rises whatever the dynamics are, and its curve
+is no evidence about them. The examples compute both measures.
 
 From version 1.22, mia's \code{method = "overlap"} returns 1 - overlap,
 which would reverse the x axis; store 1 minus that matrix to use it here.
