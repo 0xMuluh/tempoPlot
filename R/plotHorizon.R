@@ -55,7 +55,7 @@
 #'   \code{\link[ggplot2:geom_ribbon]{geom_ribbon}}.
 #'
 #' @details
-#' The band height of a feature is the 95\% quantile of its absolute
+#' The band height of a feature is the 95% quantile of its absolute
 #' deviations from the centre, over all subjects, divided by \code{bands}.
 #' Larger deviations are cut off at the top of the darkest band, so that a
 #' single extreme sample does not flatten the strip. If the quantile is zero,
