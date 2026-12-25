@@ -803,8 +803,8 @@ plotNetwork(mg, edges = "correlations", split.by = "window", diff = TRUE)
 
 Most strong correlations of the first 152 h are absent afterwards. After
 the addition, Blautia hydrogenotrophica correlates with Faecalibacterium
-prausnitzii, and only the edge between the two Bacteroides species is
-kept.
+prausnitzii, and only the edge between the two Bacteroides species is there
+in both periods.
 
 # One subject at a time
 
