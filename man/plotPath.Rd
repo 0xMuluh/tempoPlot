@@ -71,10 +71,15 @@ subject's first sample (\code{"baseline"}). (Default: \code{"none"})}
 pointing forward in time. (Default: \code{TRUE})}
 
 \item{colour.by}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that colours the paths. (Default: \code{NULL})}
+\code{colData(x)} that colours the paths. If \code{NULL}, paths with
+\code{centroids} have the colours of \code{group.by}.
+(Default: \code{NULL})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that groups subjects for \code{centroids}.
+\code{colData(x)} that groups subjects for \code{centroids}, which it
+requires. The mean paths have the colours of the groups, or are black
+with a line type per group when \code{colour.by} is another column.
+Samples without a group are left out of all paths, with a message.
 (Default: \code{NULL})}
 
 \item{centroids}{\code{Logical scalar}. Draws the mean path of each
@@ -84,7 +89,8 @@ time. Best with times shared by the subjects, such as visits.
 
 \item{field}{\code{Integer scalar}. Draws the mean movement to the next
 sample from each cell of a \code{field} by \code{field} grid as an
-arrow. If \code{NULL}, draws no field. (Default: \code{NULL})}
+arrow, which starts at the mean position of the samples that move. If
+\code{NULL}, draws no field. (Default: \code{NULL})}
 
 \item{lag}{\code{Integer scalar}. Instead of paths, draws the value of
 \code{x.var}, or the first component of \code{dimred}, against its
@@ -118,17 +124,31 @@ Give either \code{dimred} or both \code{x.var} and \code{y.var}; with
 \code{lag}, \code{x.var} alone is enough. Points near the identity line
 of a lag plot change little over \code{lag} samples. Ordinations and lag
 plots have equal axis scales.
+
+The axis titles of an ordination give the percentage of variance of each
+component when \code{reducedDim(x, dimred)} has an attribute
+\code{percentVar}, as from \code{scater::runPCA()}, or \code{eig}, as from
+\code{\link[mia:addMDS]{mia::addMDS()}}: the eigenvalue as a share of the
+sum of the positive eigenvalues. The attributes are lost when samples are
+selected after the ordination.
+
+The arrows of a \code{field} tend to point to the middle of the samples
+even when subjects only vary at random around a stable state: an extreme
+sample is usually followed by a less extreme one (regression to the
+mean). Arrows to the middle alone are therefore no sign of attraction,
+and an arrow from few samples may show the path of one subject.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
-tse <- hitchip1006
+cohort <- mia::transformAssay(hitchip1006, method = "relabundance")
 # Some profiles are stored twice; keep the first copy
-tse <- tse[, !duplicated(t(SummarizedExperiment::assay(tse, "counts")))]
-# Subjects sampled five times
-tse <- tse[, tse$subject \%in\% names(which(table(tse$subject) == 5))]
+counts <- SummarizedExperiment::assay(cohort, "counts")
+cohort <- cohort[, !duplicated(t(counts))]
+samples <- table(cohort$subject)
 
-# Paths of subjects in a PCoA of Bray-Curtis dissimilarities
-tse <- mia::transformAssay(tse, method = "relabundance")
+# Paths of the subjects sampled five times in a PCoA of Bray-Curtis
+# dissimilarities
+tse <- cohort[, cohort$subject \%in\% names(which(samples == 5))]
 tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
     name = "PCoA")
 plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
@@ -144,11 +164,8 @@ plotPath(tse, time.col = "time", group = "subject",
     y.var = "Prevotella melaninogenica et rel.",
     assay.type = "relabundance", colour.by = "subject")
 
-# Mean movement over a 6 x 6 grid of the PCoA
-plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
-    field = 6, arrows = FALSE)
-
-# Mean path per visit and sex
+# Mean path per visit and sex; only one of the five subjects is male, so
+# that mean path is his own
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
     group.by = "sex", centroids = TRUE)
@@ -156,4 +173,12 @@ plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
 # Diversity against diversity at the next sample
 plotPath(tse, time.col = "time", group = "subject", x.var = "diversity",
     lag = 1)
+
+# Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled
+# at least twice, with fainter paths behind the arrows
+tse <- cohort[, cohort$subject \%in\% names(which(samples > 1))]
+tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
+    name = "PCoA")
+plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
+    field = 6, arrows = FALSE, alpha = 0.1)
 }

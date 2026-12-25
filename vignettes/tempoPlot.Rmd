@@ -491,24 +491,36 @@ else's.
 
 **Do communities of different people follow the same dynamics?**
 `plotDOC()` draws the dissimilarity of each pair of samples against the
-overlap of their features (Bashan et al. 2016).
+overlap of their features (Bashan et al. 2016). The dissimilarity must be
+that of the shared features alone, renormalised to a sum of one in both
+samples: a dissimilarity of all features falls with overlap by
+construction, whatever the dynamics are.
 
 ```{r}
 #| label: plot-doc
 #| fig-height: 4
 
 tse <- transformAssay(tse, method = "relabundance")
-tse <- addDissimilarity(tse, method = "overlap",
-    assay.type = "relabundance")
-tse <- addDissimilarity(tse, method = "jsd", assay.type = "relabundance")
-plotDOC(tse, overlap = "overlap", dissimilarity = "jsd",
+p <- assay(tse, "relabundance")
+shared <- function(i, j) p[p[, i] > 0 & p[, j] > 0, c(i, j), drop = FALSE]
+overlap <- function(i, j) sum(shared(i, j)) / 2
+# Root Jensen-Shannon divergence of the shared genera, renormalised
+rjsd <- function(i, j) {
+    q <- prop.table(shared(i, j), 2)
+    sqrt(sum(q * log(q / rowMeans(q))) / 2)
+}
+n <- seq_len(ncol(tse))
+metadata(tse)$overlap <- outer(n, n, Vectorize(overlap))
+metadata(tse)$rjsd <- outer(n, n, Vectorize(rjsd))
+plotDOC(tse, overlap = "overlap", dissimilarity = "rjsd",
     group = "subject", pairs = "between")
 ```
 
-Overlap is close to one for every pair: the genera two people share carry
-almost all of the abundance of both profiles. Within that narrow range,
-dissimilarity falls as overlap approaches one. Bashan et al. read this
-negative slope as dynamics shared across people.
+Each tile counts pairs of samples. Overlap is above 0.99 for almost every
+pair: the genera two people share carry almost all of the abundance of both
+profiles. Bashan et al. read a curve that falls at high overlap as dynamics
+shared across people. The curve falls here, but the overlaps cover too
+narrow a range to support that reading.
 
 # States and rhythms
 
@@ -672,7 +684,7 @@ plotFeatureScatter(mg, x.stat = "mean", y.stat = "variance",
 ```
 
 Variance grows as a power of the mean, with slopes of 1.8 to 2.2 in the
-three bioreactors (given in the title). A slope near 2 means that each
+three bioreactors (given in the legend). A slope near 2 means that each
 species fluctuates by a similar proportion of its mean.
 
 **Which subjects are diverse but unstable?** `plotSubjectScatter()` draws
@@ -729,9 +741,10 @@ plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
     group.by = "sex", centroids = TRUE)
 ```
 
-Each grey arrow is one step of one subject. Most steps are short next to
-the distances between subjects. The mean paths of women and men stay near
-the centre, so the cohort has no common direction of change.
+Each faint arrow is one step of one subject, in the colour of its group.
+Most steps are short next to the distances between subjects. The mean paths
+of women and men stay near the centre, so the cohort has no common direction
+of change.
 
 With many samples per subject, `plotDirection()` summarises the directions
 of the steps between consecutive samples.

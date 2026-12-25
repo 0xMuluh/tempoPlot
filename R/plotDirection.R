@@ -42,7 +42,9 @@
 #' Angles are measured counterclockwise from the first component (east),
 #' so 90 degrees points along the second component. Moves of zero length
 #' have no direction and are left out. The radius is on a square-root
-#' scale, so that the area of a sector follows its number of moves.
+#' scale, so that the area of a sector follows its number of moves. The
+#' names of the components give their percentage of variance when it is
+#' stored with the ordination, as in \code{\link{plotPath}}.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -92,14 +94,17 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
             stop("No subject moves between consecutive samples.",
                 call. = FALSE)
         }
-        .plot_direction(moves, colnames(rd), as.integer(bins), facet.by,
-            ...)
+        # The directions 0, 90, 180 and 270 degrees.
+        labels <- c(.ordination_labels(x, dimred, ncomponents),
+            paste0("-", .ordination_labels(x, dimred, ncomponents,
+                share = FALSE)))
+        .plot_direction(moves, labels, as.integer(bins), facet.by, ...)
     }
 )
 
 #' @importFrom ggplot2 ggplot aes .data geom_histogram coord_radial labs
 #'   guides guide_axis_theta
-#'   scale_x_continuous scale_y_sqrt facet_wrap vars
+#'   scale_x_continuous scale_y_sqrt facet_wrap vars theme unit
 #' @importFrom utils modifyList
 .plot_direction <- function(df, labels, bins, facet.by, ...) {
     # Sectors are centred on their directions: the first spans east.
@@ -111,10 +116,11 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
             breaks = seq(-w / 2, 360 - w / 2, by = w), fill = .okabe_ito[[1L]],
             colour = "white"), list(...))) +
         scale_x_continuous(limits = c(-w / 2, 360 - w / 2),
-            breaks = c(0, 90, 180, 270),
-            labels = c(labels[1L], labels[2L], paste0("-", labels[1L]),
-                paste0("-", labels[2L]))) +
-        scale_y_sqrt() +
+            breaks = c(0, 90, 180, 270), labels = labels) +
+        # Squares of whole numbers, such as 0, 1, 4 and 9, are evenly
+        # spaced on this scale. A root of 3 may arrive as 2.9999999.
+        scale_y_sqrt(breaks = function(limits)
+            .whole_breaks(round(sqrt(limits), 6))^2) +
         # Counterclockwise from east; labels along the circle stay inside
         # the panel.
         coord_radial(start = pi / 2 + w / 2 * pi / 180, expand = FALSE,
@@ -124,5 +130,7 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
     if (!is.null(facet.by)) {
         p <- p + facet_wrap(vars(.data[[facet.by]]))
     }
-    p + .theme_tempoPlot()
+    # Without ticks, the directions have room inside a small panel.
+    p + .theme_tempoPlot() +
+        theme(axis.ticks.length.theta = unit(0, "pt"))
 }

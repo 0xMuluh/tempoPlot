@@ -65,3 +65,14 @@ test_that("plotRanks breaks lines at skipped visits and at max.gap", {
     df <- plotRanks(two, "t", "id", top = 1, max.gap = 2)$data
     expect_equal(df$.segment[df$.panel == "s1"], c(1, 1, 2))
 })
+
+test_that("plotRanks has breaks at rank 1 and whole numbers", {
+    y <- layer_scales(plotRanks(toy, "t", top = 3))$y$get_breaks()
+    expect_equal(sort(abs(y)), 1:3)
+    counts <- matrix(12:1, 12L, 2L, dimnames = list(letters[1:12],
+        c("s1", "s2")))
+    many <- SummarizedExperiment(assays = list(counts = counts),
+        colData = DataFrame(t = 1:2))
+    y <- layer_scales(plotRanks(many, "t", top = 12))$y$get_breaks()
+    expect_equal(sort(abs(y)), c(1, 5, 10))
+})

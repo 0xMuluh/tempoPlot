@@ -71,14 +71,16 @@ stacked areas (\code{"area"}) or areas stacked around zero
 group at each time (\code{"group"}). (Default: \code{"subject"})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that groups subjects when \code{level = "group"}. If
+\code{colData(x)} that groups subjects when \code{level = "group"}; it
+is not used, with a warning, when \code{level = "subject"}. If
 \code{NULL}, all subjects form one group. (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Breaks areas and streams where
 consecutive times of a panel are further apart than this, in
-\code{time.col} units. For visits, \code{NULL} breaks them at visits
-without a sample; otherwise \code{NULL} never breaks them. A time
-between two breaks draws no area; bars show it. (Default: \code{NULL})}
+\code{time.col} units, and leaves such gaps blank between bars. For
+visits, \code{NULL} breaks them at visits without a sample; otherwise
+\code{NULL} never breaks them. A time between two breaks draws no
+area; bars show it. (Default: \code{NULL})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -92,12 +94,24 @@ A \code{ggplot} object.
 abundant features over time, for each subject or averaged over groups of
 subjects.
 }
+\details{
+At numeric, \code{Date} and \code{POSIXct} times, a bar reaches halfway
+to the neighbouring samples of its panel, at most \code{max.gap / 2}
+from its own time, so its width shows the spacing of the samples. With
+\code{width}, passed to \code{geom_col()}, all bars have that width and
+are centred on their times.
+
+Samples whose total is \code{NA}, or zero with
+\code{as.relative = TRUE}, have no composition and are left out with a
+message.
+}
 \examples{
 # A defined community of 16 species in three replicate bioreactors
 data("minimalgut", package = "miaTime")
 tse <- minimalgut
 plotComposition(tse, time.col = "Time_hr_num",
-    group = "StudyIdentifier", top = 8, layout = "area")
+    group = "StudyIdentifier", top = 8, layout = "area") +
+    ggplot2::labs(x = "Time (h)", fill = "Species")
 
 # Biomass of each species, relative abundance times optical density,
 # as a stream
@@ -108,7 +122,8 @@ SummarizedExperiment::assay(tse, "biomass") <-
     tse$OpticalDensity)
 plotComposition(tse, time.col = "Time_hr_num",
     group = "StudyIdentifier", assay.type = "biomass", top = 8,
-    as.relative = FALSE, layout = "stream")
+    as.relative = FALSE, layout = "stream") +
+    ggplot2::labs(x = "Time (h)", y = "Biomass", fill = "Species")
 
 # Phyla of five subjects over their visits
 data("hitchip1006", package = "miaTime")
@@ -118,9 +133,20 @@ tse <- tse[, !duplicated(t(SummarizedExperiment::assay(tse, "counts")))]
 tse <- tse[, tse$subject \%in\% names(which(table(tse$subject) == 5))]
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 tse <- mia::agglomerateByRank(tse, rank = "Phylum")
-plotComposition(tse, time.col = "visit", group = "subject")
+plotComposition(tse, time.col = "visit", group = "subject") +
+    ggplot2::labs(x = "Visit", fill = "Phylum")
 
 # Mean phylum composition by sex at each visit
 plotComposition(tse, time.col = "visit", group = "subject",
-    level = "group", group.by = "sex")
+    level = "group", group.by = "sex") +
+    ggplot2::labs(x = "Visit", fill = "Phylum")
+
+# Bars at the sampling times: with max.gap = 1, each bar covers its own
+# day, and days without a sample stay blank
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20
+tse <- tse[, tse$person_id \%in\% c("800", "820")]
+plotComposition(tse, time.col = "day", group = "person_id",
+    max.gap = 1) +
+    ggplot2::labs(x = "Day", fill = "Genus")
 }

@@ -60,7 +60,9 @@ draws a recurrence plot: the pairs of samples closer than the threshold.
 \details{
 Each sample covers the time from halfway to its previous sample to
 halfway to its next one, so the axes keep the spacing of the sampling
-times. Visits are evenly spaced.
+times. Visits are evenly spaced. The pairs of a sample with itself are
+grey: their dissimilarity is zero by definition, so they are neither
+recurrences nor part of the colour scale.
 }
 \examples{
 # Three bioreactors under the same perturbations
@@ -68,10 +70,13 @@ data("minimalgut", package = "miaTime")
 tse <- mia::addDissimilarity(minimalgut, method = "bray",
     assay.type = "counts")
 plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
-    group = "StudyIdentifier")
+    group = "StudyIdentifier") +
+    ggplot2::labs(x = "Time (h)", y = "Time (h)", fill = "Bray-Curtis")
 
 # Pairs of samples within a Bray-Curtis dissimilarity of 0.2
 plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
     group = "StudyIdentifier", subjects = "Bioreactor A",
-    threshold = 0.2)
+    threshold = 0.2) +
+    ggplot2::labs(x = "Time (h)", y = "Time (h)",
+        fill = "Bray-Curtis dissimilarity of at most 0.2")
 }

@@ -29,7 +29,8 @@ test_that("plotRecurrence draws all pairs of each subject", {
     expect_setequal(s1$xmax, c(0.5, 2, 4))
     # Pair (t = 0, t = 3) is samples c3 and c1: |11 - 10| = 1.
     expect_equal(s1$dissimilarity[s1$xmin == -0.5 & s1$ymin == 2], 1)
-    expect_true(all(s1$dissimilarity[s1$xmin == s1$ymin] == 0))
+    # A sample has no dissimilarity to itself.
+    expect_identical(is.na(s1$dissimilarity), s1$xmin == s1$ymin)
     expect_identical(plotRecurrence(toy, "d", "t", "id")$theme$aspect.ratio,
         1)
 })
@@ -40,10 +41,17 @@ test_that("plotRecurrence selects subjects and marks recurrences", {
     expect_identical(levels(p$data$id), "s2")
     expect_identical(nrow(p$data), 4L)
     ld <- layer_data(p)
-    # Only the diagonal and the 20-21 pair are within 1.
-    expect_identical(sum(ld$fill == "#0072B2"), 4L)
-    ld <- layer_data(plotRecurrence(toy, "d", "t", "id", threshold = 0.5))
-    expect_identical(sort(unique(ld$fill)), c("#0072B2", "grey80"))
+    # Only the 20-21 pair, on both sides of the grey diagonal, is within 1.
+    expect_identical(sum(ld$fill == "#0072B2"), 2L)
+    expect_identical(sum(ld$fill == "grey50"), 2L)
+    # Without any recurrence, the legend still has both keys.
+    p <- plotRecurrence(toy, "d", "t", "id", threshold = 0.5)
+    expect_setequal(layer_data(p)$fill, c("grey50", "grey80"))
+    expect_true(p$layers[[1L]]$show.legend)
+    p <- plotRecurrence(toy, "d", "t", "id", threshold = 0.5, alpha = 0.5,
+        show.legend = FALSE)
+    expect_false(p$layers[[1L]]$show.legend)
+    expect_true(all(layer_data(p)$alpha == 0.5))
 })
 
 test_that("plotRecurrence handles a single sample, visits and Dates", {
@@ -64,12 +72,17 @@ test_that("plotRecurrence handles a single sample, visits and Dates", {
         subjects = "s2"), "'group' has 1 subjects with a single sample.",
         fixed = TRUE)
     expect_identical(nrow(p$data), 1L)
+    # Its only pair is with itself.
+    expect_identical(layer_data(p)$fill, "grey50")
 })
 
 test_that("plotRecurrence colours dissimilarities on viridis", {
     p <- plotRecurrence(toy, "d", "t", "id")
     ld <- layer_data(p)
-    # The diagonal is the lowest dissimilarity.
-    expect_true(all(ld$fill[p$data$dissimilarity == 0] == "#440154"))
+    # The scale starts at the closest pair, not at the grey diagonal.
+    v <- p$data$dissimilarity
+    expect_true(all(ld$fill[is.na(v)] == "grey50"))
+    expect_true(all(ld$fill[which(v == min(v, na.rm = TRUE))] ==
+        "#440154"))
     expect_identical(p$theme$legend.position, "bottom")
 })

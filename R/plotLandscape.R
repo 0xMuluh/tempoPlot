@@ -34,9 +34,11 @@
 #'   \code{\link[ggplot2:geom_line]{geom_line}}.
 #'
 #' @details
-#' Densities are Gaussian kernel estimates; the bandwidth sets how many
-#' states can appear. Each sample counts once, so subjects with more
-#' samples weigh more. Ticks on the x axis mark the samples.
+#' Densities are Gaussian kernel estimates, drawn from the smallest to the
+#' largest value; the bandwidth sets how many states can appear. Each
+#' sample counts once, so subjects with more samples weigh more. Ticks on
+#' the x axis mark the samples. A group needs two different values for a
+#' curve.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -55,11 +57,12 @@
 #' tse <- mia::transformAssay(tse, assay.type = "relabundance",
 #'     method = "log10", pseudocount = 1e-4, name = "log10")
 #' plotLandscape(tse, y = "Prevotella melaninogenica et rel.",
-#'     assay.type = "log10", scale = "potential")
+#'     assay.type = "log10", scale = "potential") +
+#'     ggplot2::labs(
+#'         x = "P. melaninogenica et rel. (log10 relative abundance)")
 NULL
 
 #' @rdname plotLandscape
-#' @importFrom SummarizedExperiment colData
 #' @importFrom stats density
 #' @importFrom methods setMethod
 #' @export
@@ -70,31 +73,46 @@ setMethod("plotLandscape", signature = c(x = "SummarizedExperiment"),
         scale <- match.arg(scale)
         .check_column(x, group.by)
         value <- unname(.resolve_y(x, y, assay.type))
-        by <- if (is.null(group.by)) rep("", ncol(x)) else
-            as.character(colData(x)[[group.by]])
+        by <- if (is.null(group.by)) factor(rep("", ncol(x))) else
+            .group_factor(x, group.by)
         keep <- !is.na(value) & !is.na(by)
         groups <- split(value[keep], by[keep])
-        groups <- groups[lengths(groups) >= 2L]
-        if (length(groups) == 0L) {
-            stop("'y' needs at least two values in a group.",
+        varies <- vapply(groups, function(v) length(unique(v)) > 1L,
+            logical(1L))
+        if (!any(varies)) {
+            stop("'y' needs at least two different values in a group.",
                 call. = FALSE)
         }
+        if (!all(varies)) {
+            message("No curve for groups without two different values of '",
+                y, "': ", toString(names(groups)[!varies]))
+        }
+        groups <- groups[varies]
         curves <- do.call(rbind, lapply(seq_along(groups), function(i) {
-            d <- density(groups[[i]], bw = bw, adjust = adjust)
-            data.frame(.by = names(groups)[i], .x = d$x, .y = d$y)
+            v <- groups[[i]]
+            # Beyond the data there are only tails of the kernel.
+            d <- density(v, bw = bw, adjust = adjust, from = min(v),
+                to = max(v))
+            data.frame(.by = factor(names(groups)[i], levels(by)),
+                .x = d$x, .y = d$y)
         }))
         if (scale == "potential") {
             curves <- curves[curves$.y > 0, , drop = FALSE]
             curves$.y <- -log(curves$.y)
         }
         samples <- data.frame(.by = by[keep], .x = value[keep])
-        .plot_landscape(curves, samples, y, scale, group.by, ...)
+        xlab <- if (y %in% rownames(x)) {
+            paste0(y, " (", assay.type, ")")
+        } else {
+            y
+        }
+        .plot_landscape(curves, samples, xlab, scale, group.by, ...)
     }
 )
 
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_rug labs
 #' @importFrom utils modifyList
-.plot_landscape <- function(curves, samples, y, scale, group.by, ...) {
+.plot_landscape <- function(curves, samples, xlab, scale, group.by, ...) {
     colour <- if (!is.null(group.by)) aes(colour = .data$.by)
     ggplot(curves, aes(x = .data$.x, y = .data$.y, group = .data$.by)) +
         do.call(geom_line, modifyList(list(colour, linewidth = 1),
@@ -103,7 +121,7 @@ setMethod("plotLandscape", signature = c(x = "SummarizedExperiment"),
             .data$.by), data = samples, inherit.aes = FALSE, sides = "b",
             alpha = 0.3) +
         .scale_categorical("colour") +
-        labs(x = y, y = if (scale == "density") "density" else
+        labs(x = xlab, y = if (scale == "density") "density" else
             "potential (-log density)", colour = group.by) +
         .theme_tempoPlot()
 }

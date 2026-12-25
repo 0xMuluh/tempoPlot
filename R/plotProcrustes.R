@@ -28,14 +28,20 @@
 #'   \code{MultiAssayExperiment}, the experiments holding \code{dimred} and
 #'   \code{dimred2}. Samples are matched by their primary names.
 #'
+#' @param arrow.linewidth,arrow.alpha \code{Numeric scalar}. Width and
+#'   opacity of the arrows. (Default: \code{0.5} and \code{0.6})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_point]{geom_point}}.
 #'
 #' @details
 #' Both ordinations are centred and scaled to unit sum of squares, and the
-#' second is rotated to the first (symmetric Procrustes analysis). The
+#' second is rotated and scaled to fit the first (symmetric Procrustes
+#' analysis, as in \code{vegan::procrustes(symmetric = TRUE)}). The
 #' subtitle gives the Procrustes statistic \eqn{m^2}, the sum of squared
-#' distances between matched samples, from 0 (same configuration) to 1.
+#' distances between matched samples, from 0 (same configuration) to 1. It
+#' covers all \code{ncomponents}, also when more than two are used and only
+#' the first two are drawn.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -58,7 +64,7 @@
 #' tse <- scater::runPCA(tse, assay.type = "clr", ncomponents = 5,
 #'     name = "PCA")
 #' plotProcrustes(tse, dimred = "PCoA", dimred2 = "PCA",
-#'     colour.by = "StudyIdentifier")
+#'     colour.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
 NULL
 
 #' @rdname plotProcrustes
@@ -67,12 +73,14 @@ NULL
 #' @importFrom methods setMethod
 #' @export
 setMethod("plotProcrustes", signature = c(x = "SummarizedExperiment"),
-    function(x, dimred, dimred2, ncomponents = 2, colour.by = NULL, ...) {
+    function(x, dimred, dimred2, ncomponents = 2, colour.by = NULL,
+            arrow.linewidth = 0.5, arrow.alpha = 0.6, ...) {
         .check_column(x, colour.by)
         a <- .get_reduced_dim(x, dimred, ncomponents, "dimred")
         b <- .get_reduced_dim(x, dimred2, ncomponents, "dimred2")
         colour <- if (!is.null(colour.by)) colData(x)[[colour.by]]
-        .plot_procrustes(a, b, dimred, dimred2, colour, colour.by, ...)
+        .plot_procrustes(a, b, dimred, dimred2, colour, colour.by,
+            arrow.linewidth, arrow.alpha, ...)
     }
 )
 
@@ -83,7 +91,8 @@ setMethod("plotProcrustes", signature = c(x = "SummarizedExperiment"),
 #' @export
 setMethod("plotProcrustes", signature = c(x = "MultiAssayExperiment"),
     function(x, experiment, experiment2, dimred, dimred2 = dimred,
-            ncomponents = 2, colour.by = NULL, ...) {
+            ncomponents = 2, colour.by = NULL, arrow.linewidth = 0.5,
+            arrow.alpha = 0.6, ...) {
         exps <- names(experiments(x))
         for (arg in c("experiment", "experiment2")) {
             if (!.is_one_name(get(arg)) || !get(arg) %in% exps) {
@@ -116,12 +125,15 @@ setMethod("plotProcrustes", signature = c(x = "MultiAssayExperiment"),
         b <- b[match(common, p2), , drop = FALSE]
         colour <- if (!is.null(colour.by)) cd[common, colour.by]
         .plot_procrustes(a, b, paste(experiment, dimred),
-            paste(experiment2, dimred2), colour, colour.by, ...)
+            paste(experiment2, dimred2), colour, colour.by,
+            arrow.linewidth, arrow.alpha, ...)
     }
 )
 
-# Symmetric Procrustes: centre, scale to unit sum of squares and rotate b
-# onto a. Returns both configurations and m2.
+# Symmetric Procrustes: centre both, scale them to unit sum of squares, then
+# rotate b onto a and scale it by the sum of the singular values, which makes
+# the squared distances smallest. Returns both configurations and m2, the sum
+# of these distances.
 .procrustes <- function(a, b) {
     std <- function(m) {
         m <- scale(m, scale = FALSE)
@@ -131,12 +143,15 @@ setMethod("plotProcrustes", signature = c(x = "MultiAssayExperiment"),
     b <- std(b)
     s <- svd(crossprod(a, b))
     rot <- s$v %*% t(s$u)
-    list(a = a, b = b %*% rot, m2 = 1 - sum(s$d)^2)
+    list(a = a, b = sum(s$d) * b %*% rot, m2 = max(0, 1 - sum(s$d)^2))
 }
 
 #' @importFrom ggplot2 ggplot aes .data geom_point geom_segment labs arrow
 #'   unit coord_equal
-.plot_procrustes <- function(a, b, lab1, lab2, colour, colour.by, ...) {
+.plot_procrustes <- function(a, b, lab1, lab2, colour, colour.by,
+        arrow.linewidth, arrow.alpha, ...) {
+    .check_number(arrow.linewidth, 0)
+    .check_number(arrow.alpha, 0, 1)
     if (ncol(a) < 2L || ncol(b) < 2L) {
         stop("'ncomponents' must select at least two components.",
             call. = FALSE)
@@ -150,12 +165,12 @@ setMethod("plotProcrustes", signature = c(x = "MultiAssayExperiment"),
     ggplot(df, aes(colour = if (!is.null(colour.by)) .data[[colour.by]])) +
         geom_segment(aes(x = .data$.x, y = .data$.y, xend = .data$.x2,
             yend = .data$.y2), arrow = arrow(length = unit(0.12, "cm")),
-            alpha = 0.6) +
+            linewidth = arrow.linewidth, alpha = arrow.alpha) +
         geom_point(aes(x = .data$.x, y = .data$.y), ...) +
         .scale_by(df, colour.by, "colour") +
         coord_equal() +
         labs(x = "dimension 1", y = "dimension 2", colour = colour.by,
-            subtitle = sprintf("%s (points) to %s (arrows); m2 = %.3f",
-                lab1, lab2, fit$m2)) +
+            subtitle = bquote(.(sprintf("%s (points) to %s (arrows); ",
+                lab1, lab2)) * italic(m)^2 == .(sprintf("%.3f", fit$m2)))) +
         .theme_tempoPlot()
 }
