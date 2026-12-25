@@ -74,7 +74,8 @@ subject; the others span all subjects. \code{label} sets the fill of
 bands and markers on a row and the line type of markers that span all
 subjects. With \code{layout = "tile"}, events are black: bands become
 boxes, and \code{label} sets the line type of boxes and lines and the
-shape of markers on a row.
+shape of markers on a row. Events without a label are then called
+\code{"no label"} if others have one.
 (Default: \code{NULL})}
 
 \item{layout}{\code{Character scalar}. Draws a lane that joins the
@@ -88,7 +89,9 @@ A \code{ggplot} object.
 }
 \description{
 \code{plotSwimmer()} draws one row per subject with time on the x axis
-and one point per sample. A lane joins the samples of each subject.
+and one point per sample. A lane joins the samples of each subject. With
+\code{layout = "tile"}, the row of each subject is filled instead with one
+tile per sample, coloured by its state or value.
 }
 \details{
 Numeric and \code{Date} times are drawn on a continuous axis. Visits are
@@ -105,10 +108,16 @@ With \code{layout = "tile"}, a tile reaches halfway to the neighbouring
 samples of its subject, at most \code{max.gap / 2} from its own time, so
 longer gaps stay blank in the middle. The row of a subject starts at its
 first sample and ends at its last one. A subject with a single sample
-gets a tile of the median width, centred on its time. A visit fills its
-own place on the axis, and a visit without a sample stays blank, whatever
-\code{max.gap} is. A tick below the tile marks the time of its sample.
-Samples without a value of \code{colour.by} are grey.
+gets a tile centred on its time, as wide as the median tile of the other
+subjects before their rows are cut at the first and last sample, and at
+most \code{max.gap}. If no subject has samples at two times, tiles are
+one unit of time wide, such as a day for \code{Date} times. A visit fills
+its own place on the axis, and a visit without a sample stays blank,
+whatever \code{max.gap} is; a band of \code{events} then covers its first
+and last visit completely. A tick below the tile marks the time of its
+sample. Lines of events are broken at the height of the ticks, so that
+every mark there is a sample. Samples without a value of
+\code{colour.by} are grey.
 
 Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
@@ -183,4 +192,13 @@ plotSwimmer(se, time.col = "week", group = "infant",
     colour.by = "type", max.gap = 5, missing = "show",
     events = events, layout = "tile") +
     ggplot2::labs(x = "Week", y = "Infant", fill = "Community type")
+
+# The same samples by visit. The band covers visits 2 and 3 of all infants
+se$visit <- factor(paste0("V", c(1:6, 1:4, 6, 1:3, 5)))
+events <- data.frame(start = c("V2", "V1"), end = c("V3", NA),
+    label = c("antibiotics", "vaccine"))
+plotSwimmer(se, time.col = "visit", group = "infant",
+    colour.by = "type", missing = "show", events = events,
+    layout = "tile") +
+    ggplot2::labs(x = "Visit", y = "Infant", fill = "Community type")
 }
