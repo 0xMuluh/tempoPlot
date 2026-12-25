@@ -61,9 +61,10 @@ features (\code{"occupancy"}) or of their abundance
 \code{colData(x)} with the time of an event for each linked subject,
 such as the transplant, in the units of \code{time.col}. The samples
 of a subject at or before its event are its own reference, and time is
-drawn relative to the event. If \code{NULL}, subjects have no
-reference, and features are from the partner or new. Not available
-for visits. (Default: \code{NULL})}
+drawn relative to the event. Subjects without such a sample are left
+out with a message. If \code{NULL}, subjects have no reference, and
+features are from the partner or new. Not available for visits.
+(Default: \code{NULL})}
 
 \item{layout}{\code{Character scalar}. Draws stacked bars (\code{"bar"})
 or stacked areas (\code{"area"}). (Default: \code{"bar"})}
@@ -73,12 +74,15 @@ or stacked areas (\code{"area"}). (Default: \code{"bar"})}
 at each time (\code{"group"}). (Default: \code{"subject"})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that groups subjects when \code{level = "group"}. If
+\code{colData(x)} that groups subjects when \code{level = "group"}; it
+is not used, with a warning, when \code{level = "subject"}. If
 \code{NULL}, all subjects form one group. (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Breaks areas where consecutive
 times of a panel are further apart than this, in \code{time.col}
-units. For visits, \code{NULL} breaks them at visits without a sample;
+units, and leaves such gaps blank between bars, which reach halfway to
+the neighbouring samples as in \code{\link{plotComposition}}. For
+visits, \code{NULL} breaks areas at visits without a sample;
 otherwise \code{NULL} never breaks them. (Default: \code{NULL})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
@@ -101,7 +105,11 @@ sample of the partner, and from the subject (\code{"own"}) when it is
 present in any reference sample of the subject; \code{"both"} when
 both hold, and \code{"new"} when neither does. All samples of the
 partner count, whatever their time; subset \code{x} to restrict them.
-Samples without present features are left out.
+Missing values count as absent. Samples without present features are
+left out.
+
+The shares depend on \code{detection}: at a value that nearly all
+features exceed, any two subjects share nearly all of them.
 
 Strain sharing is computed from strain profiles upstream; with a strain
 assay, the plot shows the origin of strains, as in Aggarwala et al.
@@ -124,16 +132,20 @@ half <- seq_len(length(subjects) \%/\% 2)
 partner <- setNames(subjects[half], subjects[-half][half])
 tse$partner <- unname(partner[as.character(tse$subject)])
 
-# Mean shares of features from the partner at each visit, by sex
+# Mean shares of features from the partner at each visit, by sex. A
+# genus is present above a signal of 10, since most signals are above 0
 plotOrigin(tse, time.col = "visit", group = "subject",
-    partner.col = "partner", level = "group", group.by = "sex")
+    partner.col = "partner", detection = 10, level = "group",
+    group.by = "sex") +
+    ggplot2::labs(x = "Visit", fill = "Origin")
 
 # Each subject's first visit as its reference, as areas
 tse$visit.number <- as.integer(tse$visit)
 tse$first <- 1L
 plotOrigin(tse, time.col = "visit.number", group = "subject",
-    partner.col = "partner", align.to = "first", layout = "area",
-    level = "group", group.by = "sex")
+    partner.col = "partner", detection = 10, align.to = "first",
+    layout = "area", level = "group", group.by = "sex") +
+    ggplot2::labs(x = "Visits since the first", fill = "Origin")
 }
 \seealso{
 \code{\link{plotPartner}} for the dissimilarity to the

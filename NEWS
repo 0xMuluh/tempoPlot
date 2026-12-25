@@ -1,3 +1,24 @@
+Changes in version 0.99.80 (2026-12-25)
++ plotStates: group.by is now facet.by
++ plotComposition and plotOrigin changed: bars at numeric and date times
+  reach halfway to the neighbouring samples, at most max.gap / 2
++ plotComposition, plotTimeline, plotStates and plotAlluvial changed:
+  "Other" is light grey and the last state; "new" in plotOrigin has the
+  same grey
++ plotTimeline changed: states are drawn up to the neighbouring samples,
+  in the colours of the composition when they are features, and the labels
+  of events are beside them instead of in a legend
++ plotStates changed: bars stack in the order of the legend, and shares of
+  zero are blank in the heatmap
++ plotRanks changed: the axis has whole numbers that include rank 1
++ plotComposition leaves out samples with a total of zero or NA, with a
+  message, and stops on negative values
++ plotOrigin leaves out linked subjects without a reference sample, with a
+  message, and counts missing values as absent
++ plotComposition and plotOrigin keep the level order of group.by, say how
+  many samples have no group, and warn when group.by is given with level =
+  "subject" or when group means summarise single samples
+
 Changes in version 0.99.79 (2026-12-25)
 + plotSpectrum and plotNoise changed: each series is tapered by samples,
   and not below ten samples; spectra and slopes differ, mostly for short
