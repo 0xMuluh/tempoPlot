@@ -42,7 +42,9 @@ week and draws them as calendar tiles: weeks by weekday, or years by
 week of the year.
 }
 \details{
-Weeks start on Monday. Days and weeks without samples are left blank.
+Weeks start on Monday, and the dates on the axis are Mondays. Days and
+weeks without samples are left blank. The darkest tiles have the most
+samples.
 }
 \examples{
 # Daily sampling of 20 people; study days placed on an arbitrary

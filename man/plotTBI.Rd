@@ -16,6 +16,7 @@ plotTBI(x, ...)
   assay.type = "counts",
   method = c("sorensen", "bray"),
   colour.by = NULL,
+  detection = 0,
   ...
 )
 
@@ -51,6 +52,10 @@ percentage difference (Bray-Curtis) of abundances (\code{"bray"}).
 \code{colData(x)} that colours the points, taken from the sample at
 the first time point. (Default: \code{NULL})}
 
+\item{detection}{\code{Numeric scalar}. With \code{method =
+"sorensen"}, a feature is present in a sample when its value is above
+this. (Default: \code{0})}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -72,6 +77,10 @@ losses \eqn{B = \sum \max(y_1 - y_2, 0)} and gains
 With \code{"sorensen"}, the abundances are presence (1) and absence (0),
 and losses and gains count the features lost and gained.
 
+A sample with more reads shows more of the rare features. Compare
+presence between samples of similar sequencing depth, for example after
+\code{mia::rarefyAssay()}.
+
 \code{"bray"} needs absolute abundances, such as counts scaled by qPCR
 or flow cytometry. \eqn{B - C} is the difference of the sample totals,
 so on relative abundances losses always equal gains, and on sequencing
@@ -79,6 +88,9 @@ counts they differ only by library size.
 
 Legendre's permutation test of subjects that changed in exceptional
 ways is not included.
+
+Points are half transparent (\code{alpha = 0.5}), so that subjects with the
+same losses and gains show as a darker point.
 }
 \examples{
 # Genera lost and gained between the first and the second sample of
@@ -87,7 +99,8 @@ data("hitchip1006", package = "miaTime")
 tse <- hitchip1006
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotTBI(tse, time.col = "visit", group = "subject",
-    time.point = c("1", "2"), colour.by = "sex")
+    time.point = c("1", "2"), colour.by = "sex") +
+    ggplot2::labs(colour = "Sex")
 }
 \references{
 Legendre P (2019). A temporal beta-diversity index to identify sites
