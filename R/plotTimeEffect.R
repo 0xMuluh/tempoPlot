@@ -56,7 +56,10 @@
 #'
 #' An effect estimated at visits is known only there, so visits have a
 #' point with its interval each, side by side for the \code{group.by}
-#' groups, joined by a thin line to guide the eye.
+#' groups, joined by a thin line to guide the eye. Rename visits with the
+#' \code{labels} of
+#' \code{\link[ggplot2]{scale_x_discrete}}, and order them with the levels
+#' of the factor.
 #'
 #' The \code{null} curves and the p-value curve with points sized by the
 #' number of subjects follow the plots of SplinectomeR (Shields-Cutler et
@@ -170,16 +173,16 @@ setMethod("plotTimeEffect", signature = c(x = "data.frame"),
 )
 
 #' @importFrom ggplot2 ggplot geom_hline geom_line geom_point aes .data
-#'   labs scale_x_discrete scale_y_log10
+#'   labs scale_y_log10
 .plot_time_effect <- function(df, time.col, group.by, null, null.value,
         p.col, threshold, size.by, ...) {
     x.col <- time.col
     visits <- if (is.factor(df[[time.col]])) .effect_visits(df, null,
         time.col)
-    if (!is.null(visits)) {
+    groups <- if (!is.null(group.by)) .dodge_levels(df[[group.by]])
+    if (!is.null(visits) && length(groups) > 1L) {
         # The groups of a visit are drawn side by side.
         x.col <- ".x"
-        groups <- if (!is.null(group.by)) .dodge_levels(df[[group.by]])
         df$.x <- .dodge_x(df, time.col, group.by, groups, 0.4, visits)
         if (!is.null(null)) {
             null$.x <- .dodge_x(null, time.col, group.by, groups, 0.4,
@@ -196,14 +199,14 @@ setMethod("plotTimeEffect", signature = c(x = "data.frame"),
         p <- p + .null_layer(as.data.frame(null), x.col, group.by)
     }
     p <- p + if (is.null(visits)) .fit_layers(df, time.col, group.by, ...) else
-        list(.visit_layers(df, group.by, point = is.null(size.by), ...),
-            scale_x_discrete(limits = visits))
+        .visit_layers(df, x.col, group.by, point = is.null(size.by), ...)
     if (!is.null(size.by)) {
         p <- p + geom_point(aes(x = .data[[x.col]], y = .data$estimate,
             size = .data[[size.by]],
             colour = if (!is.null(group.by)) .data[[group.by]]))
     }
-    p + labs(x = time.col, y = if (is.null(p.col)) "estimate" else p.col,
+    p + .visit_axis(visits, blank = x.col == ".x") +
+        labs(x = time.col, y = if (is.null(p.col)) "estimate" else p.col,
             colour = group.by, size = size.by) +
         .scale_by(df, group.by, c("colour", "fill")) +
         .theme_tempoPlot()
@@ -215,21 +218,21 @@ setMethod("plotTimeEffect", signature = c(x = "data.frame"),
     intersect(levels(df[[time.col]]), used)
 }
 
-# At each visit, drawn at the column .x, the estimate with its interval, if
+# At each visit, drawn at the column x.col, the estimate with its interval, if
 # df has one, and a thin line that joins the estimates of a group.by group.
 # ... goes to the line. Without point, the caller draws the points.
 #' @importFrom utils modifyList
 #' @importFrom ggplot2 aes .data geom_line geom_linerange geom_point
-.visit_layers <- function(df, group.by, point = TRUE, ...) {
-    at <- aes(x = .data$.x, y = .data$estimate,
-        group = if (!is.null(group.by)) .data[[group.by]],
+.visit_layers <- function(df, x.col, group.by, point = TRUE, ...) {
+    at <- aes(x = .data[[x.col]], y = .data$estimate,
+        group = if (is.null(group.by)) 1L else .data[[group.by]],
         colour = if (!is.null(group.by)) .data[[group.by]])
     list(do.call(geom_line, c(list(at, data = df),
             modifyList(list(linewidth = 0.4), list(...)))),
         # A range and a point, not one geom_pointrange(): an estimate
         # without an interval keeps its point.
         if (all(c("lower", "upper") %in% names(df)))
-            geom_linerange(aes(x = .data$.x, ymin = .data$lower,
+            geom_linerange(aes(x = .data[[x.col]], ymin = .data$lower,
                 ymax = .data$upper,
                 colour = if (!is.null(group.by)) .data[[group.by]]),
                 data = df, show.legend = FALSE),

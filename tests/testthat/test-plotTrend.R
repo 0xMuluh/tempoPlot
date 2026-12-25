@@ -483,6 +483,10 @@ test_that("plotTrend draws medians and quantile bands", {
     expect_identical(is.na(ribbon$ymin), c(FALSE, TRUE))
     expect_identical(is.na(ribbon$ymax), c(FALSE, TRUE))
     expect_equal(layer_data(p, 4L)$y, c(2.5, 35))
+    # Drawing the end of the band gives no warning.
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    expect_no_warning(ggplotGrob(p))
 })
 
 test_that("plotTrend draws violins", {
@@ -549,6 +553,15 @@ test_that("subjects are drawn on the box of their own group", {
     expect_identical(as.vector(layer_scales(plotTrend(toy, "v", "visit",
         "id", group.by = "arm", layout = "box"))$x$get_limits()),
         c("10", "20", "30"))
+    # Violins are a little wider.
+    p <- plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "violin")
+    expected <- list(c(0.775, 1.775, 2.775, 1.225, 2.225),
+        .okabe_ito[c(1, 1, 1, 2, 2)])
+    expect_equal(place(layer_data(p, 1L), "fill"), expected)
+    for (i in 2:3) {
+        expect_equal(place(layer_data(p, i), "colour"), expected)
+    }
     # width sets the space of all boxes at one time.
     box <- layer_data(plotTrend(toy, "v", "visit", "id", group.by = "arm",
         layout = "box", width = 0.4), 1L)
@@ -562,6 +575,23 @@ test_that("subjects are drawn on the box of their own group", {
         layout = "box", fit = fit)
     expect_equal(place(layer_data(p, 4L), "colour"),
         list(c(0.8125, 1.8125, 1.1875, 2.1875), .okabe_ito[c(1, 1, 2, 2)]))
+})
+
+test_that("visits next to each other can be renamed", {
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 8L)),
+        colData = DataFrame(id = rep(c("a", "b", "c", "d"), each = 2),
+            visit = factor(rep(c("V1", "V2"), 4), c("V0", "V1", "V2")),
+            v = 1:8, arm = rep(c("x", "y"), each = 4)))
+    p <- plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "box")
+    p <- suppressMessages(p + scale_x_discrete(labels = tolower))
+    # The first visit has no samples, but keeps its place.
+    expect_equal(sort(as.numeric(layer_data(p, 1L)$x)),
+        c(1.8125, 2.1875, 2.8125, 3.1875))
+    expect_identical(as.vector(layer_scales(p)$x$get_limits()),
+        c("V0", "V1", "V2"))
+    expect_identical(as.character(get_guide_data(p, "x")$.label),
+        c("v0", "v1", "v2"))
 })
 
 test_that("a single box per time stays at the centre", {

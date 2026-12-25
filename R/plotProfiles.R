@@ -60,7 +60,9 @@
 #' The clusters come from upstream, such as a clustering of the features
 #' by \code{mia::addCluster()} on a scaled assay; they are drawn in the
 #' order of the levels of \code{clust.col}, or sorted. The panel titles
-#' give each cluster and its number of plotted features.
+#' give each cluster and its number of plotted features. Labelled
+#' \code{events} set the y scale, for room above the lines; a y scale added
+#' to the plot replaces it, so give that scale an \code{expand}.
 #'
 #' The panels follow the trajectory clusters of Bodein et al. (2019,
 #' doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the

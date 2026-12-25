@@ -46,7 +46,8 @@
 #'   these quantiles of \code{y} at each distinct time, such as
 #'   \code{c(0.25, 0.75)} for the interquartile range, per
 #'   \code{group.by} group. The band ends where a group has fewer than
-#'   three values at a time. (Default: \code{NULL})
+#'   three values at a time, so it needs at least two neighbouring times
+#'   with three values each. (Default: \code{NULL})
 #'
 #' @param fit Model results on the scale of \code{y}, drawn over the data:
 #'   a \code{character scalar} naming a numeric \code{colData(x)} column of
@@ -141,6 +142,14 @@
 #' relative to the event as well; for \code{Date} times they are in days.
 #' The plot data hold all columns of \code{colData(x)}, so further layers
 #' can use them.
+#'
+#' Rename visits with the \code{labels} of
+#' \code{\link[ggplot2]{scale_x_discrete}}, and order them with the levels
+#' of the factor.
+#'
+#' Labelled \code{events} set the y scale, for room above the data, and
+#' \code{period} sets the x scale. A scale added to the plot replaces
+#' them, so give that scale an \code{expand} or \code{limits}.
 #'
 #' A trend of \code{y} within a window raises the rolling variance and
 #' autocorrelation by itself. Dakos et al. (2012) therefore remove slow
@@ -515,7 +524,6 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
 #' @importFrom utils modifyList
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_boxplot
 #'   geom_violin geom_vline facet_wrap facet_grid vars labs
-#'   scale_x_discrete
 .plot_trend <- function(df, time.col, layout, show.individuals, smooth,
         band, fit, group.by, facet.by, events, aligned, ...) {
     # After align.to, summaries and fits stop at the event: one curve
@@ -581,10 +589,24 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             cols = if (!is.null(facet.by)) vars(.data[[facet.by]]),
             scales = "free_y") else if (!is.null(facet.by))
             facet_wrap(vars(.data[[facet.by]])),
-        if (!is.null(visits)) scale_x_discrete(limits = visits),
+        .visit_axis(visits, blank = x.col == ".x"),
         labs(colour = group.by, fill = group.by),
         .scale_by(df, group.by, c("colour", "fill")),
         .theme_tempoPlot())
+}
+
+# Axis of the visits, at 1, 2, ... For layers drawn at numbers (.dodge_x),
+# a blank layer gives the visits to the scale, so that a scale_x_discrete()
+# added by the user has them too. Shared with plotTimeEffect.
+#' @importFrom ggplot2 aes .data geom_blank scale_x_discrete
+.visit_axis <- function(visits, blank) {
+    if (is.null(visits)) {
+        return(NULL)
+    }
+    list(if (blank) geom_blank(aes(x = .data$.visit),
+            data = data.frame(.visit = factor(visits, visits)),
+            inherit.aes = FALSE),
+        scale_x_discrete(limits = visits))
 }
 
 # TRUE when at least two levels of the column by have samples at the same
@@ -639,14 +661,16 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     }
     by <- aes(group = interaction(if (is.null(group.by)) 1L else
         .data[[group.by]], .data$.side))
-    # Quantiles of one or two values are no spread: the band ends there.
+    # Quantiles of one or two values are no spread: the band ends there,
+    # without a warning on the missing limits (na.rm).
     limit <- function(prob) {
         function(v) if (length(v) < 3L) NA_real_ else
             quantile(v, prob, names = FALSE)
     }
     list(if (!is.null(band)) stat_summary(by, fun.min = limit(band[1L]),
             fun.max = limit(band[2L]),
-            fun = median, geom = "ribbon", alpha = 0.2, colour = NA),
+            fun = median, geom = "ribbon", alpha = 0.2, colour = NA,
+            na.rm = TRUE),
         switch(smooth, none = NULL,
             loess = geom_smooth(by, method = "loess", formula = y ~ x,
                 se = FALSE, linewidth = 1),
