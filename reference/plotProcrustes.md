@@ -11,7 +11,16 @@ ordinations agree.
 plotProcrustes(x, ...)
 
 # S4 method for class 'SummarizedExperiment'
-plotProcrustes(x, dimred, dimred2, ncomponents = 2, colour.by = NULL, ...)
+plotProcrustes(
+  x,
+  dimred,
+  dimred2,
+  ncomponents = 2,
+  colour.by = NULL,
+  arrow.linewidth = 0.5,
+  arrow.alpha = 0.6,
+  ...
+)
 
 # S4 method for class 'MultiAssayExperiment'
 plotProcrustes(
@@ -22,6 +31,8 @@ plotProcrustes(
   dimred2 = dimred,
   ncomponents = 2,
   colour.by = NULL,
+  arrow.linewidth = 0.5,
+  arrow.alpha = 0.6,
   ...
 )
 ```
@@ -60,6 +71,11 @@ plotProcrustes(
   `Character scalar`. Specifies the column from `colData(x)` that
   colours the points. (Default: `NULL`)
 
+- arrow.linewidth, arrow.alpha:
+
+  `Numeric scalar`. Width and opacity of the arrows. (Default: `0.5` and
+  `0.6`)
+
 - experiment, experiment2:
 
   `Character scalar`. For a `MultiAssayExperiment`, the experiments
@@ -73,9 +89,12 @@ A `ggplot` object.
 ## Details
 
 Both ordinations are centred and scaled to unit sum of squares, and the
-second is rotated to the first (symmetric Procrustes analysis). The
-subtitle gives the Procrustes statistic \\(m^2\\), the sum of squared
-distances between matched samples, from 0 (same configuration) to 1.
+second is rotated and scaled to fit the first (symmetric Procrustes
+analysis, as in `vegan::procrustes(symmetric = TRUE)`). The subtitle
+gives the Procrustes statistic \\(m^2\\), the sum of squared distances
+between matched samples, from 0 (same configuration) to 1. It covers all
+`ncomponents`, also when more than two are used and only the first two
+are drawn.
 
 ## References
 
@@ -96,5 +115,5 @@ tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
 tse <- scater::runPCA(tse, assay.type = "clr", ncomponents = 5,
     name = "PCA")
 plotProcrustes(tse, dimred = "PCoA", dimred2 = "PCA",
-    colour.by = "StudyIdentifier")
+    colour.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
 ```

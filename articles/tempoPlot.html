@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.76</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.77</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -539,19 +539,31 @@ anyone else’s.</p>
 <p><strong>Do communities of different people follow the same
 dynamics?</strong> <code><a href="../reference/plotDOC.html">plotDOC()</a></code> draws the dissimilarity of
 each pair of samples against the overlap of their features (Bashan et
-al. 2016).</p>
+al. 2016). The dissimilarity must be that of the shared features alone,
+renormalised to a sum of one in both samples: a dissimilarity of all
+features falls with overlap by construction, whatever the dynamics
+are.</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span>
-<span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">addDissimilarity</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"overlap"</span>,</span>
-<span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span>
-<span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">addDissimilarity</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"jsd"</span>, assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/plotDOC.html">plotDOC</a></span><span class="op">(</span><span class="va">tse</span>, overlap <span class="op">=</span> <span class="st">"overlap"</span>, dissimilarity <span class="op">=</span> <span class="st">"jsd"</span>,</span>
+<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span>, <span class="st">"relabundance"</span><span class="op">)</span></span>
+<span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">i</span>, <span class="va">j</span><span class="op">)</span> <span class="va">p</span><span class="op">[</span><span class="va">p</span><span class="op">[</span>, <span class="va">i</span><span class="op">]</span> <span class="op">&gt;</span> <span class="fl">0</span> <span class="op">&amp;</span> <span class="va">p</span><span class="op">[</span>, <span class="va">j</span><span class="op">]</span> <span class="op">&gt;</span> <span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">i</span>, <span class="va">j</span><span class="op">)</span>, drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
+<span><span class="va">overlap</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">i</span>, <span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu">shared</span><span class="op">(</span><span class="va">i</span>, <span class="va">j</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span>
+<span><span class="co"># Root Jensen-Shannon divergence of the shared genera, renormalised</span></span>
+<span><span class="va">rjsd</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">i</span>, <span class="va">j</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">q</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/proportions.html" class="external-link">prop.table</a></span><span class="op">(</span><span class="fu">shared</span><span class="op">(</span><span class="va">i</span>, <span class="va">j</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">q</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">q</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowMeans</a></span><span class="op">(</span><span class="va">q</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">metadata</span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">overlap</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="va">n</span>, <span class="va">n</span>, <span class="fu"><a href="https://rdrr.io/r/base/Vectorize.html" class="external-link">Vectorize</a></span><span class="op">(</span><span class="va">overlap</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">metadata</span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">rjsd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="va">n</span>, <span class="va">n</span>, <span class="fu"><a href="https://rdrr.io/r/base/Vectorize.html" class="external-link">Vectorize</a></span><span class="op">(</span><span class="va">rjsd</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/plotDOC.html">plotDOC</a></span><span class="op">(</span><span class="va">tse</span>, overlap <span class="op">=</span> <span class="st">"overlap"</span>, dissimilarity <span class="op">=</span> <span class="st">"rjsd"</span>,</span>
 <span>    group <span class="op">=</span> <span class="st">"subject"</span>, pairs <span class="op">=</span> <span class="st">"between"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="tempoPlot_files/figure-html/plot-doc-1.png" class="r-plt" alt="" width="700"></p>
-<p>Overlap is close to one for every pair: the genera two people share
-carry almost all of the abundance of both profiles. Within that narrow
-range, dissimilarity falls as overlap approaches one. Bashan et al. read
-this negative slope as dynamics shared across people.</p>
+<p>Each tile counts pairs of samples. Overlap is above 0.99 for almost
+every pair: the genera two people share carry almost all of the
+abundance of both profiles. Bashan et al. read a curve that falls at
+high overlap as dynamics shared across people. The curve falls here, but
+the overlaps cover too narrow a range to support that reading.</p>
 </div>
 <div class="section level2">
 <h2 id="states-and-rhythms">States and rhythms<a class="anchor" aria-label="anchor" href="#states-and-rhythms"></a>
@@ -671,7 +683,7 @@ the absolute abundances over time give the temporal Taylor’s law.</p>
 <span>    fit <span class="op">=</span> <span class="st">"power"</span>, group.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="tempoPlot_files/figure-html/plot-feature-scatter-1.png" class="r-plt" alt="" width="700"></p>
 <p>Variance grows as a power of the mean, with slopes of 1.8 to 2.2 in
-the three bioreactors (given in the title). A slope near 2 means that
+the three bioreactors (given in the legend). A slope near 2 means that
 each species fluctuates by a similar proportion of its mean.</p>
 <p><strong>Which subjects are diverse but unstable?</strong>
 <code><a href="../reference/plotSubjectScatter.html">plotSubjectScatter()</a></code> draws two statistics per subject, here
@@ -845,7 +857,7 @@ Session info
 <span><span class="co">#&gt; [13] IRanges_2.48.0                  S4Vectors_0.52.1               </span></span>
 <span><span class="co">#&gt; [15] BiocGenerics_0.60.1             generics_0.1.4                 </span></span>
 <span><span class="co">#&gt; [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              </span></span>
-<span><span class="co">#&gt; [19] tempoPlot_0.99.76               knitr_1.53                     </span></span>
+<span><span class="co">#&gt; [19] tempoPlot_0.99.77               knitr_1.53                     </span></span>
 <span><span class="co">#&gt; [21] BiocStyle_2.42.0               </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>

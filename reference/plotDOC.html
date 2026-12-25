@@ -13,7 +13,7 @@ behave alike in different communities."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.76</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.77</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -57,6 +57,7 @@ behave alike in different communities.</p>
 <span>  <span class="va">dissimilarity</span>,</span>
 <span>  group <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  pairs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"all"</span>, <span class="st">"within"</span>, <span class="st">"between"</span><span class="op">)</span>,</span>
+<span>  span <span class="op">=</span> <span class="fl">0.2</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -75,14 +76,16 @@ object.</p></dd>
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>additional arguments passed to
-<code><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></code>.</p></dd>
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></code>, or to
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_bin_2d.html" class="external-link">geom_bin_2d</a></code> above 20,000 pairs.</p></dd>
 
 
 <dt id="arg-overlap-dissimilarity">overlap, dissimilarity<a class="anchor" aria-label="anchor" href="#arg-overlap-dissimilarity"></a></dt>
 <dd><p><code>Character scalar</code>. Specify the
-sample by sample matrices in <code>metadata(x)</code>, as stored by
-<code><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">mia::addDissimilarity()</a></code>: the
-overlap on the x axis and the dissimilarity on the y axis.</p></dd>
+sample by sample matrices in <code>metadata(x)</code>: the overlap on the x
+axis, a similarity that is 1 when two samples share all their taxa, and
+the dissimilarity on the y axis. See the details for matrices from
+<code><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">mia::addDissimilarity()</a></code>.</p></dd>
 
 
 <dt id="arg-group">group<a class="anchor" aria-label="anchor" href="#arg-group"></a></dt>
@@ -95,6 +98,13 @@ overlap on the x axis and the dissimilarity on the y axis.</p></dd>
 <dd><p><code>Character scalar</code>. Draws all pairs of samples
 (<code>"all"</code>), pairs from the same subject (<code>"within"</code>) or from
 different subjects (<code>"between"</code>). (Default: <code>"all"</code>)</p></dd>
+
+
+<dt id="arg-span">span<a class="anchor" aria-label="anchor" href="#arg-span"></a></dt>
+<dd><p><code>Numeric scalar</code>. The share of the pairs that sets each
+point of the curve, passed as <code>f</code> to
+<code><a href="https://rdrr.io/r/stats/lowess.html" class="external-link">lowess</a></code>; a larger share gives a smoother
+curve. (Default: <code>0.2</code>)</p></dd>
 
 
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
@@ -110,11 +120,19 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Each pair of samples is drawn once, with the robust LOWESS curve of
-Bashan et al. (2016); above 1000 pairs, points are drawn with
-transparency. In Bashan et al. (2016), overlap is mia's
-<code>"overlap"</code> of relative abundances and dissimilarity is the root
-Jensen-Shannon divergence of the shared taxa, renormalised; mia's
-<code>"jsd"</code> uses all taxa.</p>
+Bashan et al. (2016) and their span of 0.2. Above 1000 pairs, points are
+drawn with transparency; above 20,000 pairs, the number of pairs in each
+tile of a grid is drawn instead.</p>
+<p>In Bashan et al. (2016), the overlap of two samples is the mean of the
+total relative abundances of their shared taxa, and the dissimilarity is
+the root Jensen-Shannon divergence of the shared taxa alone, renormalised
+to a sum of one in both samples. The renormalisation makes the two
+measures mathematically independent. A dissimilarity of all taxa, such as
+mia's <code>"jsd"</code> or <code>"bray"</code>, counts the taxa that are not shared,
+so it falls as the overlap rises whatever the dynamics are, and its curve
+is no evidence about them. The examples compute both measures.</p>
+<p>From version 1.22, mia's <code>method = "overlap"</code> returns 1 - overlap,
+which would reverse the x axis; store 1 minus that matrix to use it here.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -124,19 +142,52 @@ Jensen-Shannon divergence of the shared taxa, renormalised; mia's
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Samples of four artificial guts</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Overlap, and root Jensen-Shannon divergence of the shared taxa after</span></span></span>
+<span class="r-in"><span><span class="co"># renormalisation, of each pair of samples</span></span></span>
+<span class="r-in"><span><span class="va">addDOC</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">tse</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>    <span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    <span class="va">p</span> <span class="op">&lt;-</span> <span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span>, <span class="st">"relabundance"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    <span class="va">n</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">p</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    <span class="va">overlap</span> <span class="op">&lt;-</span> <span class="va">rjsd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">n</span>, <span class="va">n</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    <span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>        <span class="co"># Sample i and each other sample, the taxa they share</span></span></span>
+<span class="r-in"><span>        <span class="va">a</span> <span class="op">&lt;-</span> <span class="va">p</span><span class="op">[</span>, <span class="va">i</span><span class="op">]</span> <span class="op">*</span> <span class="op">(</span><span class="va">p</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span></span>
+<span class="r-in"><span>        <span class="va">b</span> <span class="op">&lt;-</span> <span class="va">p</span> <span class="op">*</span> <span class="op">(</span><span class="va">p</span><span class="op">[</span>, <span class="va">i</span><span class="op">]</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span></span>
+<span class="r-in"><span>        <span class="va">overlap</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">a</span> <span class="op">+</span> <span class="va">b</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span></span>
+<span class="r-in"><span>        <span class="va">a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/proportions.html" class="external-link">prop.table</a></span><span class="op">(</span><span class="va">a</span>, <span class="fl">2</span><span class="op">)</span></span></span>
+<span class="r-in"><span>        <span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/proportions.html" class="external-link">prop.table</a></span><span class="op">(</span><span class="va">b</span>, <span class="fl">2</span><span class="op">)</span></span></span>
+<span class="r-in"><span>        <span class="va">m</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="va">a</span> <span class="op">+</span> <span class="va">b</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span></span>
+<span class="r-in"><span>        <span class="va">kl</span> <span class="op">&lt;-</span> <span class="va">a</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">a</span> <span class="op">/</span> <span class="va">m</span><span class="op">)</span> <span class="op">+</span> <span class="va">b</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">b</span> <span class="op">/</span> <span class="va">m</span><span class="op">)</span></span></span>
+<span class="r-in"><span>        <span class="va">rjsd</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">kl</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    <span class="op">}</span></span></span>
+<span class="r-in"><span>    <span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/Annotated-class.html" class="external-link">metadata</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">overlap</span> <span class="op">&lt;-</span> <span class="va">overlap</span></span></span>
+<span class="r-in"><span>    <span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/Annotated-class.html" class="external-link">metadata</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">rjsd</span> <span class="op">&lt;-</span> <span class="va">rjsd</span></span></span>
+<span class="r-in"><span>    <span class="va">tse</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Daily samples of four artificial guts, pairs from different guts. Leave</span></span></span>
+<span class="r-in"><span><span class="co"># out samples with few reads: a pair that shares a single taxon has a</span></span></span>
+<span class="r-in"><span><span class="co"># dissimilarity of zero</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"SilvermanAGutData"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">SilvermanAGutData</span></span></span>
-<span class="r-in"><span><span class="co"># Five samples have no reads</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">]</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">addDissimilarity</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"overlap"</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">addDissimilarity</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"jsd"</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">plotDOC</span><span class="op">(</span><span class="va">tse</span>, overlap <span class="op">=</span> <span class="st">"overlap"</span>, dissimilarity <span class="op">=</span> <span class="st">"jsd"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"Vessel"</span>, pairs <span class="op">=</span> <span class="st">"between"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">SampleType</span> <span class="op">==</span> <span class="st">"Daily"</span> <span class="op">&amp;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">1000</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="fu">plotDOC</span><span class="op">(</span><span class="fu">addDOC</span><span class="op">(</span><span class="va">tse</span><span class="op">)</span>, overlap <span class="op">=</span> <span class="st">"overlap"</span>, dissimilarity <span class="op">=</span> <span class="st">"rjsd"</span>,</span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"Vessel"</span>, pairs <span class="op">=</span> <span class="st">"between"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>y <span class="op">=</span> <span class="st">"root JSD of shared taxa"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotDOC-1.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Samples of 77 adults, about 22,000 pairs from different subjects. Almost</span></span></span>
+<span class="r-in"><span><span class="co"># all overlaps are above 0.99, too narrow a range for a conclusion</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"hitchip1006"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">hitchip1006</span></span></span>
+<span class="r-in"><span><span class="co"># Some profiles are stored twice; keep the first copy</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span>, <span class="st">"counts"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">subject</span><span class="op">)</span> <span class="op">&gt;=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="fu">plotDOC</span><span class="op">(</span><span class="fu">addDOC</span><span class="op">(</span><span class="va">tse</span><span class="op">)</span>, overlap <span class="op">=</span> <span class="st">"overlap"</span>, dissimilarity <span class="op">=</span> <span class="st">"rjsd"</span>,</span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, pairs <span class="op">=</span> <span class="st">"between"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>y <span class="op">=</span> <span class="st">"root JSD of shared taxa"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotDOC-2.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

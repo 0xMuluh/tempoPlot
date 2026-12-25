@@ -80,9 +80,11 @@ A `ggplot` object.
 
 ## Details
 
-Densities are Gaussian kernel estimates; the bandwidth sets how many
-states can appear. Each sample counts once, so subjects with more
-samples weigh more. Ticks on the x axis mark the samples.
+Densities are Gaussian kernel estimates, drawn from the smallest to the
+largest value; the bandwidth sets how many states can appear. Each
+sample counts once, so subjects with more samples weigh more. Ticks on
+the x axis mark the samples. A group needs two different values for a
+curve.
 
 ## References
 
@@ -99,5 +101,7 @@ tse <- mia::transformAssay(tse, method = "relabundance")
 tse <- mia::transformAssay(tse, assay.type = "relabundance",
     method = "log10", pseudocount = 1e-4, name = "log10")
 plotLandscape(tse, y = "Prevotella melaninogenica et rel.",
-    assay.type = "log10", scale = "potential")
+    assay.type = "log10", scale = "potential") +
+    ggplot2::labs(
+        x = "P. melaninogenica et rel. (log10 relative abundance)")
 ```

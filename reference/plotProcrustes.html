@@ -13,7 +13,7 @@ ordinations agree."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.76</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.77</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,16 @@ ordinations agree.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">plotProcrustes</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SummarizedExperiment'</span></span>
-<span><span class="fu">plotProcrustes</span><span class="op">(</span><span class="va">x</span>, <span class="va">dimred</span>, <span class="va">dimred2</span>, ncomponents <span class="op">=</span> <span class="fl">2</span>, colour.by <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu">plotProcrustes</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  <span class="va">dimred</span>,</span>
+<span>  <span class="va">dimred2</span>,</span>
+<span>  ncomponents <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  colour.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  arrow.linewidth <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  arrow.alpha <span class="op">=</span> <span class="fl">0.6</span>,</span>
+<span>  <span class="va">...</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'MultiAssayExperiment'</span></span>
 <span><span class="fu">plotProcrustes</span><span class="op">(</span></span>
@@ -62,6 +71,8 @@ ordinations agree.</p>
 <span>  dimred2 <span class="op">=</span> <span class="va">dimred</span>,</span>
 <span>  ncomponents <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>  colour.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  arrow.linewidth <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  arrow.alpha <span class="op">=</span> <span class="fl">0.6</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -104,6 +115,11 @@ first two are drawn. (Default: <code>2</code>)</p></dd>
 <code>colData(x)</code> that colours the points. (Default: <code>NULL</code>)</p></dd>
 
 
+<dt id="arg-arrow-linewidth-arrow-alpha">arrow.linewidth, arrow.alpha<a class="anchor" aria-label="anchor" href="#arg-arrow-linewidth-arrow-alpha"></a></dt>
+<dd><p><code>Numeric scalar</code>. Width and
+opacity of the arrows. (Default: <code>0.5</code> and <code>0.6</code>)</p></dd>
+
+
 <dt id="arg-experiment-experiment-">experiment, experiment2<a class="anchor" aria-label="anchor" href="#arg-experiment-experiment-"></a></dt>
 <dd><p><code>Character scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiments holding <code>dimred</code> and
@@ -117,9 +133,12 @@ first two are drawn. (Default: <code>2</code>)</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Both ordinations are centred and scaled to unit sum of squares, and the
-second is rotated to the first (symmetric Procrustes analysis). The
+second is rotated and scaled to fit the first (symmetric Procrustes
+analysis, as in <code>vegan::procrustes(symmetric = TRUE)</code>). The
 subtitle gives the Procrustes statistic \(m^2\), the sum of squared
-distances between matched samples, from 0 (same configuration) to 1.</p>
+distances between matched samples, from 0 (same configuration) to 1. It
+covers all <code>ncomponents</code>, also when more than two are used and only
+the first two are drawn.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -140,7 +159,7 @@ the Mantel test. <em>Oecologia</em> 129(2):169-178.</p>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">scater</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/BiocSingular/man/runPCA.html" class="external-link">runPCA</a></span><span class="op">(</span><span class="va">tse</span>, assay.type <span class="op">=</span> <span class="st">"clr"</span>, ncomponents <span class="op">=</span> <span class="fl">5</span>,</span></span>
 <span class="r-in"><span>    name <span class="op">=</span> <span class="st">"PCA"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotProcrustes</span><span class="op">(</span><span class="va">tse</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>, dimred2 <span class="op">=</span> <span class="st">"PCA"</span>,</span></span>
-<span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"bioreactor"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotProcrustes-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

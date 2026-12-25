@@ -436,22 +436,34 @@ else’s.
 **Do communities of different people follow the same dynamics?**
 [`plotDOC()`](https://0xmuluh.github.io/tempoPlot/reference/plotDOC.md)
 draws the dissimilarity of each pair of samples against the overlap of
-their features (Bashan et al. 2016).
+their features (Bashan et al. 2016). The dissimilarity must be that of
+the shared features alone, renormalised to a sum of one in both samples:
+a dissimilarity of all features falls with overlap by construction,
+whatever the dynamics are.
 
 \
 `tse`` ``<-`` `[`transformAssay`](https://microbiome.github.io/mia/reference/transformAssay.html)`(``tse``, method ``=`` ``"relabundance"``)`\
-`tse`` ``<-`` `[`addDissimilarity`](https://microbiome.github.io/mia/reference/getDissimilarity.html)`(``tse``, method ``=`` ``"overlap"``,`\
-`    assay.type ``=`` ``"relabundance"``)`\
-`tse`` ``<-`` `[`addDissimilarity`](https://microbiome.github.io/mia/reference/getDissimilarity.html)`(``tse``, method ``=`` ``"jsd"``, assay.type ``=`` ``"relabundance"``)`\
-[`plotDOC`](https://0xmuluh.github.io/tempoPlot/reference/plotDOC.md)`(``tse``, overlap ``=`` ``"overlap"``, dissimilarity ``=`` ``"jsd"``,`\
+`p`` ``<-`` `[`assay`](https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html)`(``tse``, ``"relabundance"``)`\
+`shared`` ``<-`` ``function``(``i``, ``j``)`` ``p``[``p``[``, ``i``]`` ``>`` ``0`` ``&`` ``p``[``, ``j``]`` ``>`` ``0``, `[`c`](https://rdrr.io/r/base/c.html)`(``i``, ``j``)``, drop ``=`` ``FALSE``]`\
+`overlap`` ``<-`` ``function``(``i``, ``j``)`` `[`sum`](https://rdrr.io/r/base/sum.html)`(``shared``(``i``, ``j``)``)`` ``/`` ``2`\
+`# Root Jensen-Shannon divergence of the shared genera, renormalised`\
+`rjsd`` ``<-`` ``function``(``i``, ``j``)`` ``{`\
+`    ``q`` ``<-`` `[`prop.table`](https://rdrr.io/r/base/proportions.html)`(``shared``(``i``, ``j``)``, ``2``)`\
+`    `[`sqrt`](https://rdrr.io/r/base/MathFun.html)`(`[`sum`](https://rdrr.io/r/base/sum.html)`(``q`` ``*`` `[`log`](https://rdrr.io/r/base/Log.html)`(``q`` ``/`` `[`rowMeans`](https://rdrr.io/r/base/colSums.html)`(``q``)``)``)`` ``/`` ``2``)`\
+`}`\
+`n`` ``<-`` `[`seq_len`](https://rdrr.io/r/base/seq.html)`(`[`ncol`](https://rdrr.io/r/base/nrow.html)`(``tse``)``)`\
+`metadata``(``tse``)``$``overlap`` ``<-`` `[`outer`](https://rdrr.io/r/base/outer.html)`(``n``, ``n``, `[`Vectorize`](https://rdrr.io/r/base/Vectorize.html)`(``overlap``)``)`\
+`metadata``(``tse``)``$``rjsd`` ``<-`` `[`outer`](https://rdrr.io/r/base/outer.html)`(``n``, ``n``, `[`Vectorize`](https://rdrr.io/r/base/Vectorize.html)`(``rjsd``)``)`\
+[`plotDOC`](https://0xmuluh.github.io/tempoPlot/reference/plotDOC.md)`(``tse``, overlap ``=`` ``"overlap"``, dissimilarity ``=`` ``"rjsd"``,`\
 `    group ``=`` ``"subject"``, pairs ``=`` ``"between"``)`
 
 ![](tempoPlot_files/figure-html/plot-doc-1.png)
 
-Overlap is close to one for every pair: the genera two people share
-carry almost all of the abundance of both profiles. Within that narrow
-range, dissimilarity falls as overlap approaches one. Bashan et al. read
-this negative slope as dynamics shared across people.
+Each tile counts pairs of samples. Overlap is above 0.99 for almost
+every pair: the genera two people share carry almost all of the
+abundance of both profiles. Bashan et al. read a curve that falls at
+high overlap as dynamics shared across people. The curve falls here, but
+the overlaps cover too narrow a range to support that reading.
 
 ## States and rhythms
 
@@ -613,7 +625,7 @@ give the temporal Taylor’s law.
 ![](tempoPlot_files/figure-html/plot-feature-scatter-1.png)
 
 Variance grows as a power of the mean, with slopes of 1.8 to 2.2 in the
-three bioreactors (given in the title). A slope near 2 means that each
+three bioreactors (given in the legend). A slope near 2 means that each
 species fluctuates by a similar proportion of its mean.
 
 **Which subjects are diverse but unstable?**
@@ -822,7 +834,7 @@ Session info
 `#> [13] IRanges_2.48.0                  S4Vectors_0.52.1               `\
 `#> [15] BiocGenerics_0.60.1             generics_0.1.4                 `\
 `#> [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              `\
-`#> [19] tempoPlot_0.99.76               knitr_1.53                     `\
+`#> [19] tempoPlot_0.99.77               knitr_1.53                     `\
 `#> [21] BiocStyle_2.42.0               `\
 `#> `\
 `#> loaded via a namespace (and not attached):`\

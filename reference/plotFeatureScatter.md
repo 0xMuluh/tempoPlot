@@ -18,6 +18,7 @@ plotFeatureScatter(
   assay.type = "counts",
   fit = c("none", "power", "neutral"),
   group.by = NULL,
+  label = NULL,
   ...
 )
 
@@ -63,6 +64,11 @@ plotFeatureScatter(x, ..., experiment = 1L)
   the samples; statistics and fits are computed within each group.
   (Default: `NULL`)
 
+- label:
+
+  `Character vector` or `Logical scalar`. Features to name in the plot,
+  or `TRUE` for all. (Default: `NULL`)
+
 - experiment:
 
   `Character scalar` or `integer scalar`. For a `MultiAssayExperiment`,
@@ -75,14 +81,18 @@ A `ggplot` object.
 
 ## Details
 
-With `fit = "power"`, both axes are log10 and the subtitle gives the
-slope. With `group.by`, each group has its own curve in its colour. With
+With `fit = "power"`, both axes are log10 and the slope is given. With
 `fit = "neutral"`, the mean is of relative abundances and the curve is
 \\(1 - F(1/N; Nmp, Nm(1-p))\\), with \\(F\\) the beta distribution
 function, \\(N\\) the mean sample total, \\(p\\) the mean relative
-abundance and the migration rate \\(m\\) fitted by least squares; the
-subtitle gives \\(m\\). With a fit, features with a zero statistic on a
-log axis are not drawn and are left out of the fit.
+abundance and the migration rate \\(m\\), at most 1, fitted by least
+squares; \\(m\\) is given. Samples with a total of zero are removed
+first.
+
+With `group.by`, each group has its own curve in its colour and its
+estimate is in the legend; otherwise the estimate is in the subtitle.
+With a fit, points are drawn with transparency, and features with a zero
+statistic on a log axis are not drawn and are left out of the fit.
 
 ## References
 
@@ -108,6 +118,7 @@ plotFeatureScatter(tse, x.stat = "mean", y.stat = "variance",
 data("SilvermanAGutData", package = "miaTime")
 plotFeatureScatter(SilvermanAGutData, x.stat = "mean",
     y.stat = "occupancy", fit = "neutral", group.by = "Vessel")
+#> Removed 5 samples with a total of zero or NA.
 
 
 # Stability against bimodality of each species in one bioreactor, both
@@ -118,5 +129,6 @@ tse <- mia::transformAssay(tse, method = "clr", pseudocount = 1)
 tse <- miaTime::addStability(tse, time.col = "Time.hr",
     assay.type = "clr")
 tse <- miaTime::addBimodality(tse, assay.type = "clr")
-plotFeatureScatter(tse, x.stat = "stability", y.stat = "bimodality")
+plotFeatureScatter(tse, x.stat = "stability", y.stat = "bimodality",
+    label = TRUE)
 ```

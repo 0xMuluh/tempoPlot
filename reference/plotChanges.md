@@ -65,8 +65,9 @@ plotChanges(x, ..., experiment = 1L)
 - group.by:
 
   `Character scalar`. Specifies the column from `colData(x)` that splits
-  the changes into one distribution per group, by its value in the
-  earlier sample. (Default: `NULL`)
+  the changes into one distribution per group, by its value in the later
+  sample. Changes that end in a sample without a value are left out.
+  (Default: `NULL`)
 
 - max.gap:
 
@@ -113,6 +114,19 @@ regularly sampled data, such as `max.gap = 1` for daily samples. The
 ratios of counts include the change in sequencing depth; use relative or
 absolute abundances instead.
 
+The plot pools features and intervals. For the paired change of one
+variable, such as from before to after a treatment, use
+[`plotTrend`](https://0xmuluh.github.io/tempoPlot/reference/plotTrend.md)
+with `baseline = "difference"`, a factor of visits as `time.col` and
+`layout = "box"`.
+
+## See also
+
+[`plotTrend`](https://0xmuluh.github.io/tempoPlot/reference/plotTrend.md)
+for one variable over time and
+[`plotTurnover`](https://0xmuluh.github.io/tempoPlot/reference/plotTurnover.md)
+for the features gained and lost between samples.
+
 ## Examples
 
 ``` r
@@ -131,7 +145,8 @@ plotChanges(tse, time.col = "day", group = "person_id", max.gap = 1,
 # bioreactors
 data("minimalgut", package = "miaTime")
 tse <- mia::transformAssay(minimalgut, method = "relabundance")
-plotChanges(tse, time.col = "Time.hr", group = "StudyIdentifier",
+tse$hour <- tse$Time.hr
+plotChanges(tse, time.col = "hour", group = "StudyIdentifier",
     assay.type = "relabundance", max.gap = 4,
-    group.by = "StudyIdentifier")
+    group.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
 ```

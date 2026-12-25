@@ -11,7 +11,7 @@ density, valleys of the potential, suggest alternative states."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.76</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.77</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,9 +124,11 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Densities are Gaussian kernel estimates; the bandwidth sets how many
-states can appear. Each sample counts once, so subjects with more
-samples weigh more. Ticks on the x axis mark the samples.</p>
+    <p>Densities are Gaussian kernel estimates, drawn from the smallest to the
+largest value; the bandwidth sets how many states can appear. Each
+sample counts once, so subjects with more samples weigh more. Ticks on
+the x axis mark the samples. A group needs two different values for a
+curve.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -143,7 +145,9 @@ ecosystem. <em>Nature Communications</em> 5:4344.</p>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">tse</span>, assay.type <span class="op">=</span> <span class="st">"relabundance"</span>,</span></span>
 <span class="r-in"><span>    method <span class="op">=</span> <span class="st">"log10"</span>, pseudocount <span class="op">=</span> <span class="fl">1e-4</span>, name <span class="op">=</span> <span class="st">"log10"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotLandscape</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"Prevotella melaninogenica et rel."</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"log10"</span>, scale <span class="op">=</span> <span class="st">"potential"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"log10"</span>, scale <span class="op">=</span> <span class="st">"potential"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>        x <span class="op">=</span> <span class="st">"P. melaninogenica et rel. (log10 relative abundance)"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotLandscape-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
