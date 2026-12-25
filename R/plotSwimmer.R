@@ -153,7 +153,7 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         last <- cumsum(runs$lengths)
         first <- last - runs$lengths + 1L
         tnum <- .time_numeric(df[[time.col]])
-        rows <- .order_subjects(tnum[first], tnum[last], runs$lengths,
+        rows <- .swimmer_rows(tnum[first], tnum[last], runs$lengths,
             order.by)
         df[[group]] <- factor(df[[group]], levels = rev(runs$values[rows]))
         .plot_swimmer(df, time.col, group, colour.by, missing,
@@ -164,7 +164,7 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
 # Order of subjects from top to bottom, given the time of their first and
 # last sample and their number of samples n. Ties go to the longest
 # follow-up.
-.order_subjects <- function(first, last, n, order.by) {
+.swimmer_rows <- function(first, last, n, order.by) {
     order(if (order.by == "first") first else -n, first - last)
 }
 
@@ -263,7 +263,7 @@ setMethod("plotSwimmer", signature = c(x = "MultiAssayExperiment"),
         tnum <- .time_numeric(time)
         subject <- as.character(cd[[group]])
         first <- tapply(tnum, subject, min)
-        rows <- rev(names(first)[.order_subjects(first,
+        rows <- rev(names(first)[.swimmer_rows(first,
             tapply(tnum, subject, max), tapply(tnum, subject, length),
             order.by)])
         df$.row <- match(df[[group]], rows)

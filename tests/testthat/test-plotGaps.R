@@ -73,7 +73,8 @@ test_that("plotGaps has a histogram edge at zero, visits at bin centres", {
     expect_equal(min(ld$xmin), 0)
     expect_equal(ld$count[1:2], c(1, 1))
     ld <- layer_data(plotGaps(toy, "t", "id", binwidth = 2, center = 0))
-    expect_equal(min(ld$xmin), -1)
+    # Centres at 0, 2, 4, ..., so the edge below the shortest interval is 1.
+    expect_equal(min(ld$xmin), 1)
     toy$v <- factor(toy$t, levels = c(0, 1, 5, 10))
     # Steps between visits: 3, 1 and 1.
     p <- plotGaps(toy, "v", "id", binwidth = 1)
