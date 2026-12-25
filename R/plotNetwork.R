@@ -390,7 +390,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     lines <- lapply(pos$.node, strwrap, width = 23L)
     names$.label <- vapply(lines, paste, character(1L), collapse = "\n")
     # A name at the side starts further away by about half its width.
-    half <- 0.0045 * vapply(lines, function(l) max(nchar(l), 0L), 1)
+    half <- 0.004 * vapply(lines, function(l) max(nchar(l), 0L), 1)
     start <- .name_starts(pos, df, curvature, 0.04 * width, half * width)
     names$.dx <- start[, 1L]
     names$.dy <- start[, 2L]
@@ -418,10 +418,10 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
 
 # Moves (x, y) of the names from the nodes at pos to a side with room between
 # the arrows of df: one without an arrow within 60 degrees or, if there is
-# none, the one furthest from an arrow. The nodes with the least room are
-# first; of several sides, a name takes the one furthest from the other nodes
-# and the names before it. gap is the distance from the node and half that
-# from the middle of a name to its side.
+# none, the one furthest from an arrow; below and above count half then. The
+# nodes with the least room are first; of several sides, a name takes the one
+# furthest from the other nodes and the names before it. gap is the distance
+# from the node and half that from the middle of a name to its side.
 .name_starts <- function(pos, df, curvature, gap, half) {
     # Arrows leave and arrive turned as in .GeomArrow.
     along <- atan2(df$.yend - df$.y, df$.xend - df$.x)
@@ -434,6 +434,9 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
             min(pi / 3, acos(cos(s - angle[at == node])))
         }, numeric(1L))
     }))
+    # Between two close arrows a name below or above its node lies on both.
+    tight <- free < pi / 3 & col(free) <= 2L
+    free[tight] <- free[tight] / 2
     move <- matrix(0, nrow(pos), 2L)
     x <- pos$.x
     y <- pos$.y
