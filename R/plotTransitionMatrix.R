@@ -229,8 +229,9 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
                 y = .data$.y, xend = .data$.xend, yend = .data$.yend,
                 linewidth = .data$value, gap = .data$.gap,
                 gap_end = .data$.gap_end), data = edges,
-            colour = "grey40", arrow = arrow(length = unit(0.2 * k, "cm"),
-                type = "closed")), list(...))) +
+            curvature = .circle_curvature(length(lv)), colour = "grey40",
+            arrow = arrow(length = unit(0.2 * k, "cm"), type = "closed")),
+            list(...))) +
         geom_point(aes(x = .data$.x, y = .data$.y, size = .data$.out,
             fill = .data$.stay), data = nodes, shape = 21, stroke = 0.5,
             colour = "grey20") +
@@ -256,6 +257,16 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         p <- p + facet_wrap(vars(.data[[facet.by]]))
     }
     p
+}
+
+# Curvature of the arrows between n states on a circle at which the ends of
+# the arrows at a state are as far apart as possible, 90 / n degrees. Seen
+# from a state, the others are 180 / n degrees apart, and an arrow leaves or
+# arrives turned by twice the arc tangent of its curvature. Of the turns
+# that do so, one close to a curvature of 0.2.
+.circle_curvature <- function(n) {
+    turn <- 180 / n * (2 * seq_len(n) - 1) / 4
+    tan(turn[which.min(abs(turn - 24))] / 2 * pi / 180)
 }
 
 # Names of the states lv at angle on the circle, outside their points of
@@ -302,7 +313,9 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # the two nodes in mm. The ends are turned towards the side to which the
 # curve bends, so that it points at the centre of the node and the two
 # arrows of a pair stay apart. The axes must have equal scales. At the tip
-# the line reaches half its width further.
+# the line reaches half its width further. Thin arrows lie on thick ones,
+# each on a white outline, so that a head is not taken for the end of
+# another arrow.
 #' @importFrom ggplot2 ggproto ggproto_parent GeomCurve unit .pt .stroke
 #' @importFrom stats complete.cases
 .GeomArrow <- ggproto("GeomArrow", GeomCurve,
@@ -310,17 +323,25 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     draw_panel = function(self, data, panel_params, coord,
             curvature = 0.2, angle = 90, ncp = 5, arrow = NULL,
             arrow.fill = NULL, lineend = "butt", na.rm = FALSE) {
+        # The rows that are drawn, each after its outline
+        data <- data[complete.cases(data[c("x", "y", "xend", "yend",
+            "linetype", "linewidth")]), , drop = FALSE]
+        data <- data[rep(order(-data$linewidth), each = 2L), , drop = FALSE]
+        outline <- rep_len(c(TRUE, FALSE), nrow(data))
+        tip <- data$linewidth * .pt / .stroke / 2
+        data$colour[outline] <- "white"
+        data$linewidth[outline] <- data$linewidth[outline] + 0.8
+        if (!is.null(arrow.fill)) {
+            arrow.fill <- ifelse(outline, "white", arrow.fill)
+        }
         grob <- ggproto_parent(GeomCurve, self)$draw_panel(data,
             panel_params, coord, curvature = curvature, angle = angle,
             ncp = ncp, arrow = arrow, arrow.fill = arrow.fill,
             lineend = lineend, na.rm = na.rm)
-        # The rows that are drawn
-        data <- data[complete.cases(data[c("x", "y", "xend", "yend",
-            "linetype", "linewidth")]), , drop = FALSE]
         along <- atan2(data$yend - data$y, data$xend - data$x)
         turn <- 2 * atan(curvature)
         start <- data$gap + 0.4
-        end <- data$gap_end + 0.4 + data$linewidth * .pt / .stroke / 2
+        end <- data$gap_end + 0.4 + tip
         grob$x1 <- grob$x1 + unit(start * cos(along - turn), "mm")
         grob$y1 <- grob$y1 + unit(start * sin(along - turn), "mm")
         grob$x2 <- grob$x2 - unit(end * cos(along + turn), "mm")

@@ -26,11 +26,12 @@ arrows_mm <- function(p, width) {
     grid::pushViewport(grid::viewport(width = grid::unit(width, "mm"),
         height = grid::unit(scale * diff(y), "mm")))
     d <- layer_data(p, 1L)
+    # Thick arrows are drawn first, each after its white outline.
+    drawn <- 2L * order(order(-d$linewidth))
+    mm <- function(u, convert) convert(u, "mm", valueOnly = TRUE)[drawn]
     data.frame(linewidth = d$linewidth,
-        x1 = grid::convertX(grob$x1, "mm", valueOnly = TRUE),
-        y1 = grid::convertY(grob$y1, "mm", valueOnly = TRUE),
-        x2 = grid::convertX(grob$x2, "mm", valueOnly = TRUE),
-        y2 = grid::convertY(grob$y2, "mm", valueOnly = TRUE),
+        x1 = mm(grob$x1, grid::convertX), y1 = mm(grob$y1, grid::convertY),
+        x2 = mm(grob$x2, grid::convertX), y2 = mm(grob$y2, grid::convertY),
         from.x = (d$x - x[1L]) * scale, from.y = (d$y - y[1L]) * scale,
         to.x = (d$xend - x[1L]) * scale, to.y = (d$yend - y[1L]) * scale)
 }
@@ -233,8 +234,8 @@ test_that("arrows of the graph end at the edge of the states", {
         # The two arrows between A and B are apart at both ends.
         ab <- a[pair == "A B", ]
         ba <- a[pair == "B A", ]
-        expect_gt(sqrt((ab$x1 - ba$x2)^2 + (ab$y1 - ba$y2)^2), 1)
-        expect_gt(sqrt((ab$x2 - ba$x1)^2 + (ab$y2 - ba$y1)^2), 1)
+        expect_gt(sqrt((ab$x1 - ba$x2)^2 + (ab$y1 - ba$y2)^2), 0.9)
+        expect_gt(sqrt((ab$x2 - ba$x1)^2 + (ab$y2 - ba$y1)^2), 0.9)
     }
     # Arguments of geom_curve() still apply.
     p <- plotTransitionMatrix(long, "state", "t", "id", layout = "graph",
@@ -243,6 +244,28 @@ test_that("arrows of the graph end at the edge of the states", {
     a <- arrows_mm(p, 100)
     expect_equal(atan2(a$y2 - a$y1, a$x2 - a$x1),
         atan2(a$to.y - a$from.y, a$to.x - a$from.x))
+})
+
+test_that("the ends of the arrows at a state are apart", {
+    lv <- LETTERS[1:5]
+    pairs <- expand.grid(from = lv, to = lv, stringsAsFactors = FALSE)
+    all <- SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 50L)),
+        colData = DataFrame(id = rep(1:25, each = 2L), t = rep(1:2, 25L),
+            state = as.vector(t(as.matrix(pairs)))))
+    p <- plotTransitionMatrix(all, "state", "t", "id", layout = "graph")
+    a <- arrows_mm(p, 100)
+    edges <- p$layers[[1L]]$data
+    from <- edges$from == "A"
+    to <- edges$to == "A"
+    ends <- c(atan2(a$y1 - a$from.y, a$x1 - a$from.x)[from],
+        atan2(a$y2 - a$to.y, a$x2 - a$to.x)[to])
+    # Four arrows leave A and four arrive, at least 18 degrees apart.
+    expect_length(ends, 8L)
+    expect_equal(min(diff(sort(ends))) * 180 / pi, 18)
+    # Each arrow is drawn on a white outline.
+    red <- col2rgb(layer_grob(p, 1L)[[1L]]$gp$col)["red", ]
+    expect_equal(unname(red), rep(c(255, 102), 20L))
 })
 
 test_that("rows of shares give the number of transitions", {

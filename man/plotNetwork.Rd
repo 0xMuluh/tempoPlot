@@ -28,8 +28,9 @@ object; for \code{rowPair} and \code{colPair} a
 \code{\link[SingleCellExperiment]{SingleCellExperiment}}.}
 
 \item{...}{additional arguments passed to
-\code{\link[ggplot2:geom_segment]{geom_segment}}, or
-\code{\link[ggplot2:geom_tile]{geom_tile}} for the matrix.}
+\code{\link[ggplot2:geom_segment]{geom_segment}}, to
+\code{\link[ggplot2:geom_segment]{geom_curve}} for directed edges, or
+to \code{\link[ggplot2:geom_tile]{geom_tile}} for the matrix.}
 
 \item{edges}{\code{Character scalar}. Specifies the edges: the name of a
 \code{rowPair} or \code{colPair} of \code{x}, or of a \code{data.frame}
@@ -42,13 +43,15 @@ drawn with the same node positions. (Default: \code{NULL})}
 
 \item{diff}{\code{Logical scalar}. With a \code{split.by} of two levels,
 draws one network that marks the edges only in the first level
-(lost), only in the second (gained) or in both (kept).
+(lost), only in the second (gained), in both (kept) or in both with
+weights of opposite sign (sign changed).
 (Default: \code{FALSE})}
 
 \item{directed}{\code{Logical scalar}. Whether edges point from
 \code{from} to \code{to}, such as transitions between states. Directed
-edges are drawn as arrows, and \code{diff} tells a-b from b-a;
-otherwise they are the same edge. (Default: \code{FALSE})}
+edges are drawn as curved arrows, one for each direction, and
+\code{diff} tells a-b from b-a; otherwise they are the same edge.
+(Default: \code{FALSE})}
 
 \item{layout}{\code{Character scalar}. Draws nodes joined by edges
 (\code{"graph"}) or a matrix of tiles, \code{from} in rows and
@@ -77,11 +80,12 @@ states or associations estimated in time windows.
 }
 \details{
 Requires igraph for the layout (Kamada-Kawai, which gives the same
-positions on every run). Edges are coloured by the sign of
-\code{weight} and their width follows its absolute value. Self-loops
-(\code{from} equal to \code{to}), such as staying in a state, are drawn
-as rings around their node. With \code{diff}, an edge whose weight
-changes sign is kept. Node names are drawn for up to 40 nodes.
+positions on every run). The width of an edge follows the absolute value
+of \code{weight}. Edges are blue below zero and red above, as in the
+matrix, or all grey when no weight is negative. Self-loops (\code{from}
+equal to \code{to}), such as staying in a state, are drawn as rings
+around their node, as wide as an edge of the same weight. Node names are
+drawn for up to 40 nodes.
 
 The matrix shows interaction strengths, such as those of a generalised
 Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
@@ -107,13 +111,15 @@ edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
         sex = s)
 }))
 S4Vectors::metadata(tse)$correlations <- edges
-plotNetwork(tse, edges = "correlations", split.by = "sex")
+plotNetwork(tse, edges = "correlations", split.by = "sex") +
+    ggplot2::labs(colour = "correlation", linewidth = "|correlation|")
 
 # Edges gained and lost from women to men
 plotNetwork(tse, edges = "correlations", split.by = "sex", diff = TRUE)
 
-# All correlations as a matrix, with FDR q-values below 0.05 marked
-pairs <- t(combn(top, 2))
+# All correlations of ten genera as a matrix, with FDR q-values below
+# 0.05 marked
+pairs <- t(combn(top[1:10], 2))
 edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
     m <- SummarizedExperiment::assay(tse, "clr")[, tse$sex == s]
     test <- apply(pairs, 1, function(p) cor.test(m[p[1], ], m[p[2], ]))
@@ -124,7 +130,8 @@ edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
 edges$q <- p.adjust(edges$p, method = "fdr")
 S4Vectors::metadata(tse)$all <- edges
 plotNetwork(tse, edges = "all", split.by = "sex", layout = "matrix",
-    p.col = "q")
+    p.col = "q") +
+    ggplot2::labs(fill = "correlation")
 
 # Moves between the dominant genera of consecutive samples
 tse <- mia::addDominant(hitchip1006, name = "dominant")
@@ -136,5 +143,6 @@ moves <- data.frame(from = cd$dominant[-n][same],
     to = cd$dominant[-1][same], weight = 1)
 moves <- aggregate(weight ~ from + to, data = moves, FUN = sum)
 S4Vectors::metadata(tse)$moves <- moves
-plotNetwork(tse, edges = "moves", directed = TRUE)
+plotNetwork(tse, edges = "moves", directed = TRUE) +
+    ggplot2::labs(linewidth = "transitions")
 }

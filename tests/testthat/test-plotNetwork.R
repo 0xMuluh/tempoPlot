@@ -21,11 +21,12 @@ arrows_mm <- function(p, width) {
     grid::pushViewport(grid::viewport(width = grid::unit(width, "mm"),
         height = grid::unit(scale * diff(y), "mm")))
     d <- layer_data(p, 1L)
+    # Thick arrows are drawn first, each after its white outline.
+    drawn <- 2L * order(order(-d$linewidth))
+    mm <- function(u, convert) convert(u, "mm", valueOnly = TRUE)[drawn]
     data.frame(linewidth = d$linewidth,
-        x1 = grid::convertX(grob$x1, "mm", valueOnly = TRUE),
-        y1 = grid::convertY(grob$y1, "mm", valueOnly = TRUE),
-        x2 = grid::convertX(grob$x2, "mm", valueOnly = TRUE),
-        y2 = grid::convertY(grob$y2, "mm", valueOnly = TRUE),
+        x1 = mm(grob$x1, grid::convertX), y1 = mm(grob$y1, grid::convertY),
+        x2 = mm(grob$x2, grid::convertX), y2 = mm(grob$y2, grid::convertY),
         from.x = (d$x - x[1L]) * scale, from.y = (d$y - y[1L]) * scale,
         to.x = (d$xend - x[1L]) * scale, to.y = (d$yend - y[1L]) * scale)
 }

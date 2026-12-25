@@ -287,7 +287,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
         ends <- .scale_diverging("colour")$palette(c(0, 1))
         p <- p + scale_colour_manual(values = c(negative = ends[1L],
                 positive = ends[2L]), na.value = .na_colour,
-                guide = .guide_names()) +
+                guide = .guide_names(order = 1)) +
             labs(colour = "weight")
     }
     if (!diff && !is.null(split.by)) {
@@ -298,12 +298,15 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     if (nrow(pos) <= 40L) {
         p <- p + geom_text_repel(aes(x = .data$.x, y = .data$.y,
             label = .data$.node), data = pos, size = .text_size(),
-            max.overlaps = Inf, bg.colour = "white", bg.r = 0.15,
+            max.overlaps = Inf, max.iter = 1e5, box.padding = 0.15,
+            bg.colour = "white", bg.r = 0.15,
             segment.colour = "grey50",
             point.size = if (any(loop)) ring else 2.5 * k)
     }
-    # Room for node names at the edges of the panels.
-    p + scale_x_continuous(expand = expansion(mult = 0.2)) +
+    # Room for node names at the edges of the panels; with equal axes the
+    # height sets the size, which leaves width.
+    p + scale_x_continuous(expand = expansion(
+            mult = if (directed) 0.3 else 0.2)) +
         scale_y_continuous(expand = expansion(mult = 0.1)) +
         (if (directed) coord_equal()) +
         .theme_tempoPlot() +
@@ -370,7 +373,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     p <- ggplot(df, aes(x = .data$to, y = .data$from)) +
         geom_tile(aes(fill = .data[[fill]]), ...) +
         (if (diff) .scale_categorical("fill", drop = FALSE) else
-            .scale_diverging("fill")) +
+            .scale_diverging("fill", n.breaks = 4)) +
         scale_x_discrete(limits = nodes) +
         scale_y_discrete(limits = rev(nodes)) +
         coord_equal() +
