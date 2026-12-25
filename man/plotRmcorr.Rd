@@ -39,9 +39,9 @@ A \code{ggplot} object.
 }
 \description{
 \code{plotRmcorr()} draws two variables of the same samples against each
-other, coloured by subject, with one fitted line per subject. The lines
-share the common within-subject slope, and the subtitle gives the
-repeated-measures correlation.
+other with one fitted line per subject. The lines share the common
+within-subject slope, and the subtitle gives the repeated-measures
+correlation with its 95\\% confidence interval.
 }
 \details{
 The repeated-measures correlation of Bakdash and Marusich (2017,
@@ -52,16 +52,23 @@ within subjects. It comes from the analysis of covariance
 the common slope, and its p-value from the F test of \code{x.var} with
 \eqn{L - N - 1} error degrees of freedom, for \eqn{L} samples of
 \eqn{N} subjects. This equals the Pearson correlation of the two
-variables after centring each on its subject means. Each line passes
-through its subject's means and spans the subject's values of
-\code{x.var}. Samples with a missing value are dropped.
+variables after centring each on its subject means. The confidence
+interval is that of the Fisher z transformation with standard error
+\eqn{1 / \sqrt{df - 1}}, as in the rmcorr package; it needs two degrees
+of freedom. Each line passes through its subject's means and spans the
+subject's values of \code{x.var}. Samples with a missing value are
+dropped. Subjects with a single sample are drawn without a line; they do
+not contribute to the correlation and are counted separately.
 
 The test treats the samples of a subject as independent given the
 subject, so serial correlation in densely sampled time series makes the
-p-value too small. Zhou et al. (2019, doi:10.1038/s41586-019-1236-x,
-Fig. 5b) use the plot to relate host and microbial measures within
-participants. The colour legend is shown for up to six subjects; with
-more, the colours cannot identify subjects and the legend is dropped.
+p-value too small and the interval too narrow. Zhou et al. (2019,
+doi:10.1038/s41586-019-1236-x, Fig. 5b) use the plot to relate host and
+microbial measures within participants.
+
+Up to six subjects are told apart by colour. With more, the points are
+grey, those of subjects with a single sample fainter, and the lines are
+drawn on top in one colour.
 }
 \examples{
 # Diversity against the relative abundance of a genus within subjects
@@ -71,13 +78,19 @@ tse <- hitchip1006
 tse <- tse[, !duplicated(t(SummarizedExperiment::assay(tse, "counts")))]
 tse <- mia::transformAssay(tse, method = "relabundance")
 plotRmcorr(tse, x.var = "Bacteroides vulgatus et rel.",
-    y.var = "diversity", group = "subject", assay.type = "relabundance")
+    y.var = "diversity", group = "subject",
+    assay.type = "relabundance") +
+    ggplot2::labs(x = "relative abundance of Bacteroides vulgatus et rel.")
 
-# Two species within three bioreactors
+# Two species within three bioreactors, sampled three times a day. The
+# samples follow each other closely, so they are not independent: the
+# p-value is far too small and the interval too narrow
 data("minimalgut", package = "miaTime")
 tse <- mia::transformAssay(minimalgut, method = "clr", pseudocount = 1)
 plotRmcorr(tse, x.var = rownames(tse)[1L], y.var = rownames(tse)[2L],
-    group = "StudyIdentifier", assay.type = "clr")
+    group = "StudyIdentifier", assay.type = "clr") +
+    ggplot2::labs(x = "Akkermansia muciniphila (clr)",
+        y = "Bacteroides xylanisolvens (clr)", colour = "bioreactor")
 }
 \references{
 Bakdash JZ, Marusich LR (2017). Repeated measures correlation.

@@ -16,6 +16,7 @@ plotFeatureScatter(x, ...)
   assay.type = "counts",
   fit = c("none", "power", "neutral"),
   group.by = NULL,
+  label = NULL,
   ...
 )
 
@@ -45,6 +46,9 @@ and \code{y.stat = "occupancy"} of counts. (Default: \code{"none"})}
 \code{colData(x)} that splits the samples; statistics and fits are
 computed within each group. (Default: \code{NULL})}
 
+\item{label}{\code{Character vector} or \code{Logical scalar}. Features
+to name in the plot, or \code{TRUE} for all. (Default: \code{NULL})}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -59,13 +63,17 @@ optionally a fitted curve: Taylor's power law of mean and variance, or
 the neutral model of occupancy and mean relative abundance.
 }
 \details{
-With \code{fit = "power"}, both axes are log10 and the subtitle gives
-the slope. With \code{group.by}, each group has its own curve in its
-colour. With \code{fit = "neutral"}, the mean is of relative abundances
-and the curve is \eqn{1 - F(1/N; Nmp, Nm(1-p))}, with \eqn{F} the beta
+With \code{fit = "power"}, both axes are log10 and the slope is given.
+With \code{fit = "neutral"}, the mean is of relative abundances and the
+curve is \eqn{1 - F(1/N; Nmp, Nm(1-p))}, with \eqn{F} the beta
 distribution function, \eqn{N} the mean sample total, \eqn{p} the mean
-relative abundance and the migration rate \eqn{m} fitted by least
-squares; the subtitle gives \eqn{m}. With a fit, features with a zero
+relative abundance and the migration rate \eqn{m}, at most 1, fitted by
+least squares; \eqn{m} is given. Samples with a total of zero are
+removed first.
+
+With \code{group.by}, each group has its own curve in its colour and its
+estimate is in the legend; otherwise the estimate is in the subtitle.
+With a fit, points are drawn with transparency, and features with a zero
 statistic on a log axis are not drawn and are left out of the fit.
 }
 \examples{
@@ -89,7 +97,8 @@ tse <- mia::transformAssay(tse, method = "clr", pseudocount = 1)
 tse <- miaTime::addStability(tse, time.col = "Time.hr",
     assay.type = "clr")
 tse <- miaTime::addBimodality(tse, assay.type = "clr")
-plotFeatureScatter(tse, x.stat = "stability", y.stat = "bimodality")
+plotFeatureScatter(tse, x.stat = "stability", y.stat = "bimodality",
+    label = TRUE)
 }
 \references{
 Taylor LR (1961). Aggregation, variance and the mean. \emph{Nature}

@@ -24,7 +24,8 @@ test_that("plotDOC fades points above 1000 pairs and draws the LOWESS", {
     p <- .plot_doc(many, "o", "d")
     expect_equal(unique(layer_data(p, 1L)$alpha), 2 / 3)
     # The span of Bashan et al. (2016) by default.
-    curve <- lowess(many$.overlap, many$.dissimilarity, f = 0.2)
+    curve <- lowess(many$.overlap, many$.dissimilarity, f = 0.2,
+        delta = 0.001 * diff(range(many$.overlap)))
     expect_equal(layer_data(p, 2L)$y, curve$y[order(curve$x)])
     expect_identical(unique(layer_data(p, 2L)$colour), .okabe_ito[1L])
     expect_identical(p$theme$legend.position, "bottom")
@@ -32,7 +33,8 @@ test_that("plotDOC fades points above 1000 pairs and draws the LOWESS", {
     p <- .plot_doc(some, "o", "d", span = 0.5, alpha = 0.5)
     expect_equal(unique(layer_data(p, 1L)$alpha), 0.5)
     expect_equal(layer_data(p, 2L)$y,
-        lowess(some$.overlap, some$.dissimilarity, f = 0.5)$y)
+        lowess(some$.overlap, some$.dissimilarity, f = 0.5,
+            delta = 0.001 * diff(range(some$.overlap)))$y)
 })
 
 test_that("plotDOC counts pairs in tiles above 20,000 pairs", {
@@ -48,10 +50,11 @@ test_that("plotDOC counts pairs in tiles above 20,000 pairs", {
     light <- colSums(grDevices::col2rgb(tiles$fill))
     expect_lt(light[which.max(tiles$count)], light[which.min(tiles$count)])
     expect_identical(p$labels$fill, "pairs")
-    # The line is the LOWESS at 500 overlaps.
+    # The line is the LOWESS at 1000 overlaps.
     curve <- layer_data(p, 2L)
-    expect_identical(nrow(curve), 500L)
-    full <- lowess(many$.overlap, many$.dissimilarity, f = 0.2)
+    expect_identical(nrow(curve), 1000L)
+    full <- lowess(many$.overlap, many$.dissimilarity, f = 0.2,
+        delta = 0.001 * diff(range(x)))
     expect_equal(curve$y, approx(full, xout = curve$x,
         ties = "ordered")$y)
     # One pair fewer is drawn as points.

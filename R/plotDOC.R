@@ -78,16 +78,19 @@
 #'     tse
 #' }
 #'
-#' # Daily samples of four artificial guts, pairs from different guts
+#' # Daily samples of four artificial guts, pairs from different guts. Leave
+#' # out samples with few reads: a pair that shares a single taxon has a
+#' # dissimilarity of zero
 #' data("SilvermanAGutData", package = "miaTime")
 #' tse <- SilvermanAGutData
 #' tse <- tse[, tse$SampleType == "Daily" &
-#'     colSums(SummarizedExperiment::assay(tse)) > 0]
+#'     colSums(SummarizedExperiment::assay(tse)) > 1000]
 #' plotDOC(addDOC(tse), overlap = "overlap", dissimilarity = "rjsd",
 #'     group = "Vessel", pairs = "between") +
 #'     ggplot2::labs(y = "root JSD of shared taxa")
 #'
-#' # Samples of 77 adults, about 22,000 pairs from different subjects
+#' # Samples of 77 adults, about 22,000 pairs from different subjects. Almost
+#' # all overlaps are above 0.99, too narrow a range for a conclusion
 #' data("hitchip1006", package = "miaTime")
 #' tse <- hitchip1006
 #' # Some profiles are stored twice; keep the first copy
@@ -151,10 +154,13 @@ setMethod("plotDOC", signature = c(x = "SummarizedExperiment"),
             do.call(geom_point, modifyList(list(alpha = alpha), list(...)))
         }
     if (n >= 10L) {
-        curve <- lowess(df$.overlap, df$.dissimilarity, f = span)
-        # The curve has a point per pair; 500 draw the same line.
+        # Fits at up to 1000 overlaps; the default of 100 is too coarse when
+        # most overlaps are close to 1.
+        curve <- lowess(df$.overlap, df$.dissimilarity, f = span,
+            delta = 0.001 * diff(range(df$.overlap)))
+        # The curve has a point per pair; 1000 draw the same line.
         if (tiles) {
-            curve <- approx(curve, n = 500L, ties = "ordered")
+            curve <- approx(curve, n = 1000L, ties = "ordered")
         }
         p <- p + geom_line(aes(x = .data$x, y = .data$y),
             data = as.data.frame(curve), linewidth = 1,

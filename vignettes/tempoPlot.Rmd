@@ -516,10 +516,11 @@ plotDOC(tse, overlap = "overlap", dissimilarity = "rjsd",
     group = "subject", pairs = "between")
 ```
 
-Overlap is close to one for every pair: the genera two people share carry
-almost all of the abundance of both profiles. Within that narrow range,
-dissimilarity falls as overlap approaches one. Bashan et al. read this
-negative slope as dynamics shared across people.
+Each tile counts pairs of samples. Overlap is above 0.99 for almost every
+pair: the genera two people share carry almost all of the abundance of both
+profiles. Bashan et al. read a curve that falls at high overlap as dynamics
+shared across people. The curve falls here, but the overlaps cover too
+narrow a range to support that reading.
 
 # States and rhythms
 
