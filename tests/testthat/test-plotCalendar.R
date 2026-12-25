@@ -41,13 +41,43 @@ test_that("plotCalendar counts samples per ISO week", {
 test_that("plotCalendar fills tiles on the sequential scale", {
     p <- plotCalendar(toy, "d")
     ld <- layer_data(p)
-    # Fewest samples darkest, most brightest (viridis).
-    expect_identical(unique(ld$fill[p$data$n == 1L]), "#440154")
-    expect_identical(unique(ld$fill[p$data$n == 2L]), "#FDE725")
+    # Most samples darkest, fewest brightest (viridis).
+    expect_identical(unique(ld$fill[p$data$n == 1L]), "#FDE725")
+    expect_identical(unique(ld$fill[p$data$n == 2L]), "#440154")
     expect_identical(p$theme$legend.position, "bottom")
 })
 
 test_that("plotCalendar passes ... to geom_tile", {
     p <- plotCalendar(toy, "d", colour = "black")
     expect_true(all(layer_data(p)$colour == "black"))
+})
+
+test_that("plotCalendar draws whole weeks and all weekdays", {
+    # Visits four weeks apart, all on Mondays.
+    toy$d <- as.Date("2024-01-01") + 28 * 0:4
+    p <- plotCalendar(toy, "d")
+    ld <- layer_data(p)
+    expect_equal(ld$xmax - ld$xmin, rep(7, 5))
+    panel <- ggplot_build(p)$layout$panel_params[[1L]]
+    expect_identical(panel$y$get_labels(),
+        c("Sun", "Sat", "Fri", "Thu", "Wed", "Tue", "Mon"))
+    breaks <- panel$x$get_breaks()
+    breaks <- breaks[!is.na(breaks)]
+    expect_gt(length(breaks), 1L)
+    expect_identical(unique(format(.Date(as.numeric(breaks)), "%u")), "1")
+    # Weeks of the year have whole numbers.
+    toy$d <- as.Date("2024-01-01") + 7 * 0:4
+    p <- plotCalendar(toy, "d", unit = "week")
+    breaks <- ggplot_build(p)$layout$panel_params[[1L]]$x$get_breaks()
+    breaks <- breaks[!is.na(breaks)]
+    expect_equal(breaks, round(breaks))
+    ld <- layer_data(p)
+    expect_equal(ld$xmax - ld$xmin, rep(1, 5))
+})
+
+test_that(".day_labels gives the year when there are several", {
+    expect_identical(.day_labels(as.Date(c("2024-12-30", NA, "2025-01-06"))),
+        c("2024-12-30", NA, "2025-01-06"))
+    expect_identical(.day_labels(as.Date(c("2024-01-01", "2024-01-08"))),
+        format(as.Date(c("2024-01-01", "2024-01-08")), "%b %d"))
 })

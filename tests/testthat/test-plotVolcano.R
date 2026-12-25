@@ -60,3 +60,29 @@ test_that("plotVolcano reads rowData", {
     p <- plotVolcano(se, "lfc", "q", label.top = 1, feature.col = "genus")
     expect_identical(p$data$.label[1L], "F1")
 })
+
+test_that("plotVolcano draws both keys when nothing is significant", {
+    points <- function(g) {
+        kids <- c(if (inherits(g, "gtable")) g$grobs,
+            if (inherits(g, "gTree")) g$children)
+        inherits(g, "points") + sum(vapply(kids, points, numeric(1)))
+    }
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    keys <- function(p) {
+        g <- ggplotGrob(p)
+        points(g$grobs[[which(g$layout$name == "guide-box-bottom")]])
+    }
+    expect_equal(keys(plotVolcano(res, "lfc", "q")), 2)
+    expect_equal(keys(plotVolcano(res, "lfc", "q", threshold = 1e-6)), 2)
+})
+
+test_that("plotVolcano labels follow the text size of the theme", {
+    old <- theme_set(theme_bw(7))
+    on.exit(theme_set(old))
+    size <- function() unique(layer_data(plotVolcano(res, "lfc", "q"),
+        4L)$size)
+    expect_equal(size(), 7 * 0.8 / .pt)
+    theme_set(theme_grey())
+    expect_equal(size(), 11 * 0.8 / .pt)
+})

@@ -47,10 +47,25 @@
 #' Spearman correlation is computed over all pairs. Positive lags show
 #' features that change before the target, negative lags features that
 #' follow it. For other times, lags count samples, so they are comparable
-#' across subjects only for even sampling.
+#' across subjects only for even sampling. The caption gives the smallest
+#' and the largest number of pairs behind a cell.
+#'
+#' Series that change slowly resemble themselves at the next samples. A
+#' correlation at one lag is then seen at the lags beside it, and two series
+#' that have nothing to do with each other can correlate strongly (Dean and
+#' Dunsmuir 2016). Read a row of similar colours as a shared slow trend, not
+#' as evidence of which came first, and look at the changes between samples
+#' instead, for example with an assay of differences.
 #'
 #' @return
 #' A \code{ggplot} object.
+#'
+#' @references
+#' Dean RT, Dunsmuir WTM (2016). Dangers and uses of cross-correlation in
+#' analyzing time series in perception, performance, movement, and
+#' neuroscience: The importance of constructing transfer function
+#' autoregressive models. \emph{Behavior Research Methods} 48(2):783-802.
+#' \doi{10.3758/s13428-015-0611-2}
 #'
 #' @name plotLagHeatmap
 #'
@@ -96,7 +111,8 @@ setMethod("plotLagHeatmap", signature = c(x = "SummarizedExperiment"),
 # Spearman correlation of each feature (rows of mat) with y at lags of
 # -max.lag to max.lag samples, or visits (time as level codes), within
 # each subject, after centring both within subjects. Positive lags pair a
-# feature with y later in the subject.
+# feature with y later in the subject. Columns .feature, .lag, .r and the
+# number of complete pairs .n.
 #' @importFrom stats ave
 .lag_correlations <- function(mat, y, time, subject, max.lag,
         visit = FALSE) {
@@ -123,9 +139,12 @@ setMethod("plotLagHeatmap", signature = c(x = "SummarizedExperiment"),
         centre <- function(v) v - ave(v, subject[a],
             FUN = function(u) mean(u, na.rm = TRUE))
         yb <- centre(y[b])
-        r <- apply(mat[, a, drop = FALSE], 1L, function(f)
-            .spearman(centre(f), yb))
-        data.frame(.feature = rownames(mat), .lag = k, .r = r)
+        res <- apply(mat[, a, drop = FALSE], 1L, function(f) {
+            f <- centre(f)
+            c(.spearman(f, yb), sum(!is.na(f) & !is.na(yb)))
+        })
+        data.frame(.feature = rownames(mat), .lag = k, .r = res[1L, ],
+            .n = as.integer(res[2L, ]))
     }))
     if (is.null(res)) {
         stop("Too few pairs of samples for the lags.", call. = FALSE)
@@ -145,12 +164,20 @@ setMethod("plotLagHeatmap", signature = c(x = "SummarizedExperiment"),
     cor(a[ok], b[ok], method = "spearman")
 }
 
-#' @importFrom ggplot2 ggplot aes .data geom_tile labs
+#' @importFrom ggplot2 ggplot aes .data geom_tile labs scale_x_continuous
+#'   scale_y_discrete guide_axis
 .plot_lag_heatmap <- function(df, target, unit, ...) {
+    pairs <- unique(range(df$.n))
     ggplot(df, aes(x = .data$.lag, y = .data$.feature, fill = .data$.r)) +
         geom_tile(...) +
         .scale_diverging("fill", limits = c(-1, 1)) +
-        labs(x = paste0("lag in ", unit, " (feature before ", target, ")"),
-            y = NULL, fill = "Spearman") +
+        # Labels of many lags may overlap.
+        scale_x_continuous(breaks = unique(df$.lag), expand = c(0, 0),
+            guide = guide_axis(check.overlap = TRUE)) +
+        scale_y_discrete(expand = c(0, 0)) +
+        labs(x = paste0("lag in ", unit, "\n(> 0: feature before ", target,
+            ", < 0: after)"), y = NULL, fill = "Spearman",
+            caption = paste("Pairs per cell:",
+                paste(pairs, collapse = " to "))) +
         .theme_tempoPlot()
 }

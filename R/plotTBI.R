@@ -31,6 +31,10 @@
 #'   \code{colData(x)} that colours the points, taken from the sample at
 #'   the first time point. (Default: \code{NULL})
 #'
+#' @param detection \code{Numeric scalar}. With \code{method =
+#'   "sorensen"}, a feature is present in a sample when its value is above
+#'   this. (Default: \code{0})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_point]{geom_point}}.
 #'
@@ -42,6 +46,10 @@
 #' With \code{"sorensen"}, the abundances are presence (1) and absence (0),
 #' and losses and gains count the features lost and gained.
 #'
+#' A sample with more reads shows more of the rare features. Compare
+#' presence between samples of similar sequencing depth, for example after
+#' \code{mia::rarefyAssay()}.
+#'
 #' \code{"bray"} needs absolute abundances, such as counts scaled by qPCR
 #' or flow cytometry. \eqn{B - C} is the difference of the sample totals,
 #' so on relative abundances losses always equal gains, and on sequencing
@@ -49,6 +57,9 @@
 #'
 #' Legendre's permutation test of subjects that changed in exceptional
 #' ways is not included.
+#'
+#' Points are half transparent (\code{alpha = 0.5}), so that subjects with the
+#' same losses and gains show as a darker point.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -67,7 +78,8 @@
 #' tse <- hitchip1006
 #' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 #' plotTBI(tse, time.col = "visit", group = "subject",
-#'     time.point = c("1", "2"), colour.by = "sex")
+#'     time.point = c("1", "2"), colour.by = "sex") +
+#'     ggplot2::labs(colour = "Sex")
 NULL
 
 #' @rdname plotTBI
@@ -76,14 +88,17 @@ NULL
 #' @export
 setMethod("plotTBI", signature = c(x = "SummarizedExperiment"),
     function(x, time.col, group, time.point, assay.type = "counts",
-            method = c("sorensen", "bray"), colour.by = NULL, ...) {
+            method = c("sorensen", "bray"), colour.by = NULL,
+            detection = 0, ...) {
         method <- match.arg(method)
         .require_column(x, group)
         .check_longitudinal(x, time.col, group)
         .check_column(x, colour.by)
         mat <- .get_assay(x, assay.type)
         if (method == "sorensen") {
-            mat <- .present(mat) + 0
+            mat <- .present(mat, detection) + 0
+        } else {
+            .check_nonnegative(mat, "method = \"bray\"")
         }
         i <- .time_point_index(x, time.col, time.point)
         subject <- as.character(colData(x)[[group]])
@@ -108,23 +123,24 @@ setMethod("plotTBI", signature = c(x = "SummarizedExperiment"),
         if (!is.null(colour.by)) {
             df[[colour.by]] <- colData(x)[[colour.by]][i1]
         }
-        .plot_tbi(df, time.point, colour.by, ...)
+        .plot_tbi(df, time.col, time.point, colour.by, ...)
     }
 )
 
 #' @importFrom ggplot2 ggplot aes .data geom_point geom_abline labs
 #'   coord_equal
-.plot_tbi <- function(df, time.point, colour.by, ...) {
+#' @importFrom utils modifyList
+.plot_tbi <- function(df, time.col, time.point, colour.by, ...) {
+    from.to <- paste("from", time.col, time.point[1L], "to", time.point[2L])
     lim <- c(0, max(c(df$losses, df$gains), 1e-12))
     ggplot(df, aes(x = .data$losses, y = .data$gains,
             colour = if (!is.null(colour.by)) .data[[colour.by]])) +
         geom_abline(slope = 1, intercept = 0, linetype = "dashed",
             colour = "grey40") +
-        geom_point(...) +
+        do.call(geom_point, modifyList(list(alpha = 0.5), list(...))) +
         .scale_by(df, colour.by, "colour") +
         coord_equal(xlim = lim, ylim = lim) +
-        labs(x = paste("losses from", time.point[1L], "to", time.point[2L]),
-            y = paste("gains from", time.point[1L], "to", time.point[2L]),
+        labs(x = paste("losses", from.to), y = paste("gains", from.to),
             colour = colour.by) +
         .theme_tempoPlot()
 }

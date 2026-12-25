@@ -61,13 +61,15 @@
 #'     start = c(10, 60, 30, 0, 45),
 #'     end = c(25, 90, 75, 20, 45),
 #'     dominant = c("case", "control", "case", "control", "case"))
-#' plotIntervals(intervals, colour.by = "dominant")
+#' plotIntervals(intervals, colour.by = "dominant") +
+#'     ggplot2::labs(x = "Time (days)", colour = "Higher in")
 #'
 #' # The same intervals stored in metadata(tse)
 #' data("minimalgut", package = "miaTime")
 #' tse <- minimalgut
 #' S4Vectors::metadata(tse)$intervals <- intervals
-#' plotIntervals(tse, name = "intervals", colour.by = "dominant")
+#' plotIntervals(tse, name = "intervals", colour.by = "dominant") +
+#'     ggplot2::labs(x = "Time (days)", colour = "Higher in")
 NULL
 
 #' @rdname plotIntervals
@@ -147,14 +149,19 @@ setMethod("plotIntervals", signature = c(x = "data.frame"),
     # Without colour.by, all intervals take the first colour.
     fixed <- if (is.null(colour.by)) list(colour = .okabe_ito[[1L]])
     point <- df$.end == df$.start
+    # Bars and points share the colours, so the legend shows bars only, or
+    # points when there are no bars.
+    bars <- any(!point)
     p <- ggplot(df, aes(y = .data$.feature,
             colour = if (!is.null(colour.by)) .data[[colour.by]])) +
         do.call(geom_segment, c(list(aes(x = .data$.start,
             xend = .data$.end, yend = .data$.feature),
             data = df[!point, , drop = FALSE]),
-            modifyList(c(list(linewidth = 3), fixed), list(...)))) +
+            modifyList(c(list(linewidth = 3, show.legend = bars), fixed),
+                list(...)))) +
         do.call(geom_point, c(list(aes(x = .data$.start),
-            data = df[point, , drop = FALSE], size = 3), fixed)) +
+            data = df[point, , drop = FALSE], size = 3,
+            show.legend = !bars), fixed)) +
         # Bars and points are separate layers: keep the order of all
         # features.
         scale_y_discrete(drop = FALSE) +

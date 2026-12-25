@@ -57,7 +57,8 @@ group at each time (\code{"group"}). (Default: \code{"subject"})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that groups subjects when \code{level = "group"}. If
-\code{NULL}, all subjects form one group. (Default: \code{NULL})}
+\code{NULL}, all subjects form one group. Not used, with a warning, when
+\code{level = "subject"}. (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Skips the intervals between
 consecutive samples of a subject that are further apart than this, in
@@ -78,6 +79,13 @@ consecutive samples of each subject and draws them as bars spanning the
 interval between the samples.
 }
 \details{
+The width of a bar is the time between the two samples and says nothing
+about the size of the change, which is the height of the bar.
+
+A sample with more reads shows more of the rare features. Compare
+presence between samples of similar sequencing depth, for example after
+\code{mia::rarefyAssay()}.
+
 With \code{type = "components"}, the bars stack appearance and
 disappearance; their sum is the total turnover of Hallett et al. (2016).
 }
@@ -85,11 +93,13 @@ disappearance; their sum is the total turnover of Hallett et al. (2016).
 # 16 species in three bioreactors
 data("minimalgut", package = "miaTime")
 tse <- minimalgut
-plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier")
+plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier") +
+    ggplot2::labs(x = "Time (h)", y = "Species")
 
 # Turnover components, averaged over the bioreactors
 plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier",
-    type = "components", level = "group")
+    type = "components", level = "group") +
+    ggplot2::labs(x = "Time (h)", y = "Turnover")
 }
 \references{
 Hallett LM, et al. (2016). codyn: An R package of community dynamics

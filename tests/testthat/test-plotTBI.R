@@ -61,3 +61,25 @@ test_that("plotTBI reads counts by default", {
     expect_error(suppressWarnings(plotTBI(se, "t", "id", c(1, 2))),
         "'assay.type'")
 })
+
+test_that("plotTBI names the time points and fades the points", {
+    p <- suppressWarnings(plotTBI(toy, "t", "id", c(1, 2)))
+    expect_identical(p$labels$x, "losses from t 1 to 2")
+    expect_identical(p$labels$y, "gains from t 1 to 2")
+    expect_equal(layer_data(p, 2L)$alpha, 0.5)
+    p <- suppressWarnings(plotTBI(toy, "t", "id", c(1, 2), alpha = 1))
+    expect_equal(layer_data(p, 2L)$alpha, 1)
+})
+
+test_that("plotTBI counts presence above detection", {
+    # Above 2: (1, 0, 0) -> (0, 1, 0), so B = C = 1 and A = 0.
+    df <- suppressWarnings(plotTBI(toy, "t", "id", c(1, 2),
+        detection = 2))$data
+    expect_equal(c(df$losses, df$gains), c(0.5, 0.5))
+    expect_error(suppressWarnings(plotTBI(toy, "t", "id", c(1, 2),
+        detection = NA)), "'detection'")
+    neg <- toy
+    assay(neg) <- assay(neg) - 3
+    expect_error(suppressWarnings(plotTBI(neg, "t", "id", c(1, 2),
+        method = "bray")), "non-negative abundances")
+})

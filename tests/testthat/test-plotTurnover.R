@@ -101,3 +101,30 @@ test_that("plotTurnover fills parts with the categorical palette", {
     expect_identical(ld$fill[p$data$.part == "lost"][1L], .okabe_ito[2L])
     expect_identical(p$theme$legend.position, "bottom")
 })
+
+test_that("plotTurnover has whole numbers on the axis of counts", {
+    breaks <- function(p) {
+        b <- ggplot_build(p)$layout$panel_params[[1L]]$y$get_breaks()
+        as.numeric(b[!is.na(b)])
+    }
+    expect_equal(breaks(plotTurnover(toy, "t", "id")), c(-1, 0, 1))
+    # Means need not be whole: s1 gains 1 and s2 gains 0 at time 1.
+    toy$t2 <- c(0, 1, 2, 0, 1)
+    b <- breaks(plotTurnover(toy, "t2", "id", level = "group"))
+    expect_false(all(b == round(b)))
+})
+
+test_that("plotTurnover keeps the level order of group.by", {
+    toy$t2 <- c(0, 1, 2, 0, 1)
+    toy$arm <- factor(toy$arm, levels = c("y", "x"))
+    df <- plotTurnover(toy, "t2", "id", level = "group",
+        group.by = "arm")$data
+    expect_identical(levels(df$.panel), c("y", "x"))
+    expect_equal(value(df, "x", 1, "gained"), 1)
+    toy$arm[toy$id == "s2"] <- NA
+    expect_message(p <- plotTurnover(toy, "t2", "id", level = "group",
+        group.by = "arm"), "Removed 2 samples")
+    expect_identical(unique(as.character(p$data$.panel)), "x")
+    expect_warning(plotTurnover(toy, "t", "id", group.by = "arm"),
+        "only with level = \"group\"")
+})

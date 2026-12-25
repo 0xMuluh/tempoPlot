@@ -62,3 +62,12 @@ test_that("plotIntervals takes visits, dates, panels and metadata", {
     expect_identical(plotIntervals(se, name = "iv", top = 2)$data,
         plotIntervals(iv, top = 2)$data)
 })
+
+test_that("plotIntervals has bars in the legend, points without bars", {
+    keys <- function(p) vapply(p$layers, function(l) l$show.legend,
+        logical(1))
+    p <- plotIntervals(iv, colour.by = "dominant")
+    expect_identical(unname(keys(p)), c(TRUE, FALSE))
+    p <- plotIntervals(iv[c(2, 4), ], colour.by = "dominant")
+    expect_identical(unname(keys(p)), c(FALSE, TRUE))
+})

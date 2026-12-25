@@ -57,7 +57,8 @@
 #'
 #' @param order.by \code{Character scalar}. Orders features by their mean
 #'   plotted value, largest at the top (\code{"mean"}), or by hierarchical
-#'   clustering of their profiles (\code{"cluster"}). For a categorical
+#'   clustering of their profiles (\code{"cluster"}), with the branches of
+#'   larger means towards the top. For a categorical
 #'   effect, \code{"mean"} puts the features with the most cells with a
 #'   value at the top, and clustering counts the cells where two features
 #'   differ. (Default: \code{"mean"})
@@ -69,7 +70,8 @@
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that groups subjects when \code{level = "group"}. If
-#'   \code{NULL}, all subjects form one group. (Default: \code{NULL})
+#'   \code{NULL}, all subjects form one group. Not used, with a warning, when
+#'   \code{level = "subject"}. (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Leaves blank the gaps between
 #'   consecutive times that are further apart than this, in \code{time.col}
@@ -85,6 +87,14 @@
 #' sampling times. Visits are evenly spaced. Missing values are drawn
 #' grey, times without a sample blank.
 #'
+#' With \code{value = "raw"}, values without negative numbers are coloured on
+#' a square-root scale, so that rare features can be told from absent ones.
+#' Add \code{ggplot2::scale_fill_viridis_c()} for a linear scale.
+#'
+#' With \code{value = "occupancy"}, a sample with more reads shows more of the
+#' rare features. Compare presence between samples of similar sequencing
+#' depth, for example after \code{mia::rarefyAssay()}.
+#'
 #' A categorical effect draws maps such as the strain of each species in
 #' the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 #' \doi{10.1016/j.chom.2018.06.005}).
@@ -99,12 +109,14 @@
 #' data("minimalgut", package = "miaTime")
 #' tse <- mia::transformAssay(minimalgut, method = "relabundance")
 #' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
-#'     assay.type = "relabundance")
+#'     assay.type = "relabundance") +
+#'     ggplot2::labs(x = "Time (h)", fill = "Relative abundance")
 #'
 #' # Change from the start, clustered, averaged over the bioreactors
 #' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
 #'     assay.type = "relabundance", value = "change",
-#'     order.by = "cluster", level = "group")
+#'     order.by = "cluster", level = "group") +
+#'     ggplot2::labs(x = "Time (h)", fill = "Change in relative abundance")
 #'
 #' # Clr difference between men and women at each visit, with Wilcoxon
 #' # q-values below 0.05 marked
@@ -123,7 +135,8 @@
 #' }))
 #' res$q <- p.adjust(res$p, method = "fdr")
 #' plotTiles(res, time.col = "visit", effect = "difference", p.col = "q",
-#'     top = 15)
+#'     top = 15) +
+#'     ggplot2::labs(x = "Visit", fill = "Men - women (clr)")
 #'
 #' # Rate of change of each species in each bioreactor, from miaTime
 #' tse <- mia::transformAssay(minimalgut, method = "relabundance")
@@ -131,7 +144,8 @@
 #'     time.col = "Time.hr", group = "StudyIdentifier")
 #' plotTiles(as.data.frame(change), time.col = "Time.hr",
 #'     effect = "rate_of_change", feature.col = "FeatureID",
-#'     group = "StudyIdentifier", top = 8)
+#'     group = "StudyIdentifier", top = 8) +
+#'     ggplot2::labs(x = "Time (h)", fill = "Rate of change")
 #'
 #' # Origin of the strain of each species in two infants (illustrative
 #' # values, not data)
@@ -146,7 +160,8 @@
 #'         NA, NA, "other", "other",
 #'         "mother", "mother", "other", "other"))
 #' plotTiles(strains, time.col = "day", effect = "origin",
-#'     feature.col = "species", group = "infant")
+#'     feature.col = "species", group = "infant") +
+#'     ggplot2::labs(x = "Day", fill = "Origin of the strain")
 NULL
 
 #' @rdname plotTiles
@@ -165,6 +180,10 @@ setMethod("plotTiles", signature = c(x = "SummarizedExperiment"),
         level <- match.arg(level)
         df <- .feature_table(x, time.col, group, assay.type, features, top,
             value, level, group.by, detection)
+        if (level == "subject" && !is.null(group.by)) {
+            warning("'group.by' is used only with level = \"group\".",
+                call. = FALSE)
+        }
         time <- colData(x)[[time.col]]
         df$.feature <- factor(df$.feature,
             levels = .order_features(df, order.by))
@@ -248,15 +267,16 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
 }
 
 # Feature levels, bottom to top: by mean value (largest on top) or by the
-# order of a hierarchical clustering of the feature profiles. Categories
-# count instead: cells with a value, or as one indicator column per cell
-# and category, so that the distance grows with the cells that differ.
-#' @importFrom stats dist hclust
+# order of a hierarchical clustering of the feature profiles, whose branches
+# are turned so that larger means come later. Categories count instead:
+# cells with a value, or as one indicator column per cell and category, so
+# that the distance grows with the cells that differ.
+#' @importFrom stats as.dendrogram dist hclust order.dendrogram reorder
 .order_features <- function(df, order.by) {
     num <- is.numeric(df$.value)
+    m <- if (num) tapply(df$.value, df$.feature, mean, na.rm = TRUE) else
+        tapply(!is.na(df$.value), df$.feature, sum)
     if (order.by == "mean") {
-        m <- if (num) tapply(df$.value, df$.feature, mean, na.rm = TRUE) else
-            tapply(!is.na(df$.value), df$.feature, sum)
         return(names(sort(m, na.last = FALSE)))
     }
     key <- paste(df$.panel, df$.time)
@@ -266,7 +286,11 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
     if (nrow(wide) < 2L) {
         return(rownames(wide))
     }
-    rownames(wide)[hclust(dist(wide))$order]
+    # A feature without values is a row of zeros.
+    weight <- as.numeric(m[rownames(wide)])
+    weight[is.na(weight)] <- 0
+    tree <- reorder(as.dendrogram(hclust(dist(wide))), weight, mean)
+    rownames(wide)[order.dendrogram(tree)]
 }
 
 # Tile centre and width of each time within each panel, for the times of
@@ -289,6 +313,16 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
     df
 }
 
+# Fill scale of assay values v: square root for abundances, a few of which
+# are much larger than the others, else linear.
+.scale_raw <- function(v) {
+    if (any(v < 0, na.rm = TRUE)) {
+        return(.scale_sequential("fill"))
+    }
+    .scale_sequential("fill", transform = "sqrt", breaks = function(limits)
+        pretty(sqrt(limits), 4)^2)
+}
+
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_point labs facet_wrap
 #'   vars scale_x_continuous
 .plot_tiles <- function(df, time.col, assay.type, value, level, panel.col,
@@ -298,7 +332,7 @@ setMethod("plotTiles", signature = c(x = "data.frame"),
         assay.type)
     p <- ggplot(df, aes(x = .data$.mid, y = .data$.feature)) +
         geom_tile(aes(width = .data$.width, fill = .data$.value), ...) +
-        switch(value, raw = .scale_sequential("fill"),
+        switch(value, raw = .scale_raw(df$.value),
             occupancy = .scale_sequential("fill", limits = c(0, 1)),
             category = .scale_categorical("fill"),
             .scale_diverging("fill")) +

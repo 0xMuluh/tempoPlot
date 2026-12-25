@@ -34,7 +34,8 @@
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that groups subjects when \code{level = "group"}. If
-#'   \code{NULL}, all subjects form one group. (Default: \code{NULL})
+#'   \code{NULL}, all subjects form one group. Not used, with a warning, when
+#'   \code{level = "subject"}. (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Skips the intervals between
 #'   consecutive samples of a subject that are further apart than this, in
@@ -46,6 +47,13 @@
 #'   \code{\link[ggplot2:geom_rect]{geom_rect}}.
 #'
 #' @details
+#' The width of a bar is the time between the two samples and says nothing
+#' about the size of the change, which is the height of the bar.
+#'
+#' A sample with more reads shows more of the rare features. Compare
+#' presence between samples of similar sequencing depth, for example after
+#' \code{mia::rarefyAssay()}.
+#'
 #' With \code{type = "components"}, the bars stack appearance and
 #' disappearance; their sum is the total turnover of Hallett et al. (2016).
 #'
@@ -62,11 +70,13 @@
 #' # 16 species in three bioreactors
 #' data("minimalgut", package = "miaTime")
 #' tse <- minimalgut
-#' plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier")
+#' plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier") +
+#'     ggplot2::labs(x = "Time (h)", y = "Species")
 #'
 #' # Turnover components, averaged over the bioreactors
 #' plotTurnover(tse, time.col = "Time.hr", group = "StudyIdentifier",
-#'     type = "components", level = "group")
+#'     type = "components", level = "group") +
+#'     ggplot2::labs(x = "Time (h)", y = "Turnover")
 NULL
 
 #' @rdname plotTurnover
@@ -83,6 +93,10 @@ setMethod("plotTurnover", signature = c(x = "SummarizedExperiment"),
         level <- match.arg(level)
         .check_longitudinal(x, time.col, group)
         .check_column(x, group.by)
+        if (level == "subject" && !is.null(group.by)) {
+            warning("'group.by' is used only with level = \"group\".",
+                call. = FALSE)
+        }
         present <- .present(.get_assay(x, assay.type), detection)
 
         cols <- unique(c(time.col, group, group.by))
@@ -95,7 +109,7 @@ setMethod("plotTurnover", signature = c(x = "SummarizedExperiment"),
             as.character(cd[[group]])
         panel <- if (level == "subject") subject else if
             (is.null(group.by)) rep("", nrow(cd)) else
-            as.character(cd[[group.by]])
+            .group_factor(x, group.by)[cd$.i]
         # Consecutive samples of a subject, not across a gap.
         i <- .next_in_subject(subject, segment = cd$.segment)
         if (length(i) == 0L) {
@@ -146,7 +160,7 @@ setMethod("plotTurnover", signature = c(x = "SummarizedExperiment"),
     df$.ymax <- pmax(df$.value, 0)
     if (type == "components") {
         df$.ymin <- ave(df$.value, df$.panel, df$.time, FUN = function(v)
-            c(0, cumsum(v)[-length(v)]))
+            c(0, cumsum(v))[seq_along(v)])
         df$.ymax <- df$.ymin + df$.value
     }
     if (is.factor(time)) {
@@ -172,9 +186,12 @@ setMethod("plotTurnover", signature = c(x = "SummarizedExperiment"),
             y = if (type == "gainloss") "features" else "turnover") +
         .theme_tempoPlot()
     if (type == "gainloss") {
-        # Losses are drawn downwards but counted as positive numbers.
+        # Losses are drawn downwards but counted as positive numbers. Means
+        # over subjects need not be whole.
+        whole <- all(df$.value == round(df$.value))
         p <- p + geom_hline(yintercept = 0, colour = "grey30") +
-            scale_y_continuous(labels = abs)
+            if (whole) scale_y_continuous(labels = abs,
+                breaks = .whole_breaks) else scale_y_continuous(labels = abs)
     }
     if (!is.null(levels)) {
         p <- p + scale_x_continuous(breaks = seq_along(levels),

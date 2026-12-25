@@ -58,7 +58,9 @@
 #' tse$mean <- ave(tse$diversity, tse$subject, FUN = mean)
 #' tse$sd <- ave(tse$diversity, tse$subject, FUN = sd)
 #' plotSubjectScatter(tse, x.stat = "mean", y.stat = "sd",
-#'     group = "subject", colour.by = "sex", quadrants = TRUE)
+#'     group = "subject", colour.by = "sex", quadrants = TRUE) +
+#'     ggplot2::labs(x = "Mean diversity",
+#'         y = "Standard deviation of diversity", colour = "Sex")
 #'
 #' # TEMPTED subject loadings of the bioreactors
 #' if (requireNamespace("tempted", quietly = TRUE)) {
@@ -70,7 +72,8 @@
 #'         subjectID = as.character(tse$StudyIdentifier), r = 2,
 #'         threshold = 1, pseudo = 0.5, do_ratio = FALSE)
 #'     plotSubjectScatter(tse, group = "StudyIdentifier",
-#'         colour.by = "StudyIdentifier", source = "tempted")
+#'         colour.by = "StudyIdentifier", source = "tempted") +
+#'         ggplot2::labs(colour = "Bioreactor")
 #' }
 NULL
 

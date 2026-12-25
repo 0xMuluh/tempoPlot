@@ -92,14 +92,28 @@ test_that("plotSwimmer draws visits in level order with unused levels", {
     )
 })
 
-test_that("plotSwimmer hides the labels of more than 60 subjects", {
-    few <- x[, x$subject %in% unique(x$subject)[1:60]]
-    p <- plotSwimmer(few, "time", "subject")
-    expect_false(inherits(p$theme$axis.text.y, "element_blank"))
+test_that("plotSwimmer breaks ties by the longest follow-up", {
+    # All start at 0; b has the last sample at 5, c at 3 and a and d at 1.
+    toy <- SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 9L)),
+        colData = DataFrame(id = c("a", "a", "b", "b", "c", "c", "c", "d",
+            "d"), t = c(0, 1, 0, 5, 0, 2, 3, 0, 1)))
+    rows <- function(...) rev(levels(plotSwimmer(toy, "t", "id",
+        ...)$data$id))
+    expect_identical(rows(), c("b", "c", "a", "d"))
+    expect_identical(rows(order.by = "n"), c("c", "b", "a", "d"))
+    # The first sample still comes first.
+    toy$t[toy$id == "d"] <- c(-1, 0)
+    expect_identical(rows(), c("d", "b", "c", "a"))
+})
+
+test_that("plotSwimmer leaves out labels that overlap", {
     many <- hitchip1006[, hitchip1006$subject %in%
         names(which(table(hitchip1006$subject) >= 2))]
     p <- plotSwimmer(many, "time", "subject")
-    expect_match(class(p$theme$axis.text.y)[1L], "element_blank")
+    expect_false(inherits(p$theme$axis.text.y, "element_blank"))
+    guide <- p$scales$get_scales("y")$guide
+    expect_true(guide$params$check.overlap)
 })
 
 test_that("plotSwimmer draws Date times on a continuous axis", {
@@ -240,10 +254,14 @@ test_that("plotSwimmer draws one band per experiment", {
     expect_identical(nrow(df), 6L)
     expect_identical(as.character(df$.primary[df$.experiment == "b"]),
         c("p1", "p4"))
-    # Both subjects start at 0; ties keep their order, s1 on top.
-    expect_equal(sort(unique(df$.row[df$id == "s1"])), 2)
-    expect_equal(unique(df$.y[df$.experiment == "a" & df$id == "s1"]),
+    # Both subjects start at 0; s2 has the longer follow-up, so it is on top.
+    expect_equal(unique(df$.row[df$id == "s2"]), 2)
+    expect_equal(unique(df$.y[df$.experiment == "a" & df$id == "s2"]),
         2.3)
+    expect_identical(unique(layer_data(p, 2L)$colour), .okabe_ito[1:2])
+    expect_identical(p$theme$legend.position, "bottom")
+    guide <- p$scales$get_scales("y")$guide
+    expect_true(guide$params$check.overlap)
     expect_error(plotSwimmer(mae, "none", "id"), "'time.col'")
     # Arguments of the SummarizedExperiment method do not reach geom_point.
     expect_error(plotSwimmer(mae, "t", "id", max.gap = 1), "'max.gap'")
@@ -251,4 +269,101 @@ test_that("plotSwimmer draws one band per experiment", {
         as.POSIXct("2020-01-01", tz = "UTC") + cd$t * 3600
     expect_s3_class(layer_scales(plotSwimmer(mae, "hour", "id"))$x,
         "ScaleContinuousDatetime")
+})
+
+test_that("every plot has a white panel", {
+    skip_if_not_installed("ggalluvial")
+    skip_if_not_installed("igraph")
+    skip_if_not_installed("patchwork")
+    # Four subjects on 12 days; s3 is the partner of s1 and s4 of s2.
+    set.seed(1)
+    n <- 48L
+    x <- SingleCellExperiment::SingleCellExperiment(
+        assays = list(counts = matrix(rpois(5L * n, 20) + 1, 5L,
+            dimnames = list(paste0("f", 1:5), paste0("c", seq_len(n))))),
+        colData = DataFrame(id = rep(paste0("s", 1:4), each = 12L),
+            day = rep(1:12, 4L), visit = factor(rep(1:12, 4L)),
+            date = as.Date("2024-01-01") + rep(1:12, 4L),
+            state = sample(c("A", "B"), n, replace = TRUE),
+            score = rnorm(n), score2 = rnorm(n),
+            partner = rep(c("s3", "s4", NA, NA), each = 12L),
+            mean = rep(1:4, each = 12L), sd = rep(4:1, each = 12L)),
+        rowData = DataFrame(cluster = c("k", "k", "l", "l", "l"),
+            effect = c(-2, -1, 0, 1, 2), p = c(0.01, 0.2, 0.9, 0.3, 0.02)))
+    pc <- matrix(rnorm(2L * n), n, dimnames = list(colnames(x), NULL))
+    SingleCellExperiment::reducedDim(x, "PC") <- pc
+    SingleCellExperiment::reducedDim(x, "PC2") <- pc + rnorm(n)
+    d <- as.matrix(dist(pc))
+    S4Vectors::metadata(x) <- list(d = d, o = 1 - d / max(d),
+        edges = data.frame(from = c("f1", "f2"), to = c("f2", "f3"),
+            weight = c(0.5, -0.5)),
+        loadings = data.frame(time = 1:3, a = c(0.1, 0.3, 0.2)))
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        list(e = SummarizedExperiment(assays = list(counts = assay(x)))),
+        colData = colData(x))
+    line <- data.frame(lag = 1:3, t = 1:3, estimate = 1:3, lower = 0:2,
+        upper = 2:4)
+    plots <- list(
+        plotAlluvial = function() plotAlluvial(x, "state", "visit", "id"),
+        plotCalendar = function() plotCalendar(x, "date"),
+        plotChanges = function() plotChanges(x, "day", "id"),
+        plotComposition = function() plotComposition(x, "day", "id"),
+        plotDOC = function() plotDOC(x, "o", "d"),
+        plotDirection = function() plotDirection(x, "day", "id", "PC"),
+        plotFeatureScatter = function() plotFeatureScatter(x, "mean",
+            "variance"),
+        plotFingerprint = function() plotFingerprint(x, "d", "visit", "id",
+            c("1", "2")),
+        plotGaps = function() plotGaps(x, "day", "id"),
+        plotHorizon = function() plotHorizon(x, "day", "id"),
+        plotIndividuality = function() plotIndividuality(x, "d", "id"),
+        plotIntervals = function() plotIntervals(data.frame(feature = "f1",
+            start = 1, end = 2)),
+        plotLagHeatmap = function() plotLagHeatmap(x, "score", "day", "id"),
+        plotLagProfile = function() plotLagProfile(line),
+        plotLandscape = function() plotLandscape(x, "score"),
+        plotNetwork = function() plotNetwork(x, "edges"),
+        plotNoise = function() plotNoise(x, "day", "id"),
+        plotOrigin = function() plotOrigin(x, "day", "id", "partner"),
+        plotPartner = function() plotPartner(x, "d", "day", "id",
+            "partner"),
+        plotPath = function() plotPath(x, "day", "id", dimred = "PC"),
+        plotProcrustes = function() plotProcrustes(x, "PC", "PC2"),
+        plotProfiles = function() plotProfiles(x, "day", "id"),
+        plotRanks = function() plotRanks(x, "day", "id"),
+        plotRecurrence = function() plotRecurrence(x, "d", "day", "id"),
+        plotRmcorr = function() plotRmcorr(x, "score", "score2", "id"),
+        plotRuns = function() plotRuns(x, "day", "id", state.col = "state"),
+        plotSpectrum = function() plotSpectrum(x, "score", "day", "id"),
+        plotStates = function() plotStates(x, "state", "id"),
+        plotStats = function() plotStats(x, "effect"),
+        plotSubjectScatter = function() plotSubjectScatter(x, "mean", "sd",
+            "id"),
+        plotSurvival = function() plotSurvival(x, "day", "id",
+            event = "state.exit", state.col = "state"),
+        plotSwimmer = function() plotSwimmer(x, "day", "id"),
+        plotTBI = function() plotTBI(x, "visit", "id", c("1", "2")),
+        plotTiles = function() plotTiles(x, "day", "id"),
+        plotTimeEffect = function() plotTimeEffect(line, "t"),
+        plotTimeLoadings = function() plotTimeLoadings(x, "loadings"),
+        plotTimeline = function() plotTimeline(x, "day", "id",
+            subject = "s1"),
+        plotTransitionMatrix = function() plotTransitionMatrix(x, "state",
+            "day", "id"),
+        plotTrend = function() plotTrend(x, "score", "day", "id"),
+        plotTurnover = function() plotTurnover(x, "day", "id"),
+        plotVolcano = function() plotVolcano(x, "effect", "p"))
+    exported <- grep("^plot", getNamespaceExports("tempoPlot"),
+        value = TRUE)
+    expect_setequal(names(plots), exported)
+    plots$`plotSwimmer of a MultiAssayExperiment` <- function()
+        plotSwimmer(mae, "day", "id")
+    for (name in names(plots)) {
+        p <- suppressWarnings(suppressMessages(plots[[name]]()))
+        if (inherits(p, "patchwork")) {
+            p <- p[[1L]]
+        }
+        panel <- calc_element("panel.background", p$theme)
+        expect_identical(panel$fill, "white", label = name)
+    }
 })

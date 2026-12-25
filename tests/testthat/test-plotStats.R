@@ -34,22 +34,22 @@ test_that("plotStats ranks features by their statistic, largest at the top", {
     expect_equal(ld$x[order(ld$y)], unname(top20))
     expect_equal(nrow(layer_data(plotStats(tse, stat = "bimodality"), 1L)),
         sum(!is.na(bim)))
-    # Labels of more than 60 rows are hidden.
+    # Labels are left out where they overlap, whatever the number of rows.
     p <- plotStats(tse, stat = "bimodality")
-    expect_match(class(p$theme$axis.text.y)[1L], "element_blank")
-    p <- plotStats(tse, stat = "bimodality", top = 20)
     expect_false(inherits(p$theme$axis.text.y, "element_blank"))
+    guide <- p$scales$get_scales("y")$guide
+    expect_true(guide$params$check.overlap)
     expect_identical(p$theme$legend.position, "bottom")
 })
 
 test_that("plotStats keeps the largest absolute statistics", {
     data("crohn_survival", package = "miaTime")
     set.seed(1)
-    cs <- suppressWarnings(miaTime::addSurvival(crohn_survival,
-        assay.type = "counts", time.col = "event_time", event.col = "event"))
-    coef <- rowData(cs)$survival_coef
+    cs <- miaTime::addCox(crohn_survival, assay.type = "counts",
+        time.col = "event_time", event.col = "event")
+    coef <- rowData(cs)$cox_coef
     expect_true(any(coef < 0))
-    ld <- layer_data(plotStats(cs, stat = "survival_coef", top = 5), 1L)
+    ld <- layer_data(plotStats(cs, stat = "cox_coef", top = 5), 1L)
     expect_setequal(ld$x, coef[order(-abs(coef))][1:5])
 })
 
