@@ -8,7 +8,16 @@
 \usage{
 plotProcrustes(x, ...)
 
-\S4method{plotProcrustes}{SummarizedExperiment}(x, dimred, dimred2, ncomponents = 2, colour.by = NULL, ...)
+\S4method{plotProcrustes}{SummarizedExperiment}(
+  x,
+  dimred,
+  dimred2,
+  ncomponents = 2,
+  colour.by = NULL,
+  arrow.linewidth = 0.5,
+  arrow.alpha = 0.6,
+  ...
+)
 
 \S4method{plotProcrustes}{MultiAssayExperiment}(
   x,
@@ -18,6 +27,8 @@ plotProcrustes(x, ...)
   dimred2 = dimred,
   ncomponents = 2,
   colour.by = NULL,
+  arrow.linewidth = 0.5,
+  arrow.alpha = 0.6,
   ...
 )
 }
@@ -44,6 +55,9 @@ first two are drawn. (Default: \code{2})}
 \item{colour.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that colours the points. (Default: \code{NULL})}
 
+\item{arrow.linewidth, arrow.alpha}{\code{Numeric scalar}. Width and
+opacity of the arrows. (Default: \code{0.5} and \code{0.6})}
+
 \item{experiment, experiment2}{\code{Character scalar}. For a
 \code{MultiAssayExperiment}, the experiments holding \code{dimred} and
 \code{dimred2}. Samples are matched by their primary names.}
@@ -59,9 +73,12 @@ ordinations agree.
 }
 \details{
 Both ordinations are centred and scaled to unit sum of squares, and the
-second is rotated to the first (symmetric Procrustes analysis). The
+second is rotated and scaled to fit the first (symmetric Procrustes
+analysis, as in \code{vegan::procrustes(symmetric = TRUE)}). The
 subtitle gives the Procrustes statistic \eqn{m^2}, the sum of squared
-distances between matched samples, from 0 (same configuration) to 1.
+distances between matched samples, from 0 (same configuration) to 1. It
+covers all \code{ncomponents}, also when more than two are used and only
+the first two are drawn.
 }
 \examples{
 # PCoA of Bray-Curtis against PCA of clr abundances
@@ -74,7 +91,7 @@ tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
 tse <- scater::runPCA(tse, assay.type = "clr", ncomponents = 5,
     name = "PCA")
 plotProcrustes(tse, dimred = "PCoA", dimred2 = "PCA",
-    colour.by = "StudyIdentifier")
+    colour.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
 }
 \references{
 Peres-Neto PR, Jackson DA (2001). How well do multivariate data sets

@@ -53,9 +53,10 @@
 #'
 #' @details
 #' A subject's own partner value is its mean dissimilarity to all samples
-#' of its partner; the other partners value is its mean dissimilarity to
-#' all samples of the partners of other subjects, which is the expected
-#' value under random pairing. Samples of partners do not need times.
+#' of its partner; the other partners value is this mean for each partner
+#' of the other subjects, averaged over these partners, which is the
+#' expected value under random pairing. A partner with many samples counts
+#' as much as one with few. Samples of partners do not need times.
 #' Without other partners, as when one donor gives to all recipients,
 #' only the own partner is drawn.
 #'
@@ -88,7 +89,8 @@
 #' tse$partner <- unname(partner[as.character(tse$subject)])
 #' tse <- mia::addDissimilarity(tse, method = "bray", assay.type = "counts")
 #' plotPartner(tse, dissimilarity = "bray", time.col = "visit",
-#'     group = "subject", partner.col = "partner", layout = "box")
+#'     group = "subject", partner.col = "partner", layout = "box") +
+#'     ggplot2::labs(x = "Visit", y = "Mean Bray-Curtis dissimilarity")
 NULL
 
 #' @rdname plotPartner
@@ -115,7 +117,9 @@ setMethod("plotPartner", signature = c(x = "SummarizedExperiment"),
         mean_to <- function(i, own) {
             to <- if (own) partner[i] else
                 setdiff(partners, c(partner[i], subject[i]))
-            mean(d[i, subject %in% to])
+            j <- which(subject %in% to)
+            # Each partner counts once, whatever its number of samples.
+            mean(vapply(split(d[i, j], subject[j]), mean, numeric(1)))
         }
         cd <- as.data.frame(colData(x)[, unique(c(time.col, group,
             facet.by)), drop = FALSE], optional = TRUE)

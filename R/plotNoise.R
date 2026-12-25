@@ -19,6 +19,14 @@
 #' @param assay.type \code{Character scalar}. Specifies the assay of the
 #'   features. (Default: \code{"counts"})
 #'
+#' @param features \code{Character vector}. Features to classify. If
+#'   \code{NULL}, the \code{top} features with the largest mean.
+#'   (Default: \code{NULL})
+#'
+#' @param top \code{Integer scalar}. Number of features to classify when
+#'   \code{features} is \code{NULL}. If \code{NULL}, all features.
+#'   (Default: \code{NULL})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_bar]{geom_bar}}.
 #'
@@ -34,9 +42,17 @@
 #' abundances of evenly sampled series; uneven sampling flattens the
 #' slope towards white noise.
 #'
-#' A feature with fewer than four non-missing samples in a subject, or
-#' with the same value in all of them, has no colour there and is left
-#' out. The plot data hold the slope and colour of each feature.
+#' Short series do not determine the slope: a feature with fewer than ten
+#' non-missing samples in a subject, or with the same value in all of
+#' them, has no colour there and is left out with a message, and series
+#' of fewer than 50 samples give a warning: of white-noise series of ten
+#' samples, about one in ten is classed brown or black. The spectrum of a
+#' random walk has a slope of -2 at low frequencies only and flattens
+#' towards half the sampling rate, so random walks are often classed pink
+#' instead of brown.
+#'
+#' White noise is drawn light grey. The plot data hold the slope, colour
+#' and number of samples of each feature.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -59,36 +75,65 @@
 #' tse <- mia::transformAssay(tse, method = "relabundance")
 #' tse <- tse[mia::getTop(tse, top = 50), ]
 #' plotNoise(tse, time.col = "Time.hr", group = "Vessel",
-#'     assay.type = "relabundance")
+#'     assay.type = "relabundance") +
+#'     ggplot2::labs(x = "vessel")
 NULL
 
 #' @rdname plotNoise
+#' @importFrom SummarizedExperiment assay
 #' @importFrom methods setMethod
-#' @importFrom stats var
 #' @export
 setMethod("plotNoise", signature = c(x = "SummarizedExperiment"),
-    function(x, time.col, group = NULL, assay.type = "counts", ...) {
+    function(x, time.col, group = NULL, assay.type = "counts",
+            features = NULL, top = NULL, ...) {
         design <- .spectral_design(x, time.col, group)
-        mat <- .get_assay(x, assay.type)
-        df <- do.call(rbind, lapply(rownames(mat), function(feature) {
-            series <- .subject_series(design, mat[feature, ])
-            series <- series[vapply(series, function(s) var(s$v) > 0,
-                logical(1))]
-            if (length(series) == 0L) {
-                return(NULL)
-            }
-            data.frame(.subject = names(series), .feature = feature,
-                slope = vapply(series, function(s)
-                    .spectral_slope(.lomb_scargle(s$t, s$v)), numeric(1)))
-        }))
-        if (is.null(df)) {
-            stop("No feature varies over four or more samples of a ",
-                "subject.", call. = FALSE)
+        .check_assay_name(x, assay.type)
+        if (is.null(features) && is.null(top)) {
+            features <- rownames(x)
+            .check_row_names(features, features)
+        } else {
+            features <- .select_features(assay(x, assay.type), features,
+                top)
         }
+        mat <- .get_assay(x, assay.type, rows = features)
+        found <- lapply(seq_along(features), function(i)
+            .subject_series(design, mat[i, ], 10L))
+        df <- do.call(rbind, Map(.series_slopes,
+            lapply(found, `[[`, "series"), features))
+        if (is.null(df)) {
+            stop("No feature varies over 10 or more samples of a subject.",
+                call. = FALSE)
+        }
+        left_out <- function(why) sum(lengths(lapply(found, `[[`, why)))
+        what <- paste("of", length(features) * nlevels(design$subject),
+            "series")
+        .removed_series(left_out("short"), what, "fewer than 10 samples")
+        .removed_series(left_out("constant"), what,
+            "the same value in all samples")
+        few <- sum(df$samples < 50L)
+        if (few > 0L) {
+            warning(few, " of ", nrow(df), " series have fewer than 50 ",
+                "samples; their noise colours are uncertain.",
+                call. = FALSE)
+        }
+        df$.subject <- factor(df$.subject, levels = intersect(
+            levels(design$subject), df$.subject))
         df$noise <- .noise_colour(df$slope)
         .plot_noise(df, group, ...)
     }
 )
+
+# Spectral slope and number of samples of the series of one feature, one
+# row per subject; NULL without series.
+.series_slopes <- function(series, feature) {
+    if (length(series) == 0L) {
+        return(NULL)
+    }
+    data.frame(.subject = names(series), .feature = feature,
+        slope = vapply(series, function(s)
+            .spectral_slope(.lomb_scargle(s$t, s$v)), numeric(1)),
+        samples = vapply(series, nrow, integer(1)))
+}
 
 # Noise colour of spectral slopes, with the thresholds of Faust et al.
 # (2018); levels from white to black.
@@ -100,12 +145,13 @@ setMethod("plotNoise", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_bar labs scale_fill_manual
 .plot_noise <- function(df, group, ...) {
-    # Bars in the colour they name; the outline keeps white visible.
+    # Bars in the colour they name, with light grey for white, which would
+    # look like an empty part of the panel.
     ggplot(df, aes(x = .data$.subject, fill = .data$noise)) +
         # show.legend keeps the keys of colours that no feature has.
         geom_bar(position = "fill", colour = "grey30", show.legend = TRUE,
             ...) +
-        scale_fill_manual(values = c(white = "white", pink = "pink",
+        scale_fill_manual(values = c(white = "grey92", pink = "pink",
             brown = "sienna4", black = "black"), drop = FALSE) +
         labs(x = group, y = "share of features", fill = "noise") +
         .theme_tempoPlot()

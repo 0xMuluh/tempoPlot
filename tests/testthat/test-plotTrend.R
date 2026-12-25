@@ -180,13 +180,18 @@ test_that("baseline expresses values relative to the first sample", {
         baseline = "difference")
     expect_equal(unname(first_y(p_rev)), rep(0, n_subjects))
 
-    # Ratios need positive first values.
-    x_zero <- x
-    x_zero$Acetate[which.min(x_zero$Time_hr_num)] <- 0
-    expect_error(plotTrend(x_zero, "Acetate", "Time_hr_num",
-        "StudyIdentifier", baseline = "fold"), "positive")
-    expect_no_error(plotTrend(x_zero, "Acetate", "Time_hr_num",
-        "StudyIdentifier", baseline = "difference"))
+    # Ratios need positive values, at the first sample and later.
+    for (i in c(which.min(x$Time_hr_num), which.max(x$Time_hr_num))) {
+        x_zero <- x
+        x_zero$Acetate[i] <- 0
+        for (b in c("fold", "log2fold")) {
+            expect_error(plotTrend(x_zero, "Acetate", "Time_hr_num",
+                "StudyIdentifier", baseline = b),
+                paste("positive values, but 1 of", ncol(x)))
+        }
+        expect_no_error(plotTrend(x_zero, "Acetate", "Time_hr_num",
+            "StudyIdentifier", baseline = "difference"))
+    }
 })
 
 test_that("group.by colours subjects and smooths", {
@@ -380,6 +385,48 @@ test_that("plotTrend draws rolling statistics", {
         fit = "fitted"), "'rolling'")
 })
 
+test_that("rolling statistics leave out missing values", {
+    y <- c(2, 4, 6, 8, NA)
+    expect_equal(.rolling(y, "slope", 5L, 1:5)[5L], 2)
+    expect_equal(.rolling(y, "mean", 5L, 1:5)[5L], 5)
+    # Fewer than two values have no slope.
+    expect_identical(.rolling(c(1, NA, NA), "slope", 2L, 1:3),
+        rep(NA_real_, 3L))
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 6L)),
+        colData = DataFrame(t = 1:6, v = c(1, 2, NA, NA, NA, 3)))
+    p <- plotTrend(toy, "v", "t", rolling = "slope", window = 3)
+    expect_equal(p$data$t, 3)
+    expect_equal(p$data$.y, 1)
+})
+
+test_that("rolling autocorrelation warns about short windows", {
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 12L)),
+        colData = DataFrame(t = 1:12, v = sin(1:12)))
+    expect_warning(plotTrend(toy, "v", "t", rolling = "acf1", window = 9),
+        "fewer than 10 samples")
+    expect_no_warning(plotTrend(toy, "v", "t", rolling = "acf1",
+        window = 10))
+    expect_no_warning(plotTrend(toy, "v", "t", rolling = "variance",
+        window = 5))
+})
+
+test_that("baseline counts the subjects that miss the first visit", {
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 5L)),
+        colData = DataFrame(id = c("a", "a", "b", "b", "b"),
+            visit = factor(c("V2", "V3", "V1", "V2", "V3"),
+                levels = c("V0", "V1", "V2", "V3")),
+            t = c(2, 3, 1, 2, 3), v = 1:5))
+    # V0 has no samples, so V1 is the first visit.
+    expect_message(plotTrend(toy, "v", "visit", "id",
+        baseline = "difference"),
+        "1 of 2 subjects have no sample at the first visit, 'V1'")
+    expect_no_message(plotTrend(toy, "v", "visit", "id"))
+    expect_no_message(plotTrend(toy, "v", "t", "id",
+        baseline = "difference"))
+    expect_no_message(plotTrend(toy[, 3:5], "v", "visit", "id",
+        baseline = "difference"))
+})
+
 test_that("plotTrend wraps time into periods", {
     toy <- SummarizedExperiment::SummarizedExperiment(
         assays = list(counts = matrix(1, 1L, 6L)),
@@ -388,6 +435,16 @@ test_that("plotTrend wraps time into periods", {
     p <- plotTrend(toy, "v", "t", period = 24)
     expect_equal(p$data$t, c(0, 6, 12, 0, 6, 12))
     expect_identical(nlevels(p$data$.line), 2L)
+    # The axis spans the whole period, also where there are no samples.
+    scale <- layer_scales(p)$x
+    expect_equal(scale$get_limits(), c(0, 24))
+    expect_equal(scale$get_breaks(), c(0, 6, 12, 18, 24))
+    expect_identical(get_labs(p)$x, "t within a period of 24")
+    # Boxes at the ends of the period are not cut.
+    p_box <- plotTrend(toy, "v", "t", period = 24, layout = "box")
+    expect_no_warning(box <- layer_data(p_box, 1L))
+    expect_identical(nrow(box), 3L)
+    expect_false(anyNA(box$xmin))
     # POSIXct times wrap in hours.
     toy$h <- as.POSIXct("2020-01-01", tz = "UTC") + toy$t * 3600
     expect_equal(plotTrend(toy, "v", "h", period = 24)$data$h,
@@ -418,6 +475,18 @@ test_that("plotTrend draws medians and quantile bands", {
         quantile(c(10, 20, 30, 40), 0.75)), ignore_attr = TRUE)
     med <- layer_data(p, length(p$layers))
     expect_equal(med$y, c(2.5, 25))
+
+    # Two values at time 2 are no spread: the band ends, the median not.
+    p <- plotTrend(toy[, -c(2, 4)], "v", "t", "id", smooth = "median",
+        band = c(0.25, 0.75)) |> suppressWarnings()
+    ribbon <- layer_data(p, 3L)
+    expect_identical(is.na(ribbon$ymin), c(FALSE, TRUE))
+    expect_identical(is.na(ribbon$ymax), c(FALSE, TRUE))
+    expect_equal(layer_data(p, 4L)$y, c(2.5, 35))
+    # Drawing the end of the band gives no warning.
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    expect_no_warning(ggplotGrob(p))
 })
 
 test_that("plotTrend draws violins", {
@@ -445,6 +514,111 @@ test_that("boxes and violins are drawn per group.by group", {
         # Boxes of one visit sit side by side.
         expect_length(unique(ld$x), cells)
     }
+})
+
+test_that("subjects are drawn on the box of their own group", {
+    # Group b has no sample at time 30.
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 10L)),
+        colData = DataFrame(id = c(rep(c("s1", "s2"), each = 3),
+                rep(c("s3", "s4"), each = 2)),
+            t = c(10, 20, 30, 10, 20, 30, 10, 20, 10, 20),
+            arm = factor(rep(c("b", "a"), c(6, 4)), levels = c("b", "a")),
+            v = c(1, 3, 5, 2, 4, 6, 7, 9, 8, 10)))
+    toy$visit <- factor(toy$t)
+    toy$date <- as.Date("2020-01-01") + toy$t
+    # Centres of the boxes of b, then a, in units of the axis.
+    centre <- list(t = c(8.125, 18.125, 28.125, 11.875, 21.875),
+        visit = c(0.8125, 1.8125, 2.8125, 1.1875, 2.1875),
+        date = as.numeric(as.Date("2020-01-01")) +
+            c(8.125, 18.125, 28.125, 11.875, 21.875))
+    place <- function(ld, colour) {
+        ld <- unique(data.frame(x = round(as.numeric(ld$x), 6),
+            colour = ld[[colour]]))
+        ld <- ld[order(match(ld$colour, .okabe_ito), ld$x), ]
+        list(ld$x, ld$colour)
+    }
+    for (time in names(centre)) {
+        p <- plotTrend(toy, "v", time, "id", group.by = "arm",
+            layout = "box", smooth = "mean")
+        expected <- list(centre[[time]], .okabe_ito[c(1, 1, 1, 2, 2)])
+        expect_equal(place(layer_data(p, 1L), "fill"), expected)
+        for (i in 2:4) {
+            expect_equal(place(layer_data(p, i), "colour"), expected)
+        }
+        box <- layer_data(p, 1L)
+        expect_equal(as.numeric(box$xmax - box$xmin),
+            rep(if (time == "visit") 0.3375 else 3.375, 5L))
+        expect_true(all(box$alpha == 0.4))
+    }
+    expect_identical(as.vector(layer_scales(plotTrend(toy, "v", "visit",
+        "id", group.by = "arm", layout = "box"))$x$get_limits()),
+        c("10", "20", "30"))
+    # Violins are a little wider.
+    p <- plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "violin")
+    expected <- list(c(0.775, 1.775, 2.775, 1.225, 2.225),
+        .okabe_ito[c(1, 1, 1, 2, 2)])
+    expect_equal(place(layer_data(p, 1L), "fill"), expected)
+    for (i in 2:3) {
+        expect_equal(place(layer_data(p, i), "colour"), expected)
+    }
+    # width sets the space of all boxes at one time.
+    box <- layer_data(plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "box", width = 0.4), 1L)
+    expect_equal(sort(unique(round(as.numeric(box$x) %% 1, 6))),
+        c(0.1, 0.9))
+    # A fit table follows its group.
+    fit <- data.frame(visit = c("10", "20", "10", "20"),
+        arm = factor(rep(c("a", "b"), each = 2), levels = c("b", "a")),
+        estimate = 1:4)
+    p <- plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "box", fit = fit)
+    expect_equal(place(layer_data(p, 4L), "colour"),
+        list(c(0.8125, 1.8125, 1.1875, 2.1875), .okabe_ito[c(1, 1, 2, 2)]))
+})
+
+test_that("visits next to each other can be renamed", {
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 8L)),
+        colData = DataFrame(id = rep(c("a", "b", "c", "d"), each = 2),
+            visit = factor(rep(c("V1", "V2"), 4), c("V0", "V1", "V2")),
+            v = 1:8, arm = rep(c("x", "y"), each = 4)))
+    p <- plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "box")
+    p <- suppressMessages(p + scale_x_discrete(labels = tolower))
+    # The first visit has no samples, but keeps its place.
+    expect_equal(sort(as.numeric(layer_data(p, 1L)$x)),
+        c(1.8125, 2.1875, 2.8125, 3.1875))
+    expect_identical(as.vector(layer_scales(p)$x$get_limits()),
+        c("V0", "V1", "V2"))
+    expect_identical(as.character(get_guide_data(p, "x")$.label),
+        c("v0", "v1", "v2"))
+})
+
+test_that("a single box per time stays at the centre", {
+    centres <- function(...) {
+        p <- plotTrend(x, "Acetate", "Time_hr_num", "StudyIdentifier",
+            layout = "box", ...)
+        lapply(1:3, function(i)
+            sort(unique(round(as.numeric(layer_data(p, i)$x), 6))))
+    }
+    times <- sort(unique(as.numeric(x$Time_hr_num)))
+    expect_equal(centres(), rep(list(times), 3L))
+    # One group in each panel, or at each time.
+    x$phase <- ifelse(x$Time_hr_num < 152, "before", "after")
+    expect_equal(centres(group.by = "phase"), rep(list(times), 3L))
+    expect_equal(centres(group.by = "StudyIdentifier",
+        facet.by = "StudyIdentifier"), rep(list(times), 3L))
+})
+
+test_that("samples without a group have their own boxes", {
+    toy <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 8L)),
+        colData = DataFrame(id = rep(c("a", "b", "c", "d"), each = 2),
+            visit = factor(rep(1:2, 4)), v = 1:8,
+            arm = rep(c("x", NA), each = 4)))
+    box <- layer_data(plotTrend(toy, "v", "visit", "id", group.by = "arm",
+        layout = "box"), 1L)
+    expect_equal(sort(as.numeric(box$x)), c(0.8125, 1.1875, 1.8125, 2.1875))
+    expect_equal(sort(box$middle), c(2, 3, 6, 7))
 })
 
 test_that("many subject lines fade", {
@@ -497,7 +671,26 @@ test_that("plotTrend marks events and intervals", {
     expect_identical(layer_data(p, 2L)$label, "batch")
     expect_equal(layer_data(p, which(geoms == "GeomVline"))$xintercept,
         152)
-    expect_identical(p$labels$linetype, "event")
+    # Both kinds are named in the panel, without a legend.
+    text <- layer_data(p, max(which(geoms == "GeomText")))
+    expect_identical(text$label, "added")
+    expect_equal(text$x, 152)
+    expect_null(p$labels$linetype)
+    # The labels have room above the data.
+    top <- function(p) {
+        range <- ggplot_build(p)$layout$panel_params[[1L]]$y.range
+        (range[2L] - max(x$Acetate)) / diff(range(x$Acetate))
+    }
+    expect_equal(top(p), 0.15)
+    expect_equal(top(plotTrend(x, "Acetate", "Time_hr_num",
+        "StudyIdentifier", events = events[c("start", "end")])), 0.05)
+    # They follow the text size of the theme.
+    old <- theme_set(theme_bw(7))
+    on.exit(theme_set(old))
+    p <- plotTrend(x, "Acetate", "Time_hr_num", "StudyIdentifier",
+        events = events)
+    expect_equal(layer_data(p, 2L)$size, 7 * 0.8 / .pt)
+    theme_set(old)
     # A label in the right half ends at its band, inside the plot.
     p <- plotTrend(x, "Acetate", "Time_hr_num", "StudyIdentifier",
         events = data.frame(start = c(0, 432), end = c(24, 436),
@@ -606,6 +799,9 @@ test_that("detection splits y into prevalence and values when present", {
         p$facet$params)), 4L)
     expect_error(plotTrend(toy, "v", "t", "id", detection = "a"),
         "'detection'")
+    toy$clr <- toy$v - 3
+    expect_error(plotTrend(toy, "clr", "t", "id", detection = 0),
+        "non-negative")
     for (args in list(list(layout = "box"), list(baseline = "difference"),
             list(rolling = "mean", window = 2), list(fit = "v"))) {
         expect_error(do.call(plotTrend, c(list(toy, "v", "t", "id",
