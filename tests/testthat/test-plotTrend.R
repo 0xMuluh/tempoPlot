@@ -684,6 +684,13 @@ test_that("plotTrend marks events and intervals", {
     expect_equal(top(p), 0.15)
     expect_equal(top(plotTrend(x, "Acetate", "Time_hr_num",
         "StudyIdentifier", events = events[c("start", "end")])), 0.05)
+    # They follow the text size of the theme.
+    old <- theme_set(theme_bw(7))
+    on.exit(theme_set(old))
+    p <- plotTrend(x, "Acetate", "Time_hr_num", "StudyIdentifier",
+        events = events)
+    expect_equal(layer_data(p, 2L)$size, 7 * 0.8 / .pt)
+    theme_set(old)
     # A label in the right half ends at its band, inside the plot.
     p <- plotTrend(x, "Acetate", "Time_hr_num", "StudyIdentifier",
         events = data.frame(start = c(0, 432), end = c(24, 436),
