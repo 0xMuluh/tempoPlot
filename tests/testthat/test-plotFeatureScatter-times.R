@@ -175,7 +175,7 @@ test_that("two times: equal occupancies are one point sized by number", {
     ld <- points_of(p)
     ld <- ld[order(ld$x), ]
     expect_equal(ld$x, c(0, 1))
-    expect_equal(ld$n, c(1, 3))
+    expect_equal(unname(ld$n), c(1, 3))
     expect_true(ld$size[1L] < ld$size[2L])
     expect_identical(p$labels$size, "features")
     p <- scatter(tie, x.stat = "occupancy", group = "id", size = 2)
