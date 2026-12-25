@@ -11,7 +11,7 @@ state matrix or as a graph of states joined by arrows."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.80</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -114,7 +114,8 @@ from each state (<code>TRUE</code>) or the counts (<code>FALSE</code>).
 <dt id="arg-facet-by">facet.by<a class="anchor" aria-label="anchor" href="#arg-facet-by"></a></dt>
 <dd><p><code>Character scalar</code>. Specifies the column from
 <code>colData(x)</code> that splits the transitions into panels. Each
-transition takes the value of its later sample.
+transition takes the value of its later sample; a transition to a
+sample without a value is left out.
 (Default: <code>NULL</code>)</p></dd>
 
 
@@ -140,10 +141,15 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Rows are the state before a transition and columns the state after it;
 the diagonal holds the samples that stayed in their state. Samples with a
-missing state break the chain: no transition is counted to or from them.</p>
+missing state break the chain: no transition is counted to or from them.
+With <code>as.relative = TRUE</code>, the names of the rows give the number of
+transitions from each state (n), in the order of the panels with
+<code>facet.by</code>.</p>
 <p>In the graph, as in the state diagrams of Gajer et al. (2012,
 doi:10.1126/scitranslmed.3003605, Fig. 5), the width of an arrow is the
-share (or count) of transitions from one state to another. The size of a
+share (or count) of transitions from one state to another. An arrow
+starts and ends at the edge of the states it joins, and the two arrows
+between a pair of states bend to opposite sides. The size of a
 state is the number of transitions from it, and its fill the share that
 stayed in it.</p>
     </div>
@@ -154,19 +160,23 @@ stayed in it.</p>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"hitchip1006"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDominant.html" class="external-link">addDominant</a></span><span class="op">(</span><span class="va">hitchip1006</span>, name <span class="op">=</span> <span class="st">"dominant"</span>, n <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotTransitionMatrix</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"dominant"</span>, time.col <span class="op">=</span> <span class="st">"time"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"dominant genus after"</span>, y <span class="op">=</span> <span class="st">"dominant genus before"</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 929 subjects with a single sample.</span>
 <span class="r-plt img"><img src="plotTransitionMatrix-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Counts by sex</span></span></span>
 <span class="r-in"><span><span class="fu">plotTransitionMatrix</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"dominant"</span>, time.col <span class="op">=</span> <span class="st">"time"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, as.relative <span class="op">=</span> <span class="cn">FALSE</span>, facet.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, as.relative <span class="op">=</span> <span class="cn">FALSE</span>, facet.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"dominant genus after"</span>, y <span class="op">=</span> <span class="st">"dominant genus before"</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 929 subjects with a single sample.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Removed 37 samples with a missing 'sex'.</span>
 <span class="r-plt img"><img src="plotTransitionMatrix-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># The same transitions as a graph</span></span></span>
 <span class="r-in"><span><span class="fu">plotTransitionMatrix</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"dominant"</span>, time.col <span class="op">=</span> <span class="st">"time"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, layout <span class="op">=</span> <span class="st">"graph"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, layout <span class="op">=</span> <span class="st">"graph"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Dominant genus"</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 929 subjects with a single sample.</span>
 <span class="r-plt img"><img src="plotTransitionMatrix-3.png" alt="" width="700" height="433"></span>
 </code></pre></div>

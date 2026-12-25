@@ -54,7 +54,9 @@ A `ggplot` object.
 
 ## Details
 
-Weeks start on Monday. Days and weeks without samples are left blank.
+Weeks start on Monday, and the dates on the axis are Mondays. Days and
+weeks without samples are left blank. The darkest tiles have the most
+samples.
 
 ## Examples
 

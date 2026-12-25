@@ -11,7 +11,7 @@ such as features or colData columns."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.80</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -137,12 +137,17 @@ pointing forward in time. (Default: <code>TRUE</code>)</p></dd>
 
 <dt id="arg-colour-by">colour.by<a class="anchor" aria-label="anchor" href="#arg-colour-by"></a></dt>
 <dd><p><code>Character scalar</code>. Specifies the column from
-<code>colData(x)</code> that colours the paths. (Default: <code>NULL</code>)</p></dd>
+<code>colData(x)</code> that colours the paths. If <code>NULL</code>, paths with
+<code>centroids</code> have the colours of <code>group.by</code>.
+(Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-group-by">group.by<a class="anchor" aria-label="anchor" href="#arg-group-by"></a></dt>
 <dd><p><code>Character scalar</code>. Specifies the column from
-<code>colData(x)</code> that groups subjects for <code>centroids</code>.
+<code>colData(x)</code> that groups subjects for <code>centroids</code>, which it
+requires. The mean paths have the colours of the groups, or are black
+with a line type per group when <code>colour.by</code> is another column.
+Samples without a group are left out of all paths, with a message.
 (Default: <code>NULL</code>)</p></dd>
 
 
@@ -156,7 +161,8 @@ time. Best with times shared by the subjects, such as visits.
 <dt id="arg-field">field<a class="anchor" aria-label="anchor" href="#arg-field"></a></dt>
 <dd><p><code>Integer scalar</code>. Draws the mean movement to the next
 sample from each cell of a <code>field</code> by <code>field</code> grid as an
-arrow. If <code>NULL</code>, draws no field. (Default: <code>NULL</code>)</p></dd>
+arrow, which starts at the mean position of the samples that move. If
+<code>NULL</code>, draws no field. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-lag">lag<a class="anchor" aria-label="anchor" href="#arg-lag"></a></dt>
@@ -196,19 +202,31 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
 <code>lag</code>, <code>x.var</code> alone is enough. Points near the identity line
 of a lag plot change little over <code>lag</code> samples. Ordinations and lag
 plots have equal axis scales.</p>
+<p>The axis titles of an ordination give the percentage of variance of each
+component when <code>reducedDim(x, dimred)</code> has an attribute
+<code>percentVar</code>, as from <code><a href="https://rdrr.io/pkg/BiocSingular/man/runPCA.html" class="external-link">scater::runPCA()</a></code>, or <code>eig</code>, as from
+<code><a href="https://microbiome.github.io/mia/reference/addMDS.html" class="external-link">mia::addMDS()</a></code>: the eigenvalue as a share of the
+sum of the positive eigenvalues. The attributes are lost when samples are
+selected after the ordination.</p>
+<p>The arrows of a <code>field</code> tend to point to the middle of the samples
+even when subjects only vary at random around a stable state: an extreme
+sample is usually followed by a less extreme one (regression to the
+mean). Arrows to the middle alone are therefore no sign of attraction,
+and an arrow from few samples may show the path of one subject.</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"hitchip1006"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">hitchip1006</span></span></span>
+<span class="r-in"><span><span class="va">cohort</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">hitchip1006</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="co"># Some profiles are stored twice; keep the first copy</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span>, <span class="st">"counts"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
-<span class="r-in"><span><span class="co"># Subjects sampled five times</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">subject</span><span class="op">)</span> <span class="op">==</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">cohort</span>, <span class="st">"counts"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">cohort</span> <span class="op">&lt;-</span> <span class="va">cohort</span><span class="op">[</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">samples</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">cohort</span><span class="op">$</span><span class="va">subject</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Paths of subjects in a PCoA of Bray-Curtis dissimilarities</span></span></span>
-<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Paths of the subjects sampled five times in a PCoA of Bray-Curtis</span></span></span>
+<span class="r-in"><span><span class="co"># dissimilarities</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">cohort</span><span class="op">[</span>, <span class="va">cohort</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">samples</span> <span class="op">==</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/addMDS.html" class="external-link">addMDS</a></span><span class="op">(</span><span class="va">tse</span>, assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, method <span class="op">=</span> <span class="st">"bray"</span>,</span></span>
 <span class="r-in"><span>    name <span class="op">=</span> <span class="st">"PCoA"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"time"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span></span>
@@ -227,20 +245,25 @@ plots have equal axis scales.</p>
 <span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, colour.by <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotPath-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Mean movement over a 6 x 6 grid of the PCoA</span></span></span>
-<span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"time"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span></span>
-<span class="r-in"><span>    field <span class="op">=</span> <span class="fl">6</span>, arrows <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotPath-4.png" alt="" width="700" height="433"></span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Mean path per visit and sex</span></span></span>
+<span class="r-in"><span><span class="co"># Mean path per visit and sex; only one of the five subjects is male, so</span></span></span>
+<span class="r-in"><span><span class="co"># that mean path is his own</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">visit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">time</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span>, FUN <span class="op">=</span> <span class="va">rank</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span></span>
 <span class="r-in"><span>    group.by <span class="op">=</span> <span class="st">"sex"</span>, centroids <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotPath-5.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotPath-4.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Diversity against diversity at the next sample</span></span></span>
 <span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"time"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, x.var <span class="op">=</span> <span class="st">"diversity"</span>,</span></span>
 <span class="r-in"><span>    lag <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotPath-5.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled</span></span></span>
+<span class="r-in"><span><span class="co"># at least twice, with fainter paths behind the arrows</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">cohort</span><span class="op">[</span>, <span class="va">cohort</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">samples</span> <span class="op">&gt;</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/addMDS.html" class="external-link">addMDS</a></span><span class="op">(</span><span class="va">tse</span>, assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, method <span class="op">=</span> <span class="st">"bray"</span>,</span></span>
+<span class="r-in"><span>    name <span class="op">=</span> <span class="st">"PCoA"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"time"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span></span>
+<span class="r-in"><span>    field <span class="op">=</span> <span class="fl">6</span>, arrows <span class="op">=</span> <span class="cn">FALSE</span>, alpha <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotPath-6.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

@@ -13,7 +13,7 @@ of the subject loadings of a tensor decomposition such as TEMPTED."></head><body
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.80</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,7 +148,9 @@ constant within subjects.</p>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">mean</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">diversity</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span>, FUN <span class="op">=</span> <span class="va">mean</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">sd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">diversity</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span>, FUN <span class="op">=</span> <span class="va">sd</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotSubjectScatter</span><span class="op">(</span><span class="va">tse</span>, x.stat <span class="op">=</span> <span class="st">"mean"</span>, y.stat <span class="op">=</span> <span class="st">"sd"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, colour.by <span class="op">=</span> <span class="st">"sex"</span>, quadrants <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, colour.by <span class="op">=</span> <span class="st">"sex"</span>, quadrants <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Mean diversity"</span>,</span></span>
+<span class="r-in"><span>        y <span class="op">=</span> <span class="st">"Standard deviation of diversity"</span>, colour <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotSubjectScatter-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># TEMPTED subject loadings of the bioreactors</span></span></span>
@@ -161,12 +163,13 @@ constant within subjects.</p>
 <span class="r-in"><span>        subjectID <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">StudyIdentifier</span><span class="op">)</span>, r <span class="op">=</span> <span class="fl">2</span>,</span></span>
 <span class="r-in"><span>        threshold <span class="op">=</span> <span class="fl">1</span>, pseudo <span class="op">=</span> <span class="fl">0.5</span>, do_ratio <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span>    <span class="fu">plotSubjectScatter</span><span class="op">(</span><span class="va">tse</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
-<span class="r-in"><span>        colour.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, source <span class="op">=</span> <span class="st">"tempted"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>        colour.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, source <span class="op">=</span> <span class="st">"tempted"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>        <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"Bioreactor"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Calculate the 1th Component</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Convergence reached at dif=8.87596895181933e-08, iter=2</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Convergence reached at dif=8.87597009743552e-08, iter=2</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Calculate the 2th Component</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Convergence reached at dif=2.19221534478948e-05, iter=6</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Convergence reached at dif=2.1922153544718e-05, iter=6</span>
 <span class="r-plt img"><img src="plotSubjectScatter-2.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

@@ -104,9 +104,10 @@ plotTiles(x, ..., experiment = 1L)
 
   `Character scalar`. Orders features by their mean plotted value,
   largest at the top (`"mean"`), or by hierarchical clustering of their
-  profiles (`"cluster"`). For a categorical effect, `"mean"` puts the
-  features with the most cells with a value at the top, and clustering
-  counts the cells where two features differ. (Default: `"mean"`)
+  profiles (`"cluster"`), with the branches of larger means towards the
+  top. For a categorical effect, `"mean"` puts the features with the
+  most cells with a value at the top, and clustering counts the cells
+  where two features differ. (Default: `"mean"`)
 
 - level:
 
@@ -119,7 +120,8 @@ plotTiles(x, ..., experiment = 1L)
 
   `Character scalar`. Specifies the column from `colData(x)` that groups
   subjects when `level = "group"`. If `NULL`, all subjects form one
-  group. (Default: `NULL`)
+  group. Not used, with a warning, when `level = "subject"`. (Default:
+  `NULL`)
 
 - max.gap:
 
@@ -167,6 +169,17 @@ halfway to its next one, so the time axis keeps the spacing of the
 sampling times. Visits are evenly spaced. Missing values are drawn grey,
 times without a sample blank.
 
+With `value = "raw"`, values without negative numbers are coloured on a
+square-root scale, so that rare features can be told from absent ones.
+Add
+[`ggplot2::scale_fill_viridis_c()`](https://ggplot2.tidyverse.org/reference/scale_viridis.html)
+for a linear scale.
+
+With `value = "occupancy"`, a sample with more reads shows more of the
+rare features. Compare presence between samples of similar sequencing
+depth, for example after
+[`mia::rarefyAssay()`](https://microbiome.github.io/mia/reference/rarefyAssay.html).
+
 A categorical effect draws maps such as the strain of each species in
 the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 [doi:10.1016/j.chom.2018.06.005](https://doi.org/10.1016/j.chom.2018.06.005)
@@ -179,13 +192,15 @@ the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 data("minimalgut", package = "miaTime")
 tse <- mia::transformAssay(minimalgut, method = "relabundance")
 plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
-    assay.type = "relabundance")
+    assay.type = "relabundance") +
+    ggplot2::labs(x = "Time (h)", fill = "Relative abundance")
 
 
 # Change from the start, clustered, averaged over the bioreactors
 plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
     assay.type = "relabundance", value = "change",
-    order.by = "cluster", level = "group")
+    order.by = "cluster", level = "group") +
+    ggplot2::labs(x = "Time (h)", fill = "Change in relative abundance")
 
 
 # Clr difference between men and women at each visit, with Wilcoxon
@@ -205,7 +220,8 @@ res <- do.call(rbind, lapply(1:3, function(v) {
 }))
 res$q <- p.adjust(res$p, method = "fdr")
 plotTiles(res, time.col = "visit", effect = "difference", p.col = "q",
-    top = 15)
+    top = 15) +
+    ggplot2::labs(x = "Visit", fill = "Men - women (clr)")
 
 
 # Rate of change of each species in each bioreactor, from miaTime
@@ -214,7 +230,8 @@ change <- miaTime::getShortTermChange(tse, assay.type = "relabundance",
     time.col = "Time.hr", group = "StudyIdentifier")
 plotTiles(as.data.frame(change), time.col = "Time.hr",
     effect = "rate_of_change", feature.col = "FeatureID",
-    group = "StudyIdentifier", top = 8)
+    group = "StudyIdentifier", top = 8) +
+    ggplot2::labs(x = "Time (h)", fill = "Rate of change")
 
 
 # Origin of the strain of each species in two infants (illustrative
@@ -230,5 +247,6 @@ strains <- data.frame(infant = rep(c("A", "B"), each = 12),
         NA, NA, "other", "other",
         "mother", "mother", "other", "other"))
 plotTiles(strains, time.col = "day", effect = "origin",
-    feature.col = "species", group = "infant")
+    feature.col = "species", group = "infant") +
+    ggplot2::labs(x = "Day", fill = "Origin of the strain")
 ```

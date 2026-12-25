@@ -13,7 +13,7 @@ states or associations estimated in time windows."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.80</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,8 +79,9 @@ object; for <code>rowPair</code> and <code>colPair</code> a
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>additional arguments passed to
-<code><a href="https://ggplot2.tidyverse.org/reference/geom_segment.html" class="external-link">geom_segment</a></code>, or
-<code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile</a></code> for the matrix.</p></dd>
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_segment.html" class="external-link">geom_segment</a></code>, to
+<code><a href="https://ggplot2.tidyverse.org/reference/geom_segment.html" class="external-link">geom_curve</a></code> for directed edges, or
+to <code><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_tile</a></code> for the matrix.</p></dd>
 
 
 <dt id="arg-edges">edges<a class="anchor" aria-label="anchor" href="#arg-edges"></a></dt>
@@ -99,15 +100,17 @@ drawn with the same node positions. (Default: <code>NULL</code>)</p></dd>
 <dt id="arg-diff">diff<a class="anchor" aria-label="anchor" href="#arg-diff"></a></dt>
 <dd><p><code>Logical scalar</code>. With a <code>split.by</code> of two levels,
 draws one network that marks the edges only in the first level
-(lost), only in the second (gained) or in both (kept).
+(lost), only in the second (gained), in both (kept) or in both with
+weights of opposite sign (sign changed).
 (Default: <code>FALSE</code>)</p></dd>
 
 
 <dt id="arg-directed">directed<a class="anchor" aria-label="anchor" href="#arg-directed"></a></dt>
 <dd><p><code>Logical scalar</code>. Whether edges point from
 <code>from</code> to <code>to</code>, such as transitions between states. Directed
-edges are drawn as arrows, and <code>diff</code> tells a-b from b-a;
-otherwise they are the same edge. (Default: <code>FALSE</code>)</p></dd>
+edges are drawn as curved arrows, one for each direction, and
+<code>diff</code> tells a-b from b-a; otherwise they are the same edge.
+(Default: <code>FALSE</code>)</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>
@@ -141,11 +144,15 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Requires igraph for the layout (Kamada-Kawai, which gives the same
-positions on every run). Edges are coloured by the sign of
-<code>weight</code> and their width follows its absolute value. Self-loops
-(<code>from</code> equal to <code>to</code>), such as staying in a state, are drawn
-as rings around their node. With <code>diff</code>, an edge whose weight
-changes sign is kept. Node names are drawn for up to 40 nodes.</p>
+positions on every run). The width of an edge follows the absolute value
+of <code>weight</code>. Edges are blue below zero and red above, as in the
+matrix, or all grey when no weight is negative. Self-loops (<code>from</code>
+equal to <code>to</code>), such as staying in a state, are drawn as rings
+around their node, as wide as an edge of the same weight. Node names are
+drawn for up to 40 nodes. Where there is room, they keep off the nodes
+and, with up to 40 directed edges, off the arrows; a grey line joins a
+name that is moved away to its node. A directed network is turned so that
+it is widest from left to right, and its long names have several lines.</p>
 <p>The matrix shows interaction strengths, such as those of a generalised
 Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
 <a href="https://doi.org/10.1186/s13059-016-0980-6" class="external-link">doi:10.1186/s13059-016-0980-6</a>
@@ -173,15 +180,17 @@ symmetric. The matrix does not need igraph.</p>
 <span class="r-in"><span>        sex <span class="op">=</span> <span class="va">s</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/Annotated-class.html" class="external-link">metadata</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">correlations</span> <span class="op">&lt;-</span> <span class="va">edges</span></span></span>
-<span class="r-in"><span><span class="fu">plotNetwork</span><span class="op">(</span><span class="va">tse</span>, edges <span class="op">=</span> <span class="st">"correlations"</span>, split.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotNetwork</span><span class="op">(</span><span class="va">tse</span>, edges <span class="op">=</span> <span class="st">"correlations"</span>, split.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"correlation"</span>, linewidth <span class="op">=</span> <span class="st">"|correlation|"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotNetwork-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Edges gained and lost from women to men</span></span></span>
 <span class="r-in"><span><span class="fu">plotNetwork</span><span class="op">(</span><span class="va">tse</span>, edges <span class="op">=</span> <span class="st">"correlations"</span>, split.by <span class="op">=</span> <span class="st">"sex"</span>, diff <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotNetwork-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># All correlations as a matrix, with FDR q-values below 0.05 marked</span></span></span>
-<span class="r-in"><span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/combn.html" class="external-link">combn</a></span><span class="op">(</span><span class="va">top</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># All correlations of ten genera as a matrix, with FDR q-values below</span></span></span>
+<span class="r-in"><span><span class="co"># 0.05 marked</span></span></span>
+<span class="r-in"><span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/combn.html" class="external-link">combn</a></span><span class="op">(</span><span class="va">top</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">]</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">edges</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"female"</span>, <span class="st">"male"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op">{</span></span></span>
 <span class="r-in"><span>    <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">assay</a></span><span class="op">(</span><span class="va">tse</span>, <span class="st">"clr"</span><span class="op">)</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">sex</span> <span class="op">==</span> <span class="va">s</span><span class="op">]</span></span></span>
 <span class="r-in"><span>    <span class="va">test</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">pairs</span>, <span class="fl">1</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.test.html" class="external-link">cor.test</a></span><span class="op">(</span><span class="va">m</span><span class="op">[</span><span class="va">p</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, <span class="op">]</span>, <span class="va">m</span><span class="op">[</span><span class="va">p</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span>, <span class="op">]</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -192,20 +201,24 @@ symmetric. The matrix does not need igraph.</p>
 <span class="r-in"><span><span class="va">edges</span><span class="op">$</span><span class="va">q</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">p.adjust</a></span><span class="op">(</span><span class="va">edges</span><span class="op">$</span><span class="va">p</span>, method <span class="op">=</span> <span class="st">"fdr"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/Annotated-class.html" class="external-link">metadata</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">all</span> <span class="op">&lt;-</span> <span class="va">edges</span></span></span>
 <span class="r-in"><span><span class="fu">plotNetwork</span><span class="op">(</span><span class="va">tse</span>, edges <span class="op">=</span> <span class="st">"all"</span>, split.by <span class="op">=</span> <span class="st">"sex"</span>, layout <span class="op">=</span> <span class="st">"matrix"</span>,</span></span>
-<span class="r-in"><span>    p.col <span class="op">=</span> <span class="st">"q"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    p.col <span class="op">=</span> <span class="st">"q"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"correlation"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotNetwork-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Moves between the dominant genera of consecutive samples</span></span></span>
+<span class="r-in"><span><span class="co"># Moves from one dominant genus to another between consecutive samples,</span></span></span>
+<span class="r-in"><span><span class="co"># those seen at least twice</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDominant.html" class="external-link">addDominant</a></span><span class="op">(</span><span class="va">hitchip1006</span>, name <span class="op">=</span> <span class="st">"dominant"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cd</span> <span class="op">&lt;-</span> <span class="va">cd</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">cd</span><span class="op">$</span><span class="va">subject</span>, <span class="va">cd</span><span class="op">$</span><span class="va">time</span><span class="op">)</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">cd</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">same</span> <span class="op">&lt;-</span> <span class="va">cd</span><span class="op">$</span><span class="va">subject</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span> <span class="op">==</span> <span class="va">cd</span><span class="op">$</span><span class="va">subject</span><span class="op">[</span><span class="op">-</span><span class="va">n</span><span class="op">]</span></span></span>
-<span class="r-in"><span><span class="va">moves</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>from <span class="op">=</span> <span class="va">cd</span><span class="op">$</span><span class="va">dominant</span><span class="op">[</span><span class="op">-</span><span class="va">n</span><span class="op">]</span><span class="op">[</span><span class="va">same</span><span class="op">]</span>,</span></span>
-<span class="r-in"><span>    to <span class="op">=</span> <span class="va">cd</span><span class="op">$</span><span class="va">dominant</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span><span class="op">[</span><span class="va">same</span><span class="op">]</span>, weight <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">moved</span> <span class="op">&lt;-</span> <span class="va">cd</span><span class="op">$</span><span class="va">subject</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span> <span class="op">==</span> <span class="va">cd</span><span class="op">$</span><span class="va">subject</span><span class="op">[</span><span class="op">-</span><span class="va">n</span><span class="op">]</span> <span class="op">&amp;</span></span></span>
+<span class="r-in"><span>    <span class="va">cd</span><span class="op">$</span><span class="va">dominant</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span> <span class="op">!=</span> <span class="va">cd</span><span class="op">$</span><span class="va">dominant</span><span class="op">[</span><span class="op">-</span><span class="va">n</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">moves</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>from <span class="op">=</span> <span class="va">cd</span><span class="op">$</span><span class="va">dominant</span><span class="op">[</span><span class="op">-</span><span class="va">n</span><span class="op">]</span><span class="op">[</span><span class="va">moved</span><span class="op">]</span>,</span></span>
+<span class="r-in"><span>    to <span class="op">=</span> <span class="va">cd</span><span class="op">$</span><span class="va">dominant</span><span class="op">[</span><span class="op">-</span><span class="fl">1</span><span class="op">]</span><span class="op">[</span><span class="va">moved</span><span class="op">]</span>, weight <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">moves</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">weight</span> <span class="op">~</span> <span class="va">from</span> <span class="op">+</span> <span class="va">to</span>, data <span class="op">=</span> <span class="va">moves</span>, FUN <span class="op">=</span> <span class="va">sum</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/Annotated-class.html" class="external-link">metadata</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">moves</span> <span class="op">&lt;-</span> <span class="va">moves</span></span></span>
-<span class="r-in"><span><span class="fu">plotNetwork</span><span class="op">(</span><span class="va">tse</span>, edges <span class="op">=</span> <span class="st">"moves"</span>, directed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/Annotated-class.html" class="external-link">metadata</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">moves</span> <span class="op">&lt;-</span> <span class="va">moves</span><span class="op">[</span><span class="va">moves</span><span class="op">$</span><span class="va">weight</span> <span class="op">&gt;</span> <span class="fl">1</span>, <span class="op">]</span></span></span>
+<span class="r-in"><span><span class="fu">plotNetwork</span><span class="op">(</span><span class="va">tse</span>, edges <span class="op">=</span> <span class="st">"moves"</span>, directed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>linewidth <span class="op">=</span> <span class="st">"transitions"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotNetwork-4.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
