@@ -132,6 +132,7 @@ test_that("min.flow hides lines and reports how many", {
     expect_equal(sort(share(p)), sort(c(25 / 28, 33 / 38)))
     caption <- strsplit(p$labels$caption, "\n")[[1L]]
     expect_identical(caption[3L], paste("Hidden:", text))
+    expect_match(caption[1L], "n: subjects with a state")
     expect_match(caption[2L], "of all transitions from the same state")
     # Nothing can be hidden with the default, and zero is reported.
     expect_no_match(all$labels$caption, "Hidden")
@@ -233,6 +234,9 @@ test_that("states keep their order, with Other last and grey", {
         c(1, 2, 3, 3, 1, 1, 1)]
     labels <- as.character(layer_scales(visits(toy))$y$get_labels())
     expect_identical(labels[2L], "Faecalibacterium\nprausnitzii et rel.")
+    # No word stands alone on the last line when it need not.
+    expect_identical(tempoPlot:::.wrap_even(c("Ruminococcus obeum et rel.",
+        "Type 1", "")), c("Ruminococcus\nobeum et rel.", "Type 1", ""))
 })
 
 test_that("layout visits does not depend on the order of the samples", {

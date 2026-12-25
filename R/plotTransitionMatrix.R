@@ -424,7 +424,7 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             data = total, size = .text_size()) +
         scale_x_discrete(drop = FALSE) +
         scale_y_discrete(drop = FALSE,
-            labels = setNames(c("n", .wrap_name(rev(states), 24L)), rows)) +
+            labels = setNames(c("n", .wrap_even(rev(states))), rows)) +
         scale_linewidth_continuous(limits = c(0, most[1L]),
             range = c(0, size / 2 * sqrt(most[1L] / most[2L])),
             breaks = .breaks_from_one,
@@ -437,9 +437,11 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         .scale_categorical("fill", grey = .state_greys(), guide = "none") +
         labs(x = time.col, y = state.col, size = "subjects in state",
             linewidth = "subjects on line", caption = paste(c(
-                "Lines join subjects with a state at both visits.",
-                if (as.relative) paste("Share: of all transitions from the",
-                    "same state at the same visit."),
+                paste("n: subjects with a state. Lines join those with a",
+                    "state at both visits."),
+                if (as.relative) paste0("Share: of all transitions from the ",
+                    "same state at the same visit",
+                    if (!is.null(facet.by)) " in the panel", "."),
                 if (min.flow > 1) paste("Hidden:", hidden)),
                 collapse = "\n")) +
         .theme_tempoPlot() +
@@ -457,10 +459,14 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     p
 }
 
-# Names broken into lines of fewer than width characters where possible.
-.wrap_name <- function(x, width = 18L) {
-    vapply(strwrap(x, width, simplify = FALSE), paste, character(1L),
-        collapse = "\n")
+# Names broken into lines of fewer than 24 characters where possible, each
+# into lines as even as the number of its lines allows.
+.wrap_even <- function(x) {
+    vapply(x, function(name) {
+        lines <- lapply(seq_len(24L), function(w) strwrap(name, w))
+        fit <- lengths(lines) == length(lines[[24L]])
+        paste(lines[[which(fit)[1L]]], collapse = "\n")
+    }, character(1L), USE.NAMES = FALSE)
 }
 
 # Curvature of the arrows between n states on a circle at which the ends of
@@ -479,7 +485,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 .state_names <- function(lv, angle, radius) {
     side <- sign(round(cos(angle), 1L))
     up <- sin(angle)
-    labels <- data.frame(.label = .wrap_name(lv),
+    labels <- data.frame(.label = vapply(strwrap(lv, 18L, simplify = FALSE),
+            paste, character(1L), collapse = "\n"),
         .x = cos(angle), .y = sin(angle), .h = (1 - side) / 2,
         .v = ifelse(side == 0, (1 - sign(up)) / 2, 0.5),
         .dx = side * (radius + 1), .dy = up * (radius + 1))

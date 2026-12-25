@@ -164,6 +164,7 @@ importFrom(ggplot2,
   position_dodge,
   position_stack,
   rel,
+  scale_colour_gradient,
   scale_colour_gradient2,
   scale_colour_manual,
   scale_colour_viridis_c,
@@ -189,7 +190,10 @@ importFrom(ggplot2,
   ylim
 )
 importFrom(ggrepel,geom_text_repel)
-importFrom(grDevices,hcl.colors)
+importFrom(grDevices,
+  hcl.colors,
+  n2mfrow
+)
 importFrom(methods,
   setGeneric,
   setMethod
