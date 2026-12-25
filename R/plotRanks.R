@@ -126,8 +126,7 @@ setMethod("plotRanks", signature = c(x = "SummarizedExperiment"),
         p <- p + scale_x_discrete(drop = FALSE)
     }
     if (coord == "polar") {
-        # The time labels lie on the circle and may cross the panel border.
-        p <- p + coord_polar(clip = "off")
+        p <- p + coord_polar()
     }
     if (panels) {
         p <- p + facet_wrap(vars(.data$.panel))

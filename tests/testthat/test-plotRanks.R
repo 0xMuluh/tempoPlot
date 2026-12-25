@@ -31,8 +31,6 @@ test_that("plotRanks ranks a single feature and draws polar clocks", {
     expect_equal(df$.rank, c(1, 1, 1))
     p <- plotRanks(toy, "t", coord = "polar")
     expect_s3_class(p$coordinates, "CoordPolar")
-    # Time labels are not cut at the panel border.
-    expect_identical(p$coordinates$clip, "off")
 })
 
 test_that("plotRanks selects by mean rank and takes features", {
