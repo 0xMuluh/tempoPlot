@@ -28,8 +28,9 @@
 #' @param layout \code{Character scalar}. Specifies the plot layout:
 #'   \code{"line"} draws one line per subject; \code{"box"} and
 #'   \code{"violin"} draw boxes or violins of \code{y} per time point, one
-#'   per \code{group.by} group side by side. Subject lines and points stay
-#'   at the centre of each time point. (Default: \code{"line"})
+#'   per \code{group.by} group side by side, with the subject lines and
+#'   points of each group on its own boxes. Each group keeps its place at
+#'   every time. (Default: \code{"line"})
 #'
 #' @param show.individuals \code{Logical scalar}. When \code{TRUE}, draws
 #'   subject lines and points. When \code{FALSE}, hides subject lines and
@@ -44,7 +45,9 @@
 #' @param band \code{Numeric vector} of length 2. Draws the range between
 #'   these quantiles of \code{y} at each distinct time, such as
 #'   \code{c(0.25, 0.75)} for the interquartile range, per
-#'   \code{group.by} group. (Default: \code{NULL})
+#'   \code{group.by} group. The band ends where a group has fewer than
+#'   three values at a time, so it needs at least two neighbouring times
+#'   with three values each. (Default: \code{NULL})
 #'
 #' @param fit Model results on the scale of \code{y}, drawn over the data:
 #'   a \code{character scalar} naming a numeric \code{colData(x)} column of
@@ -60,7 +63,9 @@
 #' @param baseline \code{Character scalar}. Expresses \code{y} relative to
 #'   each subject's first sample: unchanged (\code{"none"}), as the
 #'   difference (\code{"difference"}), the ratio (\code{"fold"}) or its log2
-#'   (\code{"log2fold"}). Ratios need positive first values.
+#'   (\code{"log2fold"}). Ratios need positive values, such as an assay
+#'   with a pseudocount. For visits, a message gives the number of subjects
+#'   without a sample at the first visit, whose first sample is a later one.
 #'   (Default: \code{"none"})
 #'
 #' @param rolling \code{Character scalar}. Replaces \code{y} by a rolling
@@ -97,8 +102,8 @@
 #'   visits), relative to the event with \code{align.to}: interventions
 #'   such as antibiotic courses, or the time intervals where groups differ,
 #'   as estimated by MetaLonDA or SplinectomeR. Rows with an \code{end} are
-#'   drawn as grey bands with their label at the top, the others as
-#'   vertical lines. Events apply to all subjects, unless they have the
+#'   drawn as grey bands, the others as dashed vertical lines, with their
+#'   label at the top. Events apply to all subjects, unless they have the
 #'   \code{group} column and \code{facet.by} is \code{group}: then each
 #'   event is drawn in the panel of its subject. To draw time relative to an
 #'   event of each subject, use \code{align.to}. (Default: \code{NULL})
@@ -137,6 +142,22 @@
 #' relative to the event as well; for \code{Date} times they are in days.
 #' The plot data hold all columns of \code{colData(x)}, so further layers
 #' can use them.
+#'
+#' Rename visits with the \code{labels} of
+#' \code{\link[ggplot2]{scale_x_discrete}}, and order them with the levels
+#' of the factor.
+#'
+#' Labelled \code{events} set the y scale, for room above the data, and
+#' \code{period} sets the x scale. A scale added to the plot replaces
+#' them, so give that scale an \code{expand} or \code{limits}.
+#'
+#' A trend of \code{y} within a window raises the rolling variance and
+#' autocorrelation by itself. Dakos et al. (2012) therefore remove slow
+#' trends, by subtracting a Gaussian smooth of the series, before they
+#' compute both; here \code{y} is used as it is, so give a detrended column
+#' to read them as early warning signals. The autocorrelation of a short
+#' window is imprecise and biased towards negative values, so \code{"acf1"}
+#' warns when \code{window} is below 10.
 #'
 #' Fits that stop at an aligned event follow DiGiulio et al. (2015,
 #' doi:10.1073/pnas.1502875112, Fig. 5). The prevalence and non-zero panels
@@ -188,23 +209,27 @@
 #'     time.col = "time", assay.type = "counts")
 #' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 #' plotTrend(tse, y = "divergence", time.col = "visit", group = "subject",
-#'     group.by = "sex", layout = "box")
+#'     group.by = "sex", layout = "box") +
+#'     ggplot2::labs(x = "Visit", y = "Divergence from first sample")
 #'
 #' # Divergence from each subject's previous sample, computed by miaTime
 #' tse <- miaTime::addStepwiseDivergence(tse, group = "subject",
 #'     time.col = "time", assay.type = "counts",
 #'     name = c("stepwise", "step_time", "step_ref"))
 #' plotTrend(tse, y = "stepwise", time.col = "visit", group = "subject",
-#'     group.by = "sex", layout = "box")
+#'     group.by = "sex", layout = "box") +
+#'     ggplot2::labs(x = "Visit", y = "Divergence from previous sample")
 #'
 #' # Change in diversity from the first visit, mean by sex
 #' plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
-#'     group.by = "sex", baseline = "difference", smooth = "mean")
+#'     group.by = "sex", baseline = "difference", smooth = "mean") +
+#'     ggplot2::labs(x = "Visit")
 #'
 #' # Median diversity with the interquartile range, by sex
 #' plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
 #'     group.by = "sex", smooth = "median", band = c(0.25, 0.75),
-#'     show.individuals = FALSE)
+#'     show.individuals = FALSE) +
+#'     ggplot2::labs(x = "Visit", y = "Diversity")
 #'
 #' # Mean diversity per visit and sex from a linear model, with 95%
 #' # confidence intervals; each subject has one sample per visit
@@ -214,13 +239,15 @@
 #' means <- cbind(means, predict(model, means, interval = "confidence"))
 #' names(means)[3:5] <- c("estimate", "lower", "upper")
 #' plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
-#'     group.by = "sex", fit = means)
+#'     group.by = "sex", fit = means) +
+#'     ggplot2::labs(x = "Visit", y = "Diversity")
 #'
 #' # Acetate in three replicate bioreactors sampled every few hours
 #' data("minimalgut", package = "miaTime")
 #' tse <- minimalgut
 #' plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
-#'     group = "StudyIdentifier", group.by = "StudyIdentifier")
+#'     group = "StudyIdentifier", group.by = "StudyIdentifier") +
+#'     ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 #'
 #' # Fitted acetate of each bioreactor from a cubic time trend per reactor
 #' cd <- as.data.frame(SummarizedExperiment::colData(tse))
@@ -228,7 +255,8 @@
 #' tse$fitted <- fitted(model)
 #' plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
 #'     group = "StudyIdentifier", group.by = "StudyIdentifier",
-#'     fit = "fitted")
+#'     fit = "fitted") +
+#'     ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 #'
 #' # Hours since Blautia hydrogenotrophica was added at 152 h, against the
 #' # range of acetate before it was added, with loess curves fitted
@@ -239,29 +267,38 @@
 #'     group = "StudyIdentifier", group.by = "StudyIdentifier",
 #'     align.to = "added", smooth = "loess") +
 #'     ggplot2::annotate("rect", xmin = -Inf, xmax = Inf,
-#'         ymin = before[1L], ymax = before[2L], alpha = 0.2)
+#'         ymin = before[1L], ymax = before[2L], alpha = 0.2) +
+#'     ggplot2::labs(x = "Time since Blautia was added (h)",
+#'         colour = NULL, fill = NULL)
 #'
 #' # Share of bioreactors where Blautia was detected, and its counts when
 #' # detected
 #' plotTrend(tse, y = "Blautia_hydrogenotrophica", time.col = "Time_hr_num",
 #'     group = "StudyIdentifier", align.to = "added", detection = 0,
-#'     smooth = "mean")
+#'     smooth = "mean") +
+#'     ggplot2::labs(x = "Time since Blautia was added (h)",
+#'         y = "Blautia hydrogenotrophica")
 #'
 #' # Acetate over the day, one line per day and bioreactor
 #' plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
-#'     group = "StudyIdentifier", group.by = "StudyIdentifier", period = 24)
+#'     group = "StudyIdentifier", group.by = "StudyIdentifier",
+#'     period = 24) +
+#'     ggplot2::labs(x = "Time (h) within a period of 24 h",
+#'         colour = NULL, fill = NULL)
 #'
 #' # Rolling variance of acetate over 10 samples
 #' plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
 #'     group = "StudyIdentifier", group.by = "StudyIdentifier",
-#'     rolling = "variance", window = 10)
+#'     rolling = "variance", window = 10) +
+#'     ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 #'
 #' # Acetate with the batch phase and the addition of Blautia marked
 #' events <- data.frame(start = c(0, 152), end = c(24, NA),
 #'     label = c("batch", "Blautia added"))
 #' plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
 #'     group = "StudyIdentifier", group.by = "StudyIdentifier",
-#'     events = events)
+#'     events = events) +
+#'     ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 NULL
 
 #' @rdname plotTrend
@@ -306,12 +343,31 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         }
         xlab <- paste0(time.col, if (!is.null(align.to))
             paste(" since", align.to), if (!is.null(period))
-            paste(" modulo", period))
+            paste(" within a period of", period))
         .plot_trend(df, time.col, layout, show.individuals, smooth, band,
             fit, group.by, facet.by, events, !is.null(align.to), ...) +
-            labs(x = xlab, y = ylab)
+            .scale_period(period) + labs(x = xlab, y = ylab)
     }
 )
+
+# Room above the data for the labels of events at the top of the panel.
+# Shared with plotProfiles.
+#' @importFrom ggplot2 scale_y_continuous expansion
+.label_room <- function(events) {
+    if ("label" %in% names(events)) {
+        scale_y_continuous(expand = expansion(mult = c(0.05, 0.15)))
+    }
+}
+
+# Axis of one whole period, with breaks at its quarters. The limits grow
+# with the boxes at its ends.
+#' @importFrom ggplot2 scale_x_continuous
+.scale_period <- function(period) {
+    if (!is.null(period)) {
+        scale_x_continuous(limits = function(l) range(l, 0, period),
+            breaks = seq(0, period, length.out = 5L))
+    }
+}
 
 # Errors on the arguments of plotTrend that its helpers do not check, and
 # on the combinations it cannot draw.
@@ -337,6 +393,11 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             call. = FALSE)
     }
     .check_number(window, 2)
+    if (rolling == "acf1" && window < 10) {
+        warning("The autocorrelation of windows of fewer than 10 samples is ",
+            "imprecise and biased towards negative values; use a larger ",
+            "'window'.", call. = FALSE)
+    }
     .check_number(detection, null = TRUE)
     if (!is.null(detection) && (layout != "line" || baseline != "none" ||
             rolling != "none" || !is.null(fit))) {
@@ -396,11 +457,8 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         max.gap)
     df$.id <- if (is.null(group)) 1L else df[[group]]
     if (baseline != "none") {
+        .check_baseline(df, time.col, ratio = baseline != "difference")
         first <- ave(df$.y, df$.id, FUN = function(v) v[1L])
-        if (baseline != "difference" && any(first <= 0, na.rm = TRUE)) {
-            stop("'baseline' ratios need positive first values; use ",
-                "\"difference\".", call. = FALSE)
-        }
         df$.y <- switch(baseline, difference = df$.y - first,
             fold = df$.y / first, log2fold = log2(df$.y / first))
     }
@@ -427,11 +485,33 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     df
 }
 
+# Error on values without a ratio to the baseline, and a message on the
+# subjects whose baseline is not at the first visit.
+.check_baseline <- function(df, time.col, ratio) {
+    low <- sum(df$.y <= 0, na.rm = TRUE)
+    if (ratio && low > 0L) {
+        stop("'baseline' ratios need positive values, but ", low, " of ",
+            nrow(df), " are zero or negative; use an assay with a ",
+            "pseudocount, or \"difference\".", call. = FALSE)
+    }
+    time <- df[[time.col]]
+    if (is.factor(time)) {
+        first <- .levels_of(time)[1L]
+        n <- length(unique(df$.id))
+        late <- n - length(unique(df$.id[time == first]))
+        if (late > 0L) {
+            message(late, " of ", n, " subjects have no sample at the first ",
+                "visit, '", first, "'; their baseline is their first later ",
+                "sample.")
+        }
+    }
+}
+
 # df twice, in the panels .part: presence of .y above detection as 1 or 0,
 # and .y of the samples where it is present, with lines broken at absences.
 .two_part <- function(df, detection) {
     presence <- df
-    presence$.y <- as.numeric(df$.y > detection)
+    presence$.y <- as.numeric(.present(df$.y, detection))
     presence$.part <- "Prevalence"
     present <- presence$.y %in% 1
     df$.line <- interaction(df$.line, cumsum(!present), drop = TRUE)
@@ -444,26 +524,45 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
 #' @importFrom utils modifyList
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_boxplot
 #'   geom_violin geom_vline facet_wrap facet_grid vars labs
-#'   scale_x_discrete
 .plot_trend <- function(df, time.col, layout, show.individuals, smooth,
         band, fit, group.by, facet.by, events, aligned, ...) {
     # After align.to, summaries and fits stop at the event: one curve
     # before it and one from time 0 on.
     df$.side <- if (aligned) df[[time.col]] >= 0 else TRUE
+    # All layers of a group are drawn at the place of its boxes.
+    x.col <- time.col
+    visits <- if (is.factor(df[[time.col]])) levels(df[[time.col]])
+    dots <- list(...)
+    if (layout != "line" && .side_by_side(df, time.col, group.by,
+            facet.by)) {
+        x.col <- ".x"
+        groups <- .dodge_levels(df[[group.by]])
+        width <- dots[["width"]] %||% (.time_step(df[[time.col]]) *
+            if (layout == "box") 0.75 else 0.9)
+        # Boxes nearly fill the place of their group.
+        dots$width <- 0.9 * width / length(groups)
+        dots <- modifyList(list(position = "identity", orientation = "x"),
+            dots)
+        df$.x <- .dodge_x(df, time.col, group.by, groups, width, visits)
+        if (is.data.frame(fit)) {
+            fit$.x <- .dodge_x(fit, time.col, group.by, groups, width,
+                visits)
+        }
+    }
     # group.by sets the fill of boxes, violins and bands too.
-    p <- ggplot(df, aes(x = .data[[time.col]], y = .data$.y,
+    p <- ggplot(df, aes(x = .data[[x.col]], y = .data$.y,
             colour = if (!is.null(group.by)) .data[[group.by]],
             fill = if (!is.null(group.by)) .data[[group.by]])) +
         .events_layer(events, "bands", text = TRUE, x = df[[time.col]])
-    dots <- list(...)
     if (layout != "line") {
         # One box or violin per time and group.by group; individual points
         # replace the outlier points of boxes.
         geom <- if (layout == "box") geom_boxplot else geom_violin
-        args <- if (layout == "box") list(outliers = !show.individuals)
+        args <- c(if (layout == "box") list(outliers = !show.individuals),
+            if (!is.null(group.by)) list(alpha = 0.4))
         p <- p + do.call(geom, c(list(aes(group = if (is.null(group.by))
                 .data[[time.col]] else
-                interaction(.data[[time.col]], .data[[group.by]]),
+                interaction(.data[[time.col]], addNA(.data[[group.by]])),
             colour = NULL)), modifyList(as.list(args), dots)))
     }
     # Individuals fade under a summary, and when there are many of them.
@@ -481,18 +580,73 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             group = interaction(.data$.line, .data$.side)),
             linetype = "dashed", linewidth = 1),
         if (is.data.frame(fit)) .fit_layers(fit, time.col, group.by,
-            split = aligned),
-        .events_layer(events, "markers"),
+            split = aligned, x.col = x.col),
+        .events_layer(events, "markers", text = TRUE, x = df[[time.col]]),
+        .label_room(events),
         if (aligned) geom_vline(xintercept = 0, linetype = "dashed",
             colour = "grey40"),
         if (!is.null(df[[".part"]])) facet_grid(rows = vars(.data$.part),
             cols = if (!is.null(facet.by)) vars(.data[[facet.by]]),
             scales = "free_y") else if (!is.null(facet.by))
             facet_wrap(vars(.data[[facet.by]])),
-        if (is.factor(df[[time.col]])) scale_x_discrete(drop = FALSE),
+        .visit_axis(visits, blank = x.col == ".x"),
         labs(colour = group.by, fill = group.by),
         .scale_by(df, group.by, c("colour", "fill")),
         .theme_tempoPlot())
+}
+
+# Axis of the visits, at 1, 2, ... For layers drawn at numbers (.dodge_x),
+# a blank layer gives the visits to the scale, so that a scale_x_discrete()
+# added by the user has them too. Shared with plotTimeEffect.
+#' @importFrom ggplot2 aes .data geom_blank scale_x_discrete
+.visit_axis <- function(visits, blank) {
+    if (is.null(visits)) {
+        return(NULL)
+    }
+    list(if (blank) geom_blank(aes(x = .data$.visit),
+            data = data.frame(.visit = factor(visits, visits)),
+            inherit.aes = FALSE),
+        scale_x_discrete(limits = visits))
+}
+
+# TRUE when at least two levels of the column by have samples at the same
+# time in one panel, so that their boxes are drawn side by side.
+.side_by_side <- function(df, time.col, by, facet.by) {
+    if (is.null(by)) {
+        return(FALSE)
+    }
+    cells <- unique(df[unique(c(time.col, facet.by, by))])
+    anyDuplicated(cells[unique(c(time.col, facet.by))]) > 0L
+}
+
+# Levels of the column v drawn side by side; missing values come last.
+.dodge_levels <- function(v) {
+    c(.levels_of(v), if (anyNA(v)) NA)
+}
+
+# Smallest distance between the values of time on its axis.
+.time_step <- function(time) {
+    step <- if (!is.factor(time)) diff(sort(as.numeric(time)))
+    # Times after rounding, as with period, are the same time.
+    step <- step[step > 1e-8]
+    if (length(step) == 0L) 1 else min(step)
+}
+
+# Times of df with the levels groups of its column by (may be NULL or not
+# in df) side by side, over width in total. A level keeps its place at
+# times without the others. visits gives the visits at 1, 2, ...
+.dodge_x <- function(df, time.col, by, groups, width, visits = NULL) {
+    x <- df[[time.col]]
+    if (!is.null(visits)) {
+        x <- match(as.character(x), visits)
+    }
+    if (!any(by %in% names(df))) {
+        return(x)
+    }
+    n <- length(groups)
+    shift <- (match(as.character(df[[by]]), groups) - (n + 1) / 2) *
+        width / n
+    x + ifelse(is.na(shift), 0, shift)
 }
 
 # Group summaries over the samples at each time: the band between two
@@ -507,10 +661,16 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     }
     by <- aes(group = interaction(if (is.null(group.by)) 1L else
         .data[[group.by]], .data$.side))
-    list(if (!is.null(band)) stat_summary(by,
-            fun.min = function(v) quantile(v, band[1L], names = FALSE),
-            fun.max = function(v) quantile(v, band[2L], names = FALSE),
-            fun = median, geom = "ribbon", alpha = 0.2, colour = NA),
+    # Quantiles of one or two values are no spread: the band ends there,
+    # without a warning on the missing limits (na.rm).
+    limit <- function(prob) {
+        function(v) if (length(v) < 3L) NA_real_ else
+            quantile(v, prob, names = FALSE)
+    }
+    list(if (!is.null(band)) stat_summary(by, fun.min = limit(band[1L]),
+            fun.max = limit(band[2L]),
+            fun = median, geom = "ribbon", alpha = 0.2, colour = NA,
+            na.rm = TRUE),
         switch(smooth, none = NULL,
             loess = geom_smooth(by, method = "loess", formula = y ~ x,
                 se = FALSE, linewidth = 1),
@@ -519,15 +679,17 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
 }
 
 # Line and interval of a results table, one per group.by group if the
-# table has that column, split at time 0 with split. ... goes to the line.
-# Shared with plotTimeEffect.
+# table has that column, split at time 0 with split and drawn at the column
+# x.col. ... goes to the line. Shared with plotTimeEffect and
+# plotIndividuality.
 #' @importFrom utils modifyList
 #' @importFrom ggplot2 aes .data geom_line geom_ribbon labs
-.fit_layers <- function(fit, time.col, group.by, split = FALSE, ...) {
+.fit_layers <- function(fit, time.col, group.by, split = FALSE,
+        x.col = time.col, ...) {
     by <- if (!is.null(group.by) && group.by %in% names(fit)) group.by
     fit$.curve <- interaction(if (is.null(by)) 1L else fit[[by]],
         if (split) fit[[time.col]] >= 0 else TRUE)
-    line <- do.call(geom_line, c(list(aes(x = .data[[time.col]],
+    line <- do.call(geom_line, c(list(aes(x = .data[[x.col]],
             y = .data$estimate, group = .data$.curve,
             colour = if (!is.null(by)) .data[[by]]),
         data = fit, inherit.aes = FALSE),
@@ -535,14 +697,15 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     if (!all(c("lower", "upper") %in% names(fit))) {
         return(list(line))
     }
-    list(geom_ribbon(aes(x = .data[[time.col]], ymin = .data$lower,
+    list(geom_ribbon(aes(x = .data[[x.col]], ymin = .data$lower,
             ymax = .data$upper, group = .data$.curve,
             fill = if (!is.null(by)) .data[[by]]),
         data = fit, inherit.aes = FALSE, alpha = 0.2), line, labs(fill = by))
 }
 
 # Statistic over the last window values; NA until the window is full.
-# t gives the times, used by "slope".
+# t gives the times, used by "slope", the least-squares slope over the
+# values that are not NA.
 #' @importFrom stats var cor cov
 .rolling <- function(v, stat, window, t) {
     n <- length(v)
@@ -550,11 +713,12 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     for (i in seq_len(n)[seq_len(n) >= window]) {
         j <- (i - window + 1L):i
         w <- v[j]
+        ok <- !is.na(w)
         out[i] <- switch(stat, mean = mean(w, na.rm = TRUE),
             variance = var(w, na.rm = TRUE),
             acf1 = .lag1_correlation(w),
-            slope = cov(t[j], w, use = "complete.obs") /
-                var(t[j], na.rm = TRUE))
+            slope = if (sum(ok) < 2L) NA_real_ else
+                cov(t[j][ok], w[ok]) / var(t[j][ok]))
     }
     out
 }

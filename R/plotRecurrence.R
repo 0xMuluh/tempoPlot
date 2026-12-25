@@ -31,7 +31,9 @@
 #' @details
 #' Each sample covers the time from halfway to its previous sample to
 #' halfway to its next one, so the axes keep the spacing of the sampling
-#' times. Visits are evenly spaced.
+#' times. Visits are evenly spaced. The pairs of a sample with itself are
+#' grey: their dissimilarity is zero by definition, so they are neither
+#' recurrences nor part of the colour scale.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -44,12 +46,15 @@
 #' tse <- mia::addDissimilarity(minimalgut, method = "bray",
 #'     assay.type = "counts")
 #' plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
-#'     group = "StudyIdentifier")
+#'     group = "StudyIdentifier") +
+#'     ggplot2::labs(x = "Time (h)", y = "Time (h)", fill = "Bray-Curtis")
 #'
 #' # Pairs of samples within a Bray-Curtis dissimilarity of 0.2
 #' plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
 #'     group = "StudyIdentifier", subjects = "Bioreactor A",
-#'     threshold = 0.2)
+#'     threshold = 0.2) +
+#'     ggplot2::labs(x = "Time (h)", y = "Time (h)",
+#'         fill = "Bray-Curtis dissimilarity of at most 0.2")
 NULL
 
 #' @rdname plotRecurrence
@@ -82,7 +87,9 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
             data.frame(.subject = s,
                 xmin = edges$lower[k$a], xmax = edges$upper[k$a],
                 ymin = edges$lower[k$b], ymax = edges$upper[k$b],
-                dissimilarity = d[cbind(i[k$a], i[k$b])])
+                # A sample is not compared with itself.
+                dissimilarity = ifelse(k$a == k$b, NA_real_,
+                    d[cbind(i[k$a], i[k$b])]))
         }))
         df$.subject <- factor(df$.subject, levels = subjects)
         names(df)[1L] <- group
@@ -95,6 +102,7 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_rect labs facet_wrap vars
 #'   scale_x_continuous scale_y_continuous theme
+#' @importFrom utils modifyList
 .plot_recurrence <- function(df, dissimilarity, time.col, group, threshold,
         levels, ...) {
     p <- ggplot(df, aes(xmin = .data$xmin, xmax = .data$xmax,
@@ -105,7 +113,10 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
             labs(fill = dissimilarity)
     } else {
         df$recurrent <- df$dissimilarity <= threshold
-        p <- p + geom_rect(aes(fill = .data$recurrent), data = df, ...) +
+        # Both keys are shown, also when no pair is recurrent.
+        p <- p + do.call(geom_rect, modifyList(list(
+            aes(fill = .data$recurrent), data = df, show.legend = TRUE),
+            list(...))) +
             .scale_highlight("fill") +
             labs(fill = paste(dissimilarity, "<=", threshold))
     }

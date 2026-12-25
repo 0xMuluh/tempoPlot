@@ -48,7 +48,8 @@ feature is above this in both samples. (Default: \code{0})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the changes into one distribution per
-group, by its value in the earlier sample. (Default: \code{NULL})}
+group, by its value in the later sample. Changes that end in a sample
+without a value are left out. (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Skips the intervals between
 consecutive samples of a subject that are further apart than this, in
@@ -90,6 +91,11 @@ range of intervals; use \code{max.gap} to keep only the shortest
 intervals of regularly sampled data, such as \code{max.gap = 1} for
 daily samples. The ratios of counts include the change in sequencing
 depth; use relative or absolute abundances instead.
+
+The plot pools features and intervals. For the paired change of one
+variable, such as from before to after a treatment, use
+\code{\link{plotTrend}} with \code{baseline = "difference"}, a factor of
+visits as \code{time.col} and \code{layout = "box"}.
 }
 \examples{
 # Daily changes of the absolute abundances of genera in 20 women, with
@@ -106,7 +112,13 @@ plotChanges(tse, time.col = "day", group = "person_id", max.gap = 1,
 # bioreactors
 data("minimalgut", package = "miaTime")
 tse <- mia::transformAssay(minimalgut, method = "relabundance")
-plotChanges(tse, time.col = "Time.hr", group = "StudyIdentifier",
+tse$hour <- tse$Time.hr
+plotChanges(tse, time.col = "hour", group = "StudyIdentifier",
     assay.type = "relabundance", max.gap = 4,
-    group.by = "StudyIdentifier")
+    group.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
+}
+\seealso{
+\code{\link{plotTrend}} for one variable over time and
+\code{\link{plotTurnover}} for the features gained and lost between
+samples.
 }

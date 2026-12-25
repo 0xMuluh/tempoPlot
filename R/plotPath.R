@@ -40,10 +40,15 @@
 #'   pointing forward in time. (Default: \code{TRUE})
 #'
 #' @param colour.by \code{Character scalar}. Specifies the column from
-#'   \code{colData(x)} that colours the paths. (Default: \code{NULL})
+#'   \code{colData(x)} that colours the paths. If \code{NULL}, paths with
+#'   \code{centroids} have the colours of \code{group.by}.
+#'   (Default: \code{NULL})
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
-#'   \code{colData(x)} that groups subjects for \code{centroids}.
+#'   \code{colData(x)} that groups subjects for \code{centroids}, which it
+#'   requires. The mean paths have the colours of the groups, or are black
+#'   with a line type per group when \code{colour.by} is another column.
+#'   Samples without a group are left out of all paths, with a message.
 #'   (Default: \code{NULL})
 #'
 #' @param centroids \code{Logical scalar}. Draws the mean path of each
@@ -53,7 +58,8 @@
 #'
 #' @param field \code{Integer scalar}. Draws the mean movement to the next
 #'   sample from each cell of a \code{field} by \code{field} grid as an
-#'   arrow. If \code{NULL}, draws no field. (Default: \code{NULL})
+#'   arrow, which starts at the mean position of the samples that move. If
+#'   \code{NULL}, draws no field. (Default: \code{NULL})
 #'
 #' @param lag \code{Integer scalar}. Instead of paths, draws the value of
 #'   \code{x.var}, or the first component of \code{dimred}, against its
@@ -79,6 +85,19 @@
 #' of a lag plot change little over \code{lag} samples. Ordinations and lag
 #' plots have equal axis scales.
 #'
+#' The axis titles of an ordination give the percentage of variance of each
+#' component when \code{reducedDim(x, dimred)} has an attribute
+#' \code{percentVar}, as from \code{scater::runPCA()}, or \code{eig}, as from
+#' \code{\link[mia:addMDS]{mia::addMDS()}}: the eigenvalue as a share of the
+#' sum of the positive eigenvalues. The attributes are lost when samples are
+#' selected after the ordination.
+#'
+#' The arrows of a \code{field} tend to point to the middle of the samples
+#' even when subjects only vary at random around a stable state: an extreme
+#' sample is usually followed by a less extreme one (regression to the
+#' mean). Arrows to the middle alone are therefore no sign of attraction,
+#' and an arrow from few samples may show the path of one subject.
+#'
 #' @return
 #' A \code{ggplot} object.
 #'
@@ -86,14 +105,15 @@
 #'
 #' @examples
 #' data("hitchip1006", package = "miaTime")
-#' tse <- hitchip1006
+#' cohort <- mia::transformAssay(hitchip1006, method = "relabundance")
 #' # Some profiles are stored twice; keep the first copy
-#' tse <- tse[, !duplicated(t(SummarizedExperiment::assay(tse, "counts")))]
-#' # Subjects sampled five times
-#' tse <- tse[, tse$subject %in% names(which(table(tse$subject) == 5))]
+#' counts <- SummarizedExperiment::assay(cohort, "counts")
+#' cohort <- cohort[, !duplicated(t(counts))]
+#' samples <- table(cohort$subject)
 #'
-#' # Paths of subjects in a PCoA of Bray-Curtis dissimilarities
-#' tse <- mia::transformAssay(tse, method = "relabundance")
+#' # Paths of the subjects sampled five times in a PCoA of Bray-Curtis
+#' # dissimilarities
+#' tse <- cohort[, cohort$subject %in% names(which(samples == 5))]
 #' tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
 #'     name = "PCoA")
 #' plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
@@ -109,11 +129,8 @@
 #'     y.var = "Prevotella melaninogenica et rel.",
 #'     assay.type = "relabundance", colour.by = "subject")
 #'
-#' # Mean movement over a 6 x 6 grid of the PCoA
-#' plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
-#'     field = 6, arrows = FALSE)
-#'
-#' # Mean path per visit and sex
+#' # Mean path per visit and sex; only one of the five subjects is male, so
+#' # that mean path is his own
 #' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 #' plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
 #'     group.by = "sex", centroids = TRUE)
@@ -121,6 +138,14 @@
 #' # Diversity against diversity at the next sample
 #' plotPath(tse, time.col = "time", group = "subject", x.var = "diversity",
 #'     lag = 1)
+#'
+#' # Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled
+#' # at least twice, with fainter paths behind the arrows
+#' tse <- cohort[, cohort$subject %in% names(which(samples > 1))]
+#' tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
+#'     name = "PCoA")
+#' plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
+#'     field = 6, arrows = FALSE, alpha = 0.1)
 NULL
 
 #' @rdname plotPath
@@ -134,18 +159,29 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
             group.by = NULL, centroids = FALSE, field = NULL, lag = NULL,
             animate = FALSE, max.gap = NULL, ...) {
         origin <- match.arg(origin)
-        .check_path_args(arrows, centroids, animate, field, lag, origin)
+        .check_path_args(arrows, centroids, animate, field, lag, origin,
+            group.by)
         if (!is.null(lag) && is.null(dimred) && !is.null(x.var)) {
             y.var <- x.var
         }
         df <- .path_table(x, time.col, group, dimred, ncomponents, x.var,
             y.var, assay.type, colour.by, group.by, origin, max.gap)
-        labels <- attr(df, "labels")
+        labels <- if (is.null(dimred)) c(x.var, y.var) else
+            .ordination_labels(x, dimred, ncomponents,
+                share = is.null(lag) && origin == "none")
+        if (origin == "baseline") {
+            labels <- paste("change in", labels)
+        }
         if (!is.null(lag)) {
             return(.plot_lag(df, labels[1L], as.integer(lag), colour.by,
                 ...))
         }
-        p <- .plot_path(df, labels, arrows, colour.by,
+        # Paths without a colour of their own have that of their mean path.
+        by_group <- !is.null(group.by) &&
+            (is.null(colour.by) || identical(colour.by, group.by))
+        p <- .plot_path(df, labels, arrows,
+            if (by_group) ".group" else colour.by,
+            if (by_group) group.by else colour.by,
             fade = centroids || !is.null(field), ...)
         if (!is.null(dimred)) {
             p <- p + coord_equal()
@@ -155,11 +191,10 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         }
         if (centroids) {
             if (!is.null(group)) {
-                .single_sample_means(df[[time.col]],
-                    if (!is.null(group.by)) df[[group.by]],
+                .single_sample_means(df[[time.col]], df[[".group"]],
                     "'centroids'")
             }
-            p <- p + .centroid_layer(df, group.by, arrows)
+            p <- p + .centroid_layer(df, group.by, by_group, arrows)
         }
         if (animate) {
             p <- p + gganimate::transition_reveal(.data$.t)
@@ -168,10 +203,10 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
     }
 )
 
-# Errors on bad flags and numbers of plotPath() and on combinations that
-# lag plots do not support.
+# Errors on bad flags and numbers of plotPath(), on combinations that lag
+# plots do not support and on groups without centroids.
 .check_path_args <- function(arrows, centroids, animate, field, lag,
-        origin) {
+        origin, group.by) {
     .check_flag(arrows)
     .check_flag(centroids)
     .check_flag(animate)
@@ -182,14 +217,18 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         stop("'lag' cannot be combined with 'centroids', 'field', ",
             "'animate' or 'origin'.", call. = FALSE)
     }
+    if (!is.null(group.by) && !centroids) {
+        stop("'group.by' gives the groups for 'centroids = TRUE'; to colour ",
+            "the paths, use 'colour.by'.", call. = FALSE)
+    }
     if (animate && !requireNamespace("gganimate", quietly = TRUE)) {
         stop("'animate' requires the gganimate package.", call. = FALSE)
     }
 }
 
 # Samples in path order with the columns used for colour and groups, the
-# coordinates .x and .y, the path segment .line and numeric time .t. The
-# axis labels are in attr(, "labels").
+# coordinates .x and .y, the path segment .line, numeric time .t and, with
+# group.by, the factor .group. Samples without a group are left out.
 #' @importFrom SummarizedExperiment colData
 #' @importFrom stats ave
 .path_table <- function(x, time.col, group, dimred, ncomponents, x.var,
@@ -206,12 +245,14 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
     if (is.null(dimred)) {
         df$.x <- unname(.resolve_y(x, x.var, assay.type, "x.var"))
         df$.y <- unname(.resolve_y(x, y.var, assay.type, "y.var"))
-        labels <- c(x.var, y.var)
     } else {
         rd <- .get_reduced_dim(x, dimred, ncomponents, n = 2L)
         df$.x <- rd[, 1L]
         df$.y <- rd[, 2L]
-        labels <- colnames(rd)
+    }
+    if (!is.null(group.by)) {
+        df$.group <- .group_factor(x, group.by)
+        df <- df[!is.na(df$.group), , drop = FALSE]
     }
     df <- .order_time(df, time.col, group)
     df <- .break_gaps(df, time.col, group, max.gap)
@@ -223,50 +264,73 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
     }
     df$.line <- interaction(ids, df$.segment, drop = TRUE)
     df$.t <- .time_numeric(df[[time.col]])
-    attr(df, "labels") <- labels
     df
 }
 
+# Axis titles of the components of a reducedDim checked by
+# .get_reduced_dim(). With share, they give the percentage of variance, as
+# in "PCoA 1 (32%)", when it is known: from the attribute percentVar of
+# scater::runPCA(), or from eig of mia::addMDS() as the share of the
+# positive eigenvalues.
+#' @importFrom SingleCellExperiment reducedDim
+.ordination_labels <- function(x, dimred, ncomponents, share = TRUE) {
+    rd <- reducedDim(x, dimred)
+    j <- .components(ncomponents, as.matrix(rd), 2L)
+    labels <- paste(dimred, j)
+    if (!share) {
+        return(labels)
+    }
+    percent <- attr(rd, "percentVar", exact = TRUE)
+    if (is.null(percent)) {
+        eig <- as.numeric(attr(rd, "eig", exact = TRUE))
+        percent <- 100 * eig / sum(eig[eig > 0])
+    }
+    percent <- as.numeric(percent)[j]
+    known <- !is.na(percent) & percent > 0
+    text <- ifelse(percent < 1, "<1%", sprintf("%.0f%%", percent))
+    labels[known] <- paste0(labels[known], " (", text[known], ")")
+    labels
+}
+
+# Paths coloured by the column colour.col of df (may be NULL), named title in
+# the legend. In aes(), a column named colour would hide an argument colour.
 #' @importFrom ggplot2 ggplot aes .data geom_path geom_point labs arrow unit
 #' @importFrom utils modifyList
-.plot_path <- function(df, labels, arrows, colour.by, fade = FALSE, ...) {
+.plot_path <- function(df, labels, arrows, colour.col, title,
+        fade = FALSE, ...) {
     alpha <- if (fade) list(alpha = 0.3) else list()
     ggplot(df, aes(x = .data$.x, y = .data$.y,
-            colour = if (!is.null(colour.by)) .data[[colour.by]])) +
+            colour = if (!is.null(colour.col)) .data[[colour.col]])) +
         do.call(geom_path, c(list(aes(group = .data$.line),
             arrow = if (arrows) arrow(length = unit(0.2, "cm"))),
             modifyList(alpha, list(...)))) +
         do.call(geom_point, c(list(size = 1), alpha)) +
-        .scale_by(df, colour.by, "colour") +
-        labs(x = labels[1L], y = labels[2L], colour = colour.by) +
+        .scale_by(df, colour.col, "colour") +
+        labs(x = labels[1L], y = labels[2L], colour = title) +
         .theme_tempoPlot()
 }
 
-# Mean path of each group.by group (or of all subjects) over time.
-#' @importFrom ggplot2 geom_path aes .data arrow unit
+# Mean path of each group.by group (or of all subjects) over time: in the
+# colour of its group with by_group, else black with a line type per group.
+#' @importFrom ggplot2 geom_path aes .data arrow unit labs
 #' @importFrom stats aggregate
-.centroid_layer <- function(df, group.by, arrows) {
-    by <- if (is.null(group.by)) rep("", nrow(df)) else
-        as.character(df[[group.by]])
+.centroid_layer <- function(df, group.by, by_group, arrows) {
     cen <- aggregate(cbind(.x, .y) ~ .by + .t,
-        data = data.frame(.x = df$.x, .y = df$.y, .by = by, .t = df$.t),
-        FUN = mean)
+        data = data.frame(.x = df$.x, .y = df$.y, .t = df$.t,
+            .by = if (is.null(group.by)) "" else df$.group), FUN = mean)
     cen <- cen[order(cen$.by, cen$.t), , drop = FALSE]
-    if (is.null(group.by)) {
-        return(geom_path(aes(x = .data$.x, y = .data$.y, group = .data$.by),
-            data = cen, inherit.aes = FALSE, linewidth = 1.2,
-            colour = "black",
-            arrow = if (arrows) arrow(length = unit(0.3, "cm"))))
-    }
-    list(geom_path(aes(x = .data$.x, y = .data$.y, group = .data$.by,
-            linetype = .data$.by), data = cen, inherit.aes = FALSE,
-            linewidth = 1.2, colour = "black",
-            arrow = if (arrows) arrow(length = unit(0.3, "cm"))),
-        labs(linetype = group.by))
+    dashed <- !is.null(group.by) && !by_group
+    layer <- do.call(geom_path, c(list(aes(x = .data$.x, y = .data$.y,
+        group = .data$.by, colour = if (by_group) .data$.by,
+        linetype = if (dashed) .data$.by), data = cen, inherit.aes = FALSE,
+        linewidth = 1.2, arrow = if (arrows) arrow(length = unit(0.3, "cm"))),
+        if (!by_group) list(colour = "black")))
+    list(layer, if (dashed) labs(linetype = group.by))
 }
 
 # Mean movement to the next sample of the same path segment, from each
-# cell of a bins x bins grid, drawn from the cell centre.
+# cell of a bins x bins grid, drawn from the mean position of the samples
+# that move.
 #' @importFrom ggplot2 geom_segment aes .data arrow unit
 #' @importFrom stats aggregate
 .field_layer <- function(df, bins) {
@@ -275,15 +339,17 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         return(list())
     }
     cell <- function(v) {
-        br <- seq(min(v), max(v), length.out = bins + 1L)
-        mid <- (br[-1L] + br[-length(br)]) / 2
-        mid[findInterval(v, br, rightmost.closed = TRUE, all.inside = TRUE)]
+        limits <- range(v, na.rm = TRUE)
+        br <- seq(limits[1L], limits[2L], length.out = bins + 1L)
+        findInterval(v, br, rightmost.closed = TRUE, all.inside = TRUE)
     }
     move <- data.frame(.cx = cell(df$.x)[i], .cy = cell(df$.y)[i],
+        .x = df$.x[i], .y = df$.y[i],
         .dx = df$.x[i + 1L] - df$.x[i], .dy = df$.y[i + 1L] - df$.y[i])
-    move <- aggregate(cbind(.dx, .dy) ~ .cx + .cy, data = move, FUN = mean)
-    geom_segment(aes(x = .data$.cx, y = .data$.cy,
-            xend = .data$.cx + .data$.dx, yend = .data$.cy + .data$.dy),
+    move <- aggregate(cbind(.x, .y, .dx, .dy) ~ .cx + .cy, data = move,
+        FUN = mean)
+    geom_segment(aes(x = .data$.x, y = .data$.y,
+            xend = .data$.x + .data$.dx, yend = .data$.y + .data$.dy),
         data = move, inherit.aes = FALSE, colour = "grey20",
         arrow = arrow(length = unit(0.15, "cm")))
 }
@@ -307,8 +373,8 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         .scale_by(pairs, colour.by, "colour") +
         coord_equal() +
         labs(x = paste(label, "at a sample"),
-            y = paste(label, lag, if (lag == 1L) "sample" else "samples",
-                "later"),
+            y = paste0(label, ", ", lag, if (lag == 1L) " sample" else
+                " samples", " later"),
             colour = colour.by) +
         .theme_tempoPlot()
 }
