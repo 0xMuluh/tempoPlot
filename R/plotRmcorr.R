@@ -137,10 +137,11 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
         sprintf(" (95%% CI %.2f to %.2f)", fit$ci[1L], fit$ci[2L])
     }
     used <- df[!df$.single, , drop = FALSE]
+    subjects <- length(unique(used$.subject))
     singles <- sum(df$.single)
     paste0(sprintf("r_rm = %.2f", fit$r), interval,
-        sprintf(", p = %.2g\n%d subjects, %d samples", fit$p,
-            length(unique(used$.subject)), nrow(used)),
+        sprintf(", p = %.2g\n%d %s, %d samples", fit$p, subjects,
+            ngettext(subjects, "subject", "subjects"), nrow(used)),
         if (singles > 0L) sprintf("; %d more %s with one sample", singles,
             ngettext(singles, "subject", "subjects")))
 }

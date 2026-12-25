@@ -54,7 +54,8 @@ test_that("plotRmcorr gives the interval of the Pearson correlation", {
     expect_equal(fit$ci, as.numeric(ref$conf.int))
     # A single degree of freedom has no interval.
     p <- plotRmcorr(toy[, 1:3], "u", "f", group = "id")
-    expect_match(get_labs(p)$subtitle, "^r_rm = 0.50, p = ")
+    expect_match(get_labs(p)$subtitle,
+        "^r_rm = 0.50, p = .*\n1 subject, 3 samples$")
     # A perfect correlation is not NaN.
     fit <- .rmcorr(x, x / 3, factor(rep("a", 6)))
     expect_equal(fit$ci, c(1, 1))

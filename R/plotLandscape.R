@@ -37,7 +37,8 @@
 #' Densities are Gaussian kernel estimates, drawn from the smallest to the
 #' largest value; the bandwidth sets how many states can appear. Each
 #' sample counts once, so subjects with more samples weigh more. Ticks on
-#' the x axis mark the samples.
+#' the x axis mark the samples. A group needs two different values for a
+#' curve.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -76,11 +77,17 @@ setMethod("plotLandscape", signature = c(x = "SummarizedExperiment"),
             .group_factor(x, group.by)
         keep <- !is.na(value) & !is.na(by)
         groups <- split(value[keep], by[keep])
-        groups <- groups[lengths(groups) >= 2L]
-        if (length(groups) == 0L) {
-            stop("'y' needs at least two values in a group.",
+        varies <- vapply(groups, function(v) length(unique(v)) > 1L,
+            logical(1L))
+        if (!any(varies)) {
+            stop("'y' needs at least two different values in a group.",
                 call. = FALSE)
         }
+        if (!all(varies)) {
+            message("No curve for groups without two different values of '",
+                y, "': ", toString(names(groups)[!varies]))
+        }
+        groups <- groups[varies]
         curves <- do.call(rbind, lapply(seq_along(groups), function(i) {
             v <- groups[[i]]
             # Beyond the data there are only tails of the kernel.

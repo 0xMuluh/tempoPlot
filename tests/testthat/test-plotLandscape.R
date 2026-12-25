@@ -11,7 +11,8 @@ test_that("plotLandscape checks its arguments", {
     expect_error(plotLandscape(toy, "none"))
     expect_error(plotLandscape(toy, "v", scale = "log"))
     expect_error(plotLandscape(toy, "v", group.by = "none"), "'group.by'")
-    expect_error(plotLandscape(toy[, 1], "v"), "two values")
+    expect_error(plotLandscape(toy[, 1], "v"), "two different values")
+    expect_error(plotLandscape(toy[, c(1, 1)], "v"), "two different values")
     se <- toy
     rownames(se) <- "f"
     expect_error(plotLandscape(se, "f", assay.type = "clr"),
@@ -68,6 +69,18 @@ test_that("plotLandscape draws one curve per group", {
     expect_identical(p$labels$colour, "arm")
     expect_identical(unique(layer_data(p, 1L)$colour), .okabe_ito[1:2])
     expect_identical(p$theme$legend.position, "bottom")
+})
+
+test_that("plotLandscape names the groups without a curve", {
+    se <- toy
+    se$v[se$arm == "b"] <- 0
+    expect_message(p <- plotLandscape(se, "v", group.by = "arm"),
+        "two different values of 'v': b")
+    expect_identical(unique(as.character(p$data$.by)), "a")
+    # The samples keep their ticks, and the other group its colour.
+    expect_identical(nrow(layer_data(p, 2L)), 60L)
+    expect_identical(unique(layer_data(p, 1L)$colour), .okabe_ito[1L])
+    expect_no_message(plotLandscape(toy, "v", group.by = "arm"))
 })
 
 test_that("plotLandscape reads features from counts by default", {

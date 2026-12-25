@@ -64,17 +64,21 @@
 #' addDOC <- function(tse) {
 #'     tse <- mia::transformAssay(tse, method = "relabundance")
 #'     p <- SummarizedExperiment::assay(tse, "relabundance")
-#'     shared <- function(i, j) {
-#'         p[p[, i] > 0 & p[, j] > 0, c(i, j), drop = FALSE]
+#'     n <- ncol(p)
+#'     overlap <- rjsd <- matrix(0, n, n)
+#'     for (i in seq_len(n)) {
+#'         # Sample i and each other sample, the taxa they share
+#'         a <- p[, i] * (p > 0)
+#'         b <- p * (p[, i] > 0)
+#'         overlap[i, ] <- colSums(a + b) / 2
+#'         a <- prop.table(a, 2)
+#'         b <- prop.table(b, 2)
+#'         m <- (a + b) / 2
+#'         kl <- a * log(a / m) + b * log(b / m)
+#'         rjsd[i, ] <- sqrt(colSums(kl, na.rm = TRUE) / 2)
 #'     }
-#'     overlap <- function(i, j) sum(shared(i, j)) / 2
-#'     rjsd <- function(i, j) {
-#'         q <- prop.table(shared(i, j), 2)
-#'         sqrt(sum(q * log(q / rowMeans(q))) / 2)
-#'     }
-#'     n <- seq_len(ncol(p))
-#'     S4Vectors::metadata(tse)$overlap <- outer(n, n, Vectorize(overlap))
-#'     S4Vectors::metadata(tse)$rjsd <- outer(n, n, Vectorize(rjsd))
+#'     S4Vectors::metadata(tse)$overlap <- overlap
+#'     S4Vectors::metadata(tse)$rjsd <- rjsd
 #'     tse
 #' }
 #'
