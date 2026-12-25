@@ -114,11 +114,14 @@ and its area the number of subjects in it. The row n gives the subjects
 with a state at each visit. When subjects leave the study, circles
 shrink although no state fades, so compare them with n. The width of a
 line is the number of subjects who go from one state to another, or stay,
-between two visits. Its grey is their share of all transitions from the
-same state at the same visit, in the same panel. Subjects without a state
-at the next visit are not in this denominator. Some papers divide by all
-transitions between the two visits instead. The caption gives the
-number of lines and transitions hidden by \code{min.flow}.
+between two visits. Lines too thin to be seen are drawn a little wider,
+so lines of very few subjects can look alike. The grey of a line is the
+share of these subjects in all transitions from the same state at the
+same visit, in the same panel. Subjects without a state at the next visit
+are not in this denominator. Some papers divide by all transitions
+between the two visits instead. The caption gives the number of lines and
+transitions hidden by \code{min.flow}. Circles and lines are smaller with
+more states, visits or panels.
 
 Lines that meet at a circle are not the path of any one subject; for
 paths, use \code{\link{plotAlluvial}}. The order of the states, which is
@@ -145,16 +148,22 @@ plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
     group = "subject", layout = "graph") +
     ggplot2::labs(title = "Dominant genus")
 
-# Visit by visit: lines followed by one subject are hidden
+# Visit by visit, in the order in which each subject was sampled
 data("Kumaraswamy2024", package = "miaTime")
 tse <- mia::addDominant(Kumaraswamy2024, assay.type = "signal",
     name = "dominant", n = 4)
-plotTransitionMatrix(tse, state.col = "dominant", time.col = "season",
+tse$visit <- factor(tse$timepoint)
+plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
+    group = "subject", layout = "visits") +
+    ggplot2::labs(x = "sampling round", y = "dominant genus")
+
+# Lines followed by one subject are hidden
+plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
     group = "subject", layout = "visits", min.flow = 2) +
-    ggplot2::labs(y = "dominant genus")
+    ggplot2::labs(x = "sampling round", y = "dominant genus")
 
 # Community types by diet group
-plotTransitionMatrix(tse, state.col = "cluster", time.col = "season",
+plotTransitionMatrix(tse, state.col = "cluster", time.col = "visit",
     group = "subject", layout = "visits", facet.by = "group") +
-    ggplot2::labs(y = "community type")
+    ggplot2::labs(x = "sampling round", y = "community type")
 }
