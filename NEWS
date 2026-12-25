@@ -1,3 +1,21 @@
+Changes in version 0.99.78 (2026-12-25)
++ plotTrend and plotPartner, boxes and violins with groups, changed: the
+  points and lines of the subjects are on the box of their own group,
+  boxes are paler, and each group keeps its place at every visit
++ plotTrend and plotProfiles changed: all events are named in the panel
+  instead of in a legend, with room above the data; named events without
+  an end are dashed lines, and the names follow the text size of the
+  theme
++ plotTimeEffect changed: visits are drawn as points with intervals
++ plotTrend changed: the band ends where a group has fewer than three
+  values, and period shows the whole period
++ plotPartner changed: each other partner counts once in the mean
++ plotTrend: baseline ratios stop at zero or negative values; for visits,
+  a message counts the subjects that miss the first visit
++ plotTrend: rolling slopes are right with missing values; rolling =
+  "acf1" warns about windows of fewer than 10 samples; detection = 0
+  stops for values below zero
+
 Changes in version 0.99.77 (2026-12-25)
 + plotDOC changed: the curve has the span of 0.2 of Bashan et al. (2016),
   set by span; above 20,000 pairs, tiles show the number of pairs
