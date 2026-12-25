@@ -9,7 +9,7 @@ panel per subject or per group of subjects."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.81</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -146,7 +146,8 @@ this. (Default: <code>0</code>)</p></dd>
 <dt id="arg-order-by">order.by<a class="anchor" aria-label="anchor" href="#arg-order-by"></a></dt>
 <dd><p><code>Character scalar</code>. Orders features by their mean
 plotted value, largest at the top (<code>"mean"</code>), or by hierarchical
-clustering of their profiles (<code>"cluster"</code>). For a categorical
+clustering of their profiles (<code>"cluster"</code>), with the branches of
+larger means towards the top. For a categorical
 effect, <code>"mean"</code> puts the features with the most cells with a
 value at the top, and clustering counts the cells where two features
 differ. (Default: <code>"mean"</code>)</p></dd>
@@ -162,7 +163,8 @@ of subjects with the feature. (Default: <code>"subject"</code>)</p></dd>
 <dt id="arg-group-by">group.by<a class="anchor" aria-label="anchor" href="#arg-group-by"></a></dt>
 <dd><p><code>Character scalar</code>. Specifies the column from
 <code>colData(x)</code> that groups subjects when <code>level = "group"</code>. If
-<code>NULL</code>, all subjects form one group. (Default: <code>NULL</code>)</p></dd>
+<code>NULL</code>, all subjects form one group. Not used, with a warning, when
+<code>level = "subject"</code>. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-max-gap">max.gap<a class="anchor" aria-label="anchor" href="#arg-max-gap"></a></dt>
@@ -211,6 +213,12 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
 halfway to its next one, so the time axis keeps the spacing of the
 sampling times. Visits are evenly spaced. Missing values are drawn
 grey, times without a sample blank.</p>
+<p>With <code>value = "raw"</code>, values without negative numbers are coloured on
+a square-root scale, so that rare features can be told from absent ones.
+Add <code><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">ggplot2::scale_fill_viridis_c()</a></code> for a linear scale.</p>
+<p>With <code>value = "occupancy"</code>, a sample with more reads shows more of the
+rare features. Compare presence between samples of similar sequencing
+depth, for example after <code><a href="https://microbiome.github.io/mia/reference/rarefyAssay.html" class="external-link">mia::rarefyAssay()</a></code>.</p>
 <p>A categorical effect draws maps such as the strain of each species in
 the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 <a href="https://doi.org/10.1016/j.chom.2018.06.005" class="external-link">doi:10.1016/j.chom.2018.06.005</a>
@@ -223,13 +231,15 @@ the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"minimalgut"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/transformAssay.html" class="external-link">transformAssay</a></span><span class="op">(</span><span class="va">minimalgut</span>, method <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotTiles</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Relative abundance"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTiles-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Change from the start, clustered, averaged over the bioreactors</span></span></span>
 <span class="r-in"><span><span class="fu">plotTiles</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
 <span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, value <span class="op">=</span> <span class="st">"change"</span>,</span></span>
-<span class="r-in"><span>    order.by <span class="op">=</span> <span class="st">"cluster"</span>, level <span class="op">=</span> <span class="st">"group"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    order.by <span class="op">=</span> <span class="st">"cluster"</span>, level <span class="op">=</span> <span class="st">"group"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Change in relative abundance"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTiles-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Clr difference between men and women at each visit, with Wilcoxon</span></span></span>
@@ -249,7 +259,8 @@ the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 <span class="r-in"><span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">res</span><span class="op">$</span><span class="va">q</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/p.adjust.html" class="external-link">p.adjust</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">p</span>, method <span class="op">=</span> <span class="st">"fdr"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotTiles</span><span class="op">(</span><span class="va">res</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, effect <span class="op">=</span> <span class="st">"difference"</span>, p.col <span class="op">=</span> <span class="st">"q"</span>,</span></span>
-<span class="r-in"><span>    top <span class="op">=</span> <span class="fl">15</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    top <span class="op">=</span> <span class="fl">15</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, fill <span class="op">=</span> <span class="st">"Men - women (clr)"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTiles-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Rate of change of each species in each bioreactor, from miaTime</span></span></span>
@@ -258,7 +269,8 @@ the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 <span class="r-in"><span>    time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotTiles</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">change</span><span class="op">)</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>,</span></span>
 <span class="r-in"><span>    effect <span class="op">=</span> <span class="st">"rate_of_change"</span>, feature.col <span class="op">=</span> <span class="st">"FeatureID"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, top <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, top <span class="op">=</span> <span class="fl">8</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Rate of change"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTiles-4.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Origin of the strain of each species in two infants (illustrative</span></span></span>
@@ -274,7 +286,8 @@ the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 <span class="r-in"><span>        <span class="cn">NA</span>, <span class="cn">NA</span>, <span class="st">"other"</span>, <span class="st">"other"</span>,</span></span>
 <span class="r-in"><span>        <span class="st">"mother"</span>, <span class="st">"mother"</span>, <span class="st">"other"</span>, <span class="st">"other"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotTiles</span><span class="op">(</span><span class="va">strains</span>, time.col <span class="op">=</span> <span class="st">"day"</span>, effect <span class="op">=</span> <span class="st">"origin"</span>,</span></span>
-<span class="r-in"><span>    feature.col <span class="op">=</span> <span class="st">"species"</span>, group <span class="op">=</span> <span class="st">"infant"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    feature.col <span class="op">=</span> <span class="st">"species"</span>, group <span class="op">=</span> <span class="st">"infant"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, fill <span class="op">=</span> <span class="st">"Origin of the strain"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTiles-5.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

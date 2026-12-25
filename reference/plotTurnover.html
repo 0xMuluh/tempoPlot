@@ -11,7 +11,7 @@ interval between the samples."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.81</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -119,7 +119,8 @@ group at each time (<code>"group"</code>). (Default: <code>"subject"</code>)</p>
 <dt id="arg-group-by">group.by<a class="anchor" aria-label="anchor" href="#arg-group-by"></a></dt>
 <dd><p><code>Character scalar</code>. Specifies the column from
 <code>colData(x)</code> that groups subjects when <code>level = "group"</code>. If
-<code>NULL</code>, all subjects form one group. (Default: <code>NULL</code>)</p></dd>
+<code>NULL</code>, all subjects form one group. Not used, with a warning, when
+<code>level = "subject"</code>. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-max-gap">max.gap<a class="anchor" aria-label="anchor" href="#arg-max-gap"></a></dt>
@@ -142,7 +143,12 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>With <code>type = "components"</code>, the bars stack appearance and
+    <p>The width of a bar is the time between the two samples and says nothing
+about the size of the change, which is the height of the bar.</p>
+<p>A sample with more reads shows more of the rare features. Compare
+presence between samples of similar sequencing depth, for example after
+<code><a href="https://microbiome.github.io/mia/reference/rarefyAssay.html" class="external-link">mia::rarefyAssay()</a></code>.</p>
+<p>With <code>type = "components"</code>, the bars stack appearance and
 disappearance; their sum is the total turnover of Hallett et al. (2016).</p>
     </div>
     <div class="section level2">
@@ -156,12 +162,14 @@ metrics. <em>Methods in Ecology and Evolution</em> 7(10):1146-1151.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># 16 species in three bioreactors</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"minimalgut"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">minimalgut</span></span></span>
-<span class="r-in"><span><span class="fu">plotTurnover</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotTurnover</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTurnover-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Turnover components, averaged over the bioreactors</span></span></span>
 <span class="r-in"><span><span class="fu">plotTurnover</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time.hr"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
-<span class="r-in"><span>    type <span class="op">=</span> <span class="st">"components"</span>, level <span class="op">=</span> <span class="st">"group"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    type <span class="op">=</span> <span class="st">"components"</span>, level <span class="op">=</span> <span class="st">"group"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Turnover"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTurnover-2.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

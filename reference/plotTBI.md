@@ -19,6 +19,7 @@ plotTBI(
   assay.type = "counts",
   method = c("sorensen", "bray"),
   colour.by = NULL,
+  detection = 0,
   ...
 )
 
@@ -72,6 +73,11 @@ plotTBI(x, ..., experiment = 1L)
   colours the points, taken from the sample at the first time point.
   (Default: `NULL`)
 
+- detection:
+
+  `Numeric scalar`. With `method = "sorensen"`, a feature is present in
+  a sample when its value is above this. (Default: `0`)
+
 - experiment:
 
   `Character scalar` or `integer scalar`. For a `MultiAssayExperiment`,
@@ -91,6 +97,10 @@ that losses and gains add up to the dissimilarity. With `"sorensen"`,
 the abundances are presence (1) and absence (0), and losses and gains
 count the features lost and gained.
 
+A sample with more reads shows more of the rare features. Compare
+presence between samples of similar sequencing depth, for example after
+[`mia::rarefyAssay()`](https://microbiome.github.io/mia/reference/rarefyAssay.html).
+
 `"bray"` needs absolute abundances, such as counts scaled by qPCR or
 flow cytometry. \\(B - C\\) is the difference of the sample totals, so
 on relative abundances losses always equal gains, and on sequencing
@@ -98,6 +108,9 @@ counts they differ only by library size.
 
 Legendre's permutation test of subjects that changed in exceptional ways
 is not included.
+
+Points are half transparent (`alpha = 0.5`), so that subjects with the
+same losses and gains show as a darker point.
 
 ## References
 
@@ -114,6 +127,7 @@ data("hitchip1006", package = "miaTime")
 tse <- hitchip1006
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotTBI(tse, time.col = "visit", group = "subject",
-    time.point = c("1", "2"), colour.by = "sex")
+    time.point = c("1", "2"), colour.by = "sex") +
+    ggplot2::labs(colour = "Sex")
 #> Warning: 'group' has 929 subjects with a single sample.
 ```

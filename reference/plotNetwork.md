@@ -40,7 +40,9 @@ plotNetwork(x, ..., experiment = 1L)
 
   additional arguments passed to
   [`geom_segment`](https://ggplot2.tidyverse.org/reference/geom_segment.html),
-  or
+  to
+  [`geom_curve`](https://ggplot2.tidyverse.org/reference/geom_segment.html)
+  for directed edges, or to
   [`geom_tile`](https://ggplot2.tidyverse.org/reference/geom_tile.html)
   for the matrix.
 
@@ -61,14 +63,15 @@ plotNetwork(x, ..., experiment = 1L)
 
   `Logical scalar`. With a `split.by` of two levels, draws one network
   that marks the edges only in the first level (lost), only in the
-  second (gained) or in both (kept). (Default: `FALSE`)
+  second (gained), in both (kept) or in both with weights of opposite
+  sign (sign changed). (Default: `FALSE`)
 
 - directed:
 
   `Logical scalar`. Whether edges point from `from` to `to`, such as
-  transitions between states. Directed edges are drawn as arrows, and
-  `diff` tells a-b from b-a; otherwise they are the same edge. (Default:
-  `FALSE`)
+  transitions between states. Directed edges are drawn as curved arrows,
+  one for each direction, and `diff` tells a-b from b-a; otherwise they
+  are the same edge. (Default: `FALSE`)
 
 - layout:
 
@@ -99,11 +102,15 @@ A `ggplot` object.
 ## Details
 
 Requires igraph for the layout (Kamada-Kawai, which gives the same
-positions on every run). Edges are coloured by the sign of `weight` and
-their width follows its absolute value. Self-loops (`from` equal to
-`to`), such as staying in a state, are drawn as rings around their node.
-With `diff`, an edge whose weight changes sign is kept. Node names are
-drawn for up to 40 nodes.
+positions on every run). The width of an edge follows the absolute value
+of `weight`. Edges are blue below zero and red above, as in the matrix,
+or all grey when no weight is negative. Self-loops (`from` equal to
+`to`), such as staying in a state, are drawn as rings around their node,
+as wide as an edge of the same weight. Node names are drawn for up to 40
+nodes. Where there is room, they keep off the nodes and, with up to 40
+directed edges, off the arrows; a grey line joins a name that is moved
+away to its node. A directed network is turned so that it is widest from
+left to right, and its long names have several lines.
 
 The matrix shows interaction strengths, such as those of a generalised
 Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
@@ -131,15 +138,17 @@ edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
         sex = s)
 }))
 S4Vectors::metadata(tse)$correlations <- edges
-plotNetwork(tse, edges = "correlations", split.by = "sex")
+plotNetwork(tse, edges = "correlations", split.by = "sex") +
+    ggplot2::labs(colour = "correlation", linewidth = "|correlation|")
 
 
 # Edges gained and lost from women to men
 plotNetwork(tse, edges = "correlations", split.by = "sex", diff = TRUE)
 
 
-# All correlations as a matrix, with FDR q-values below 0.05 marked
-pairs <- t(combn(top, 2))
+# All correlations of ten genera as a matrix, with FDR q-values below
+# 0.05 marked
+pairs <- t(combn(top[1:10], 2))
 edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
     m <- SummarizedExperiment::assay(tse, "clr")[, tse$sex == s]
     test <- apply(pairs, 1, function(p) cor.test(m[p[1], ], m[p[2], ]))
@@ -150,18 +159,22 @@ edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
 edges$q <- p.adjust(edges$p, method = "fdr")
 S4Vectors::metadata(tse)$all <- edges
 plotNetwork(tse, edges = "all", split.by = "sex", layout = "matrix",
-    p.col = "q")
+    p.col = "q") +
+    ggplot2::labs(fill = "correlation")
 
 
-# Moves between the dominant genera of consecutive samples
+# Moves from one dominant genus to another between consecutive samples,
+# those seen at least twice
 tse <- mia::addDominant(hitchip1006, name = "dominant")
 cd <- as.data.frame(SummarizedExperiment::colData(tse))
 cd <- cd[order(cd$subject, cd$time), ]
 n <- nrow(cd)
-same <- cd$subject[-1] == cd$subject[-n]
-moves <- data.frame(from = cd$dominant[-n][same],
-    to = cd$dominant[-1][same], weight = 1)
+moved <- cd$subject[-1] == cd$subject[-n] &
+    cd$dominant[-1] != cd$dominant[-n]
+moves <- data.frame(from = cd$dominant[-n][moved],
+    to = cd$dominant[-1][moved], weight = 1)
 moves <- aggregate(weight ~ from + to, data = moves, FUN = sum)
-S4Vectors::metadata(tse)$moves <- moves
-plotNetwork(tse, edges = "moves", directed = TRUE)
+S4Vectors::metadata(tse)$moves <- moves[moves$weight > 1, ]
+plotNetwork(tse, edges = "moves", directed = TRUE) +
+    ggplot2::labs(linewidth = "transitions")
 ```

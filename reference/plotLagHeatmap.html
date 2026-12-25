@@ -11,7 +11,7 @@ correlations as features by lag tiles."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.81</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -149,7 +149,22 @@ differences between subjects do not drive the correlation, and the
 Spearman correlation is computed over all pairs. Positive lags show
 features that change before the target, negative lags features that
 follow it. For other times, lags count samples, so they are comparable
-across subjects only for even sampling.</p>
+across subjects only for even sampling. The caption gives the smallest
+and the largest number of pairs behind a cell.</p>
+<p>Series that change slowly resemble themselves at the next samples. A
+correlation at one lag is then seen at the lags beside it, and two series
+that have nothing to do with each other can correlate strongly (Dean and
+Dunsmuir 2016). Read a row of similar colours as a shared slow trend, not
+as evidence of which came first, and look at the changes between samples
+instead, for example with an assay of differences.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Dean RT, Dunsmuir WTM (2016). Dangers and uses of cross-correlation in
+analyzing time series in perception, performance, movement, and
+neuroscience: The importance of constructing transfer function
+autoregressive models. <em>Behavior Research Methods</em> 48(2):783-802.
+<a href="https://doi.org/10.3758/s13428-015-0611-2" class="external-link">doi:10.3758/s13428-015-0611-2</a></p>
     </div>
 
     <div class="section level2">

@@ -13,7 +13,7 @@ above the 1:1 line gained more than they lost."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.81</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.83</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,6 +59,7 @@ above the 1:1 line gained more than they lost.</p>
 <span>  assay.type <span class="op">=</span> <span class="st">"counts"</span>,</span>
 <span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sorensen"</span>, <span class="st">"bray"</span><span class="op">)</span>,</span>
 <span>  colour.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  detection <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -115,6 +116,12 @@ percentage difference (Bray-Curtis) of abundances (<code>"bray"</code>).
 the first time point. (Default: <code>NULL</code>)</p></dd>
 
 
+<dt id="arg-detection">detection<a class="anchor" aria-label="anchor" href="#arg-detection"></a></dt>
+<dd><p><code>Numeric scalar</code>. With <code>method =
+"sorensen"</code>, a feature is present in a sample when its value is above
+this. (Default: <code>0</code>)</p></dd>
+
+
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
 <dd><p><code>Character scalar</code> or <code>integer scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiment to plot; its samples get
@@ -133,12 +140,17 @@ losses \(B = \sum \max(y_1 - y_2, 0)\) and gains
 \(2A + B + C\), so that losses and gains add up to the dissimilarity.
 With <code>"sorensen"</code>, the abundances are presence (1) and absence (0),
 and losses and gains count the features lost and gained.</p>
+<p>A sample with more reads shows more of the rare features. Compare
+presence between samples of similar sequencing depth, for example after
+<code><a href="https://microbiome.github.io/mia/reference/rarefyAssay.html" class="external-link">mia::rarefyAssay()</a></code>.</p>
 <p><code>"bray"</code> needs absolute abundances, such as counts scaled by qPCR
 or flow cytometry. \(B - C\) is the difference of the sample totals,
 so on relative abundances losses always equal gains, and on sequencing
 counts they differ only by library size.</p>
 <p>Legendre's permutation test of subjects that changed in exceptional
 ways is not included.</p>
+<p>Points are half transparent (<code>alpha = 0.5</code>), so that subjects with the
+same losses and gains show as a darker point.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -155,7 +167,8 @@ that have changed in exceptional ways in space-time surveys.
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">hitchip1006</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">visit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">time</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span>, FUN <span class="op">=</span> <span class="va">rank</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotTBI</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>,</span></span>
-<span class="r-in"><span>    time.point <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1"</span>, <span class="st">"2"</span><span class="op">)</span>, colour.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    time.point <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1"</span>, <span class="st">"2"</span><span class="op">)</span>, colour.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 929 subjects with a single sample.</span>
 <span class="r-plt img"><img src="plotTBI-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>

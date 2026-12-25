@@ -73,7 +73,9 @@ A `ggplot` object.
 ## Details
 
 Intervals are in `time.col` units: days for `Date`, hours for `POSIXct`
-times and steps from visit to visit for a factor of visits.
+times and steps from visit to visit for a factor of visits. The bins of
+the histogram have an edge at zero, except for visits, which are centred
+on whole steps when `binwidth = 1`.
 
 ## Examples
 
@@ -81,10 +83,12 @@ times and steps from visit to visit for a factor of visits.
 data("hitchip1006", package = "miaTime")
 tse <- hitchip1006
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 2))]
-plotGaps(tse, time.col = "time", group = "subject", bins = 30)
+plotGaps(tse, time.col = "time", group = "subject", bins = 30) +
+    ggplot2::labs(x = "Time between samples (months)", y = "Intervals")
 
 
 # Intervals by sex
 plotGaps(tse, time.col = "time", group = "subject", group.by = "sex",
-    layout = "box")
+    layout = "box") +
+    ggplot2::labs(x = "Sex", y = "Time between samples (months)")
 ```

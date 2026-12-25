@@ -80,8 +80,8 @@ A `ggplot` object.
 ## Details
 
 Rows are ordered by the statistic, the largest at the top. Missing
-statistics are dropped. Above 60 rows, row labels are hidden; use `top`
-to keep fewer.
+statistics are dropped. Row labels that would overlap are left out; use
+`top` to keep fewer rows.
 
 ## Examples
 
@@ -89,15 +89,15 @@ to keep fewer.
 # Bimodality of each genus over all samples, computed by miaTime
 data("hitchip1006", package = "miaTime")
 tse <- miaTime::addBimodality(hitchip1006, assay.type = "counts")
-plotStats(tse, stat = "bimodality", top = 20, colour.by = "Phylum")
+plotStats(tse, stat = "bimodality", top = 20, colour.by = "Phylum") +
+    ggplot2::labs(x = "Bimodality coefficient")
 
 
 # Cox coefficients for time to relapse, computed by miaTime
 data("crohn_survival", package = "miaTime")
 set.seed(1)
-tse <- miaTime::addSurvival(crohn_survival, assay.type = "counts",
+tse <- miaTime::addCox(crohn_survival, assay.type = "counts",
     time.col = "event_time", event.col = "event")
-#> Warning: 'addSurvival' is deprecated. Use 'addCox' instead; 'nvar' is now 'max.features'.
 #> Warning: Starting in glmnet 5.1, the default Cox tie-handling method will change from 'breslow' to 'efron' (matching survival::coxph). To silence this message and lock in the v5.0 default, pass cox.ties = 'breslow' explicitly. To preview the v5.1 behavior, pass cox.ties = 'efron'.
 #> Warning: Starting in glmnet 5.1, the default Cox tie-handling method will change from 'breslow' to 'efron' (matching survival::coxph). To silence this message and lock in the v5.0 default, pass cox.ties = 'breslow' explicitly. To preview the v5.1 behavior, pass cox.ties = 'efron'.
 #> Warning: Starting in glmnet 5.1, the default Cox tie-handling method will change from 'breslow' to 'efron' (matching survival::coxph). To silence this message and lock in the v5.0 default, pass cox.ties = 'breslow' explicitly. To preview the v5.1 behavior, pass cox.ties = 'efron'.
@@ -109,15 +109,19 @@ tse <- miaTime::addSurvival(crohn_survival, assay.type = "counts",
 #> Warning: Starting in glmnet 5.1, the default Cox tie-handling method will change from 'breslow' to 'efron' (matching survival::coxph). To silence this message and lock in the v5.0 default, pass cox.ties = 'breslow' explicitly. To preview the v5.1 behavior, pass cox.ties = 'efron'.
 #> Warning: Starting in glmnet 5.1, the default Cox tie-handling method will change from 'breslow' to 'efron' (matching survival::coxph). To silence this message and lock in the v5.0 default, pass cox.ties = 'breslow' explicitly. To preview the v5.1 behavior, pass cox.ties = 'efron'.
 #> Warning: Starting in glmnet 5.1, the default Cox tie-handling method will change from 'breslow' to 'efron' (matching survival::coxph). To silence this message and lock in the v5.0 default, pass cox.ties = 'breslow' explicitly. To preview the v5.1 behavior, pass cox.ties = 'efron'.
-plotStats(tse, stat = "survival_coef", top = 10)
+plotStats(tse, stat = "cox_coef", top = 10) +
+    ggplot2::labs(x = "Cox coefficient (rescaled)")
 
 
-# Mean diversity of each subject with its range over visits
+# Mean diversity of the 20 most diverse subjects with its range over
+# visits
 tse <- hitchip1006
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 3))]
 tse$mean <- ave(tse$diversity, tse$subject, FUN = mean)
 tse$min <- ave(tse$diversity, tse$subject, FUN = min)
 tse$max <- ave(tse$diversity, tse$subject, FUN = max)
 plotStats(tse, stat = "mean", lower = "min", upper = "max",
-    group = "subject", colour.by = "sex")
+    group = "subject", top = 20, colour.by = "sex") +
+    ggplot2::labs(x = "Diversity (mean and range)", y = "Subject",
+        colour = "Sex")
 ```

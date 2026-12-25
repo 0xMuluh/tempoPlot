@@ -104,5 +104,6 @@ res <- data.frame(
     p = apply(mat, 1, function(v) wilcox.test(v[male], v[!male])$p.value))
 res$q <- p.adjust(res$p, method = "fdr")
 plotVolcano(res, effect = "difference", p.col = "q", label.top = 5,
-    feature.col = "genus")
+    feature.col = "genus") +
+    ggplot2::labs(x = "Men - women (clr)")
 ```
