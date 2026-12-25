@@ -450,11 +450,121 @@ test_that("plotTrend wraps time into periods", {
     expect_equal(plotTrend(toy, "v", "h", period = 24)$data$h,
         c(0, 6, 12, 0, 6, 12))
     expect_error(plotTrend(toy, "v", "t", period = -1), "'period'")
-    # Events and fit tables keep absolute times, so they are not wrapped.
-    expect_error(plotTrend(toy, "v", "t", period = 24,
-        events = data.frame(start = 30)), "'period'")
-    expect_error(plotTrend(toy, "v", "t", period = 24,
-        fit = data.frame(t = 30, estimate = 1)), "'period'")
+    toy$visit <- factor(1:6)
+    expect_error(plotTrend(toy, "v", "visit", period = 24),
+        "'period' needs numeric, Date or POSIXct times.", fixed = TRUE)
+})
+
+# Layers of p with the geom, as drawn.
+drawn <- function(p, geom) {
+    geoms <- vapply(p$layers, function(l) class(l$geom)[1L], character(1))
+    lapply(unname(which(geoms == geom)), function(i) layer_data(p, i))
+}
+# Two cycles of 24 h.
+cycles <- SummarizedExperiment(
+    assays = list(counts = matrix(1, 1L, 6L)),
+    colData = DataFrame(t = c(0, 6, 12, 24, 30, 36), v = 1:6))
+
+test_that("events are drawn in cycle time with period", {
+    events <- data.frame(start = c(8, 20), end = c(10, NA),
+        label = c("lunch", "bed"))
+    p <- plotTrend(cycles, "v", "t", period = 24, events = events)
+    band <- drawn(p, "GeomRect")[[1L]]
+    expect_equal(c(band$xmin, band$xmax), c(8, 10))
+    expect_equal(drawn(p, "GeomVline")[[1L]]$xintercept, 20)
+    text <- do.call(rbind, lapply(drawn(p, "GeomText"),
+        function(d) d[c("x", "label", "hjust")]))
+    expect_equal(text$x, c(8, 20))
+    expect_identical(text$label, c("lunch", "bed"))
+    # Sides follow the axis from 0 to 24, not the samples from 0 to 12.
+    expect_equal(text$hjust, c(-0.05, 1.05))
+    expect_equal(layer_scales(p)$x$get_limits(), c(0, 24))
+    expect_equal(p$data$t, c(0, 6, 12, 0, 6, 12))
+})
+
+test_that("an event over the end of the cycle is two bands", {
+    bands <- function(start, end, label = NULL, ...) {
+        events <- data.frame(start = start, end = end)
+        events$label <- label
+        p <- plotTrend(cycles, "v", "t", period = 24, events = events, ...)
+        expect_no_warning(rect <- drawn(p, "GeomRect")[[1L]])
+        list(x = rect[order(rect$xmin), c("xmin", "xmax")],
+            text = if (!is.null(label)) drawn(p, "GeomText")[[1L]])
+    }
+    night <- bands(22, 6, "night")
+    expect_equal(night$x$xmin, c(0, 22))
+    expect_equal(night$x$xmax, c(6, 24))
+    # The label is once, on the longer part.
+    text <- night$text[night$text$label != "", ]
+    expect_identical(text$label, "night")
+    expect_equal(text$x, 0)
+    text <- bands(14, 2, factor("night"))$text
+    expect_equal(text$x[text$label == "night"], 24)
+    # Both ends of the cycle are the same time.
+    expect_equal(unlist(bands(22, 0)$x, use.names = FALSE), c(22, 24))
+    expect_equal(unlist(bands(24, 6)$x, use.names = FALSE), c(0, 6))
+    # The whole cycle, and other events beside a night.
+    expect_equal(unlist(bands(0, 24)$x, use.names = FALSE), c(0, 24))
+    both <- bands(c(22, 12), c(6, 13), c("night", "lunch"))
+    expect_equal(both$x$xmin, c(0, 12, 22))
+    expect_equal(both$x$xmax, c(6, 13, 24))
+    expect_setequal(both$text$label, c("night", "lunch", ""))
+    # Without period, the end must still follow the start.
+    expect_error(plotTrend(cycles, "v", "t",
+        events = data.frame(start = 22, end = 6)), "'events$end'",
+        fixed = TRUE)
+})
+
+test_that("a fit table is drawn in cycle time with period", {
+    fit <- data.frame(t = c(0, 12, 24), estimate = c(1, 3, 1),
+        lower = c(0, 2, 0), upper = c(2, 4, 2))
+    p <- plotTrend(cycles, "v", "t", period = 24, fit = fit,
+        events = data.frame(start = 22, end = 6))
+    # The subject lines are first, the fit is last.
+    line <- drawn(p, "GeomLine")[[2L]]
+    expect_equal(line$x, c(0, 12, 24))
+    expect_equal(line$y, c(1, 3, 1))
+    ribbon <- drawn(p, "GeomRibbon")[[1L]]
+    expect_equal(ribbon$ymax, c(2, 4, 2))
+    expect_length(drawn(p, "GeomRect"), 1L)
+})
+
+test_that("Date and POSIXct cycles take events and fits as numbers", {
+    # 1970-01-01 starts the first week; 2020-01-02 is a Thursday too.
+    cycles$day <- as.Date("2020-01-02") + 0:5
+    cycles$h <- as.POSIXct("2020-01-01", tz = "UTC") + cycles$t * 3600
+    p <- plotTrend(cycles, "v", "day", period = 7,
+        events = data.frame(start = 2, end = 4),
+        fit = data.frame(day = c(0, 7), estimate = 1:2))
+    expect_equal(p$data$day, 0:5)
+    band <- drawn(p, "GeomRect")[[1L]]
+    expect_equal(c(band$xmin, band$xmax), c(2, 4))
+    expect_equal(drawn(p, "GeomLine")[[2L]]$x, c(0, 7))
+    p <- plotTrend(cycles, "v", "h", period = 24,
+        events = data.frame(start = 22, end = 6))
+    expect_setequal(drawn(p, "GeomRect")[[1L]]$xmin, c(0, 22))
+    expect_error(plotTrend(cycles, "v", "h", period = 24,
+        events = data.frame(start = cycles$h[1L])),
+        "'events$start' must hold numbers from 0 to 24", fixed = TRUE)
+    expect_error(plotTrend(cycles, "v", "day", period = 7,
+        fit = data.frame(day = cycles$day[1L], estimate = 1)),
+        "'fit$day' must hold numbers from 0 to 7", fixed = TRUE)
+})
+
+test_that("times outside the cycle are errors with period", {
+    draw <- function(...) plotTrend(cycles, "v", "t", period = 24, ...)
+    expect_error(draw(events = data.frame(start = 30)),
+        "'events$start' must hold numbers from 0 to 24", fixed = TRUE)
+    expect_error(draw(events = data.frame(start = -1)), "events$start",
+        fixed = TRUE)
+    expect_error(draw(events = data.frame(start = 22, end = 30)),
+        "'events$end' must hold numbers from 0 to 24", fixed = TRUE)
+    expect_error(draw(fit = data.frame(t = 30, estimate = 1)),
+        "'fit$t' must hold numbers from 0 to 24", fixed = TRUE)
+    expect_error(draw(events = data.frame(start = c(1, NA))),
+        "must not contain NA")
+    expect_error(draw(events = data.frame(end = 1)), "column 'start'")
+    expect_error(draw(events = 22), "'events' must be a data.frame")
 })
 
 test_that("plotTrend draws medians and quantile bands", {
@@ -862,4 +972,69 @@ test_that("a column named like .part does not split the panels", {
         group.by = ".partition")
     expect_s3_class(p$facet, "FacetNull")
     expect_no_error(ggplot_build(p))
+})
+
+# Two people per sequence, at weeks 0 to 3. The levels are not in
+# alphabetical order.
+crossover <- SummarizedExperiment(
+    assays = list(counts = matrix(1, 1L, 16L)),
+    colData = DataFrame(id = rep(c("a", "b", "c", "d"), each = 4L),
+        week = rep(0:3, 4L), y = 1:16,
+        sequence = factor(rep(c("BA", "AB"), each = 8L), c("BA", "AB"))))
+treatments <- data.frame(sequence = c("AB", "AB", "BA", "BA"),
+    start = c(0, 2, 0.5, 2.5), end = c(1, 3, 1.5, 3),
+    label = c("A", "B", "B", "A"))
+
+test_that("events with the facet.by column are drawn in their panels", {
+    p <- plotTrend(crossover, "y", "week", "id", facet.by = "sequence",
+        smooth = "mean", events = treatments)
+    # Events as text keep the panels in level order.
+    layout <- ggplot_build(p)$layout$layout
+    expect_identical(as.character(layout$sequence), c("BA", "AB"))
+    band <- drawn(p, "GeomRect")[[1L]]
+    band <- band[order(band$PANEL, band$xmin), ]
+    expect_equal(as.integer(band$PANEL), c(1L, 1L, 2L, 2L))
+    expect_equal(band$xmin, c(0.5, 2.5, 0, 2))
+    expect_equal(band$xmax, c(1.5, 3, 1, 3))
+    text <- drawn(p, "GeomText")[[1L]]
+    text <- text[order(text$PANEL, text$x), ]
+    expect_identical(text$label, c("B", "A", "A", "B"))
+    # The mean of the two people of each sequence: a and b have 1:4 and
+    # 5:8, c and d have 9:12 and 13:16.
+    line <- drawn(p, "GeomLine")[[2L]]
+    expect_equal(line$y[order(line$PANEL, line$x)], c(3:6, 11:14))
+    # Without the column, events are in every panel.
+    p <- plotTrend(crossover, "y", "week", "id", facet.by = "sequence",
+        events = treatments[1L, c("start", "end")])
+    expect_equal(as.integer(drawn(p, "GeomRect")[[1L]]$PANEL), 1:2)
+})
+
+test_that("events of unknown panels are removed with a message", {
+    events <- rbind(treatments, list("CC", 0, 1, "C"))
+    expect_message(p <- plotTrend(crossover, "y", "week", "id",
+        facet.by = "sequence", events = events),
+        "Removed 1 rows of 'events' whose 'sequence' is not in 'x'.",
+        fixed = TRUE)
+    expect_identical(nrow(ggplot_build(p)$layout$layout), 2L)
+    expect_identical(nrow(drawn(p, "GeomRect")[[1L]]), 4L)
+})
+
+test_that("events per panel work with period and detection", {
+    nights <- data.frame(sequence = c("AB", "BA"), start = c(3, 1),
+        end = c(1, 2))
+    p <- plotTrend(crossover, "y", "week", "id", facet.by = "sequence",
+        period = 4, events = nights)
+    band <- drawn(p, "GeomRect")[[1L]]
+    band <- band[order(band$PANEL, band$xmin), ]
+    expect_equal(as.integer(band$PANEL), c(1L, 2L, 2L))
+    expect_equal(band$xmin, c(1, 0, 3))
+    expect_equal(band$xmax, c(2, 1, 4))
+    # Rows of panels are the two parts, columns the sequences.
+    p <- plotTrend(crossover, "y", "week", "id", facet.by = "sequence",
+        detection = 4, events = treatments[1L, ])
+    layout <- ggplot_build(p)$layout$layout
+    band <- drawn(p, "GeomRect")[[1L]]
+    expect_setequal(as.integer(band$PANEL),
+        as.integer(layout$PANEL[layout$sequence == "AB"]))
+    expect_identical(nrow(band), 2L)
 })

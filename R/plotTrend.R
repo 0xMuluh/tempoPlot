@@ -93,7 +93,9 @@
 #'   length, in \code{time.col} units, to show daily or seasonal patterns;
 #'   each cycle is drawn as its own line. Cycles start at time 0, which for
 #'   \code{Date} and \code{POSIXct} times is 1970-01-01 (UTC), a Thursday.
-#'   Not combined with \code{events} or a \code{fit} table.
+#'   The times of \code{events} and of a \code{fit} table are then numbers
+#'   from 0 to \code{period}, the time within one cycle. For \code{POSIXct}
+#'   times and \code{period = 24}, these are the hours of the day in UTC.
 #'   (Default: \code{NULL})
 #'
 #' @param events \code{data.frame}. Events or intervals to mark, one per
@@ -103,10 +105,15 @@
 #'   such as antibiotic courses, or the time intervals where groups differ,
 #'   as estimated by MetaLonDA or SplinectomeR. Rows with an \code{end} are
 #'   drawn as grey bands, the others as dashed vertical lines, with their
-#'   label at the top. Events apply to all subjects, unless they have the
-#'   \code{group} column and \code{facet.by} is \code{group}: then each
-#'   event is drawn in the panel of its subject. To draw time relative to an
-#'   event of each subject, use \code{align.to}. (Default: \code{NULL})
+#'   label at the top. Events apply to all panels, unless they have the
+#'   \code{facet.by} column: then each event is drawn in the panel of its
+#'   value, such as the treatments of each sequence of a crossover trial, or
+#'   of its subject where \code{facet.by} is \code{group}. With
+#'   \code{period}, an event with its \code{end} before its \code{start}
+#'   runs over the end of the cycle, such as a night from 22 to 6. It is
+#'   drawn as two bands, with the label on the longer one. To draw time
+#'   relative to an event of each subject, use \code{align.to}.
+#'   (Default: \code{NULL})
 #'
 #' @param align.to \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} with the time of an event for each subject, such as
@@ -150,6 +157,18 @@
 #' Labelled \code{events} set the y scale, for room above the data, and
 #' \code{period} sets the x scale. A scale added to the plot replaces
 #' them, so give that scale an \code{expand} or \code{limits}.
+#'
+#' Bands and curves on wrapped time come from \code{events} and \code{fit}
+#' as they are given: \code{plotTrend()} neither fits a rhythm nor tests it.
+#' All cycles are drawn over each other, so a change from cycle to cycle is
+#' hard to see; draw it without \code{period}. To look for the length of a
+#' cycle, use \code{\link{plotSpectrum}}.
+#'
+#' Panels per sequence of a crossover trial show the values under each
+#' treatment and whether they return to the start in the washout. They do not
+#' estimate the effect of the treatment, which needs a model with treatment,
+#' period and sequence. The mean at each time is over the samples at that
+#' time, so subjects who drop out change it.
 #'
 #' A trend of \code{y} within a window raises the rolling variance and
 #' autocorrelation by itself. Dakos et al. (2012) therefore remove slow
@@ -299,6 +318,44 @@
 #'     group = "StudyIdentifier", group.by = "StudyIdentifier",
 #'     events = events) +
 #'     ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
+#'
+#' # Simulated daily rhythm: six people sampled every three hours for two
+#' # days, with the night from 22 to 6 and a cosinor curve with its 95%
+#' # confidence interval, both in hours of the day
+#' set.seed(1)
+#' cd <- expand.grid(hour = seq(0, 45, by = 3), person = paste0("P", 1:6))
+#' cd$diversity <- 3 + 0.4 * cos(2 * pi * (cd$hour - 15) / 24) +
+#'     rnorm(nrow(cd), sd = 0.2)
+#' tse <- SummarizedExperiment::SummarizedExperiment(
+#'     colData = S4Vectors::DataFrame(cd))
+#' model <- lm(diversity ~ cos(2 * pi * hour / 24) + sin(2 * pi * hour / 24),
+#'     data = cd)
+#' curve <- data.frame(hour = seq(0, 24, by = 0.5))
+#' curve <- cbind(curve, predict(model, curve, interval = "confidence"))
+#' names(curve)[2:4] <- c("estimate", "lower", "upper")
+#' plotTrend(tse, y = "diversity", time.col = "hour", group = "person",
+#'     period = 24, fit = curve,
+#'     events = data.frame(start = 22, end = 6, label = "night")) +
+#'     ggplot2::labs(x = "Hour of the day", y = "Diversity")
+#'
+#' # Simulated crossover trial: each sequence of treatments has its own
+#' # panel and its own bands
+#' cd <- expand.grid(week = seq(0, 14, by = 2), person = paste0("P", 1:12))
+#' cd$sequence <- ifelse(cd$person %in% paste0("P", 1:6), "Inulin first",
+#'     "Placebo first")
+#' start <- ifelse(cd$sequence == "Inulin first", 2, 10)
+#' cd$butyrate <- 10 + rnorm(nrow(cd)) +
+#'     4 * (cd$week > start & cd$week <= start + 4)
+#' tse <- SummarizedExperiment::SummarizedExperiment(
+#'     colData = S4Vectors::DataFrame(cd))
+#' events <- data.frame(
+#'     sequence = c("Inulin first", "Inulin first", "Placebo first",
+#'         "Placebo first"),
+#'     start = c(2, 10, 2, 10), end = c(6, 14, 6, 14),
+#'     label = c("inulin", "placebo", "placebo", "inulin"))
+#' plotTrend(tse, y = "butyrate", time.col = "week", group = "person",
+#'     facet.by = "sequence", smooth = "mean", events = events) +
+#'     ggplot2::labs(x = "Week", y = "Butyrate (mM)")
 NULL
 
 #' @rdname plotTrend
@@ -323,10 +380,11 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         .check_column(x, group.by)
         .check_column(x, facet.by)
         x <- .align_time(x, time.col, group, align.to)
-        events <- .check_events(events, x, time.col)
         .check_trend_args(x, time.col, group, type, layout,
             show.individuals, band, fit, baseline, rolling, window,
             detection, period, events, facet.by)
+        events <- .trend_events(events, x, time.col, group, facet.by,
+            period)
         df <- .trend_data(x, y, time.col, group, assay.type, baseline,
             rolling, window, period, max.gap)
         if (!is.null(detection)) {
@@ -345,7 +403,8 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             paste(" since", align.to), if (!is.null(period))
             paste(" within a period of", period))
         .plot_trend(df, time.col, layout, show.individuals, smooth, band,
-            fit, group.by, facet.by, events, !is.null(align.to), ...) +
+            fit, group.by, facet.by, events, !is.null(align.to),
+            ..., cycle = period) +
             .scale_period(period) + labs(x = xlab, y = ylab)
     }
 )
@@ -405,15 +464,77 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             "'rolling' or 'fit'.", call. = FALSE)
     }
     .check_number(period, 0, open = TRUE, null = TRUE)
-    if (!is.null(period) && (type == "visit" || !is.null(events) ||
-            is.data.frame(fit))) {
-        stop("'period' needs numeric, Date or POSIXct times, without ",
-            "'events' or a 'fit' table.", call. = FALSE)
+    if (!is.null(period) && type == "visit") {
+        stop("'period' needs numeric, Date or POSIXct times.", call. = FALSE)
+    }
+    if (!is.null(period) && is.data.frame(fit)) {
+        .check_cycle(fit[[time.col]], period, paste0("'fit$", time.col, "'"))
     }
     if (any(group %in% names(events)) && !identical(facet.by, group)) {
         stop("'events' of single subjects need facet.by = group; use ",
             "'align.to' for an event time per subject.", call. = FALSE)
     }
+}
+
+# Error unless the times v are numbers within one cycle, 0 to period.
+.check_cycle <- function(v, period, what) {
+    if (!(is.numeric(v) || is.logical(v) && all(is.na(v))) ||
+            any(v < 0 | v > period, na.rm = TRUE)) {
+        stop(what, " must hold numbers from 0 to ", period, ", the time ",
+            "within one cycle, with 'period'.", call. = FALSE)
+    }
+}
+
+# Checked events of plotTrend, in cycle time with period. In a facet.by
+# column, they take the values of that column of x, with its levels, so that
+# they neither reorder the panels nor add empty ones.
+#' @importFrom SummarizedExperiment colData
+.trend_events <- function(events, x, time.col, group, facet.by, period) {
+    if (!is.null(period)) {
+        events <- .cycle_events(events, period)
+        x[[time.col]] <- .time_numeric(colData(x)[[time.col]])
+    }
+    panel <- if (!identical(facet.by, group)) facet.by
+    events <- .check_events(events, x, time.col, panel)
+    if (any(panel %in% names(events))) {
+        v <- colData(x)[[panel]]
+        events[[panel]] <- v[match(as.character(events[[panel]]),
+            as.character(v))]
+    }
+    events
+}
+
+# Events in cycle time. An event whose end is before its start runs over the
+# end of the cycle: it is split into two rows, and its label stays on the
+# longer one. .check_events() stops on events without a start.
+.cycle_events <- function(events, period) {
+    if (!is.data.frame(events) || !"start" %in% names(events)) {
+        return(events)
+    }
+    events <- as.data.frame(events)
+    for (col in intersect(c("start", "end"), names(events))) {
+        .check_cycle(events[[col]], period, paste0("'events$", col, "'"))
+    }
+    over <- which(events[["end"]] < events[["start"]])
+    if (length(over) == 0L) {
+        return(events)
+    }
+    # A start at the end of the cycle is a start at 0.
+    events$start[over] <- events$start[over] %% period
+    over <- over[events$end[over] < events$start[over]]
+    # An end at 0 is an end at the end of the cycle, without a second part.
+    split <- over[events$end[over] > 0]
+    second <- events[split, , drop = FALSE]
+    second$start <- rep(0, nrow(second))
+    events$end[over] <- period
+    if ("label" %in% names(events)) {
+        events$label <- as.character(events$label)
+        second$label <- as.character(second$label)
+        longer <- second$end > period - events$start[split]
+        events$label[split[longer]] <- ""
+        second$label[!longer] <- ""
+    }
+    rbind(events, second)
 }
 
 # x with time.col made relative to the event time in the align.to column,
@@ -525,12 +646,16 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_boxplot
 #'   geom_violin geom_vline facet_wrap facet_grid vars labs
 .plot_trend <- function(df, time.col, layout, show.individuals, smooth,
-        band, fit, group.by, facet.by, events, aligned, ...) {
+        band, fit, group.by, facet.by, events, aligned, ...,
+        cycle = NULL) {
     # After align.to, summaries and fits stop at the event: one curve
     # before it and one from time 0 on.
     df$.side <- if (aligned) df[[time.col]] >= 0 else TRUE
     # All layers of a group are drawn at the place of its boxes.
     x.col <- time.col
+    # Times on the axis, a whole cycle with period: labels of events in the
+    # right half end at their event.
+    span <- if (is.null(cycle)) df[[time.col]] else c(0, cycle)
     visits <- if (is.factor(df[[time.col]])) levels(df[[time.col]])
     dots <- list(...)
     if (layout != "line" && .side_by_side(df, time.col, group.by,
@@ -553,7 +678,7 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     p <- ggplot(df, aes(x = .data[[x.col]], y = .data$.y,
             colour = if (!is.null(group.by)) .data[[group.by]],
             fill = if (!is.null(group.by)) .data[[group.by]])) +
-        .events_layer(events, "bands", text = TRUE, x = df[[time.col]])
+        .events_layer(events, "bands", text = TRUE, x = span)
     if (layout != "line") {
         # One box or violin per time and group.by group; individual points
         # replace the outlier points of boxes.
@@ -581,7 +706,7 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             linetype = "dashed", linewidth = 1),
         if (is.data.frame(fit)) .fit_layers(fit, time.col, group.by,
             split = aligned, x.col = x.col),
-        .events_layer(events, "markers", text = TRUE, x = df[[time.col]]),
+        .events_layer(events, "markers", text = TRUE, x = span),
         .label_room(events),
         if (aligned) geom_vline(xintercept = 0, linetype = "dashed",
             colour = "grey40"),
