@@ -500,6 +500,9 @@ test_that("an event over the end of the cycle is two bands", {
     expect_equal(text$x, 0)
     text <- bands(14, 2, factor("night"))$text
     expect_equal(text$x[text$label == "night"], 24)
+    # Of two equal parts, the first has the label.
+    text <- bands(18, 6, "night")$text
+    expect_equal(text$x[text$label == "night"], 24)
     # Both ends of the cycle are the same time.
     expect_equal(unlist(bands(22, 0)$x, use.names = FALSE), c(22, 24))
     expect_equal(unlist(bands(24, 6)$x, use.names = FALSE), c(0, 6))
@@ -526,7 +529,10 @@ test_that("a fit table is drawn in cycle time with period", {
     expect_equal(line$y, c(1, 3, 1))
     ribbon <- drawn(p, "GeomRibbon")[[1L]]
     expect_equal(ribbon$ymax, c(2, 4, 2))
-    expect_length(drawn(p, "GeomRect"), 1L)
+    band <- drawn(p, "GeomRect")[[1L]]
+    band <- band[order(band$xmin), ]
+    expect_equal(band$xmin, c(0, 22))
+    expect_equal(band$xmax, c(6, 24))
 })
 
 test_that("Date and POSIXct cycles take events and fits as numbers", {
@@ -1017,6 +1023,11 @@ test_that("events of unknown panels are removed with a message", {
         fixed = TRUE)
     expect_identical(nrow(ggplot_build(p)$layout$layout), 2L)
     expect_identical(nrow(drawn(p, "GeomRect")[[1L]]), 4L)
+    # Unknown subjects are kept, in a panel without data.
+    expect_no_message(p <- plotTrend(crossover, "y", "week", "id",
+        facet.by = "id", events = data.frame(id = c("a", "z"), start = 1)))
+    expect_identical(as.character(ggplot_build(p)$layout$layout$id),
+        c("a", "b", "c", "d", "z"))
 })
 
 test_that("events per panel work with period and detection", {
