@@ -43,7 +43,8 @@ test_that("runs last until the next run and are censored at the end", {
     # s2: a 0-2 until p at 3, p 3 censored.
     expect_equal(runs(f), data.frame(.state = c("p", "a", "p", "a", "p"),
         .time = c(2, 2, 1, 3, 0), .status = c(1L, 1L, 0L, 1L, 0L),
-        .i = c(1L, 3L, 4L, 6L, 8L)))
+        .i = c(1L, 3L, 4L, 6L, 8L),
+        .subject = c("s1", "s1", "s1", "s2", "s2")))
     # Gaps above 1.5 end runs, censored: s1 a at 2, s2 a at 0.
     r <- runs(f, max.gap = 1.5)
     expect_equal(r$.time, c(2, 0, 1, 0, 1, 0))
@@ -60,10 +61,15 @@ test_that("plotRuns pools features into present and absent panels", {
     # at risk: 1 censored, then 2 ends.
     expect_equal(steps(p, "present")$.surv, c(1, 0))
     expect_equal(steps(p, "present")$.censored, c(1L, 0L))
-    # Absent runs: 2 and 3 of f, seen, and 5 and 3 of g, censored.
+    # The one absent run after a presence is that of f in s1, 2 until 4;
+    # f in s2 is absent before its first presence and g is never present.
     p <- plotRuns(toy, "t", "id")
-    expect_equal(steps(p, "absent")$.time, c(2, 3, 5))
-    expect_equal(steps(p, "absent")$.surv, c(0.75, 0.5, 0.5))
+    expect_equal(steps(p, "absent")$.time, 2)
+    expect_equal(steps(p, "absent")$.surv, 0)
+    expect_identical(levels(p$data$.panel),
+        c("present (n = 3 runs)", "absent (n = 1 run)"))
+    expect_error(plotRuns(toy, "t", "id", features = "g"),
+        "no feature is present")
     # Above detection = 1, f is present only at times 4 and 5 of s1.
     p <- plotRuns(toy, "t", "id", features = "f", detection = 1)
     expect_equal(steps(p, "present")$.time, 1)
@@ -85,10 +91,71 @@ test_that("plotRuns draws state runs by group and on log axes", {
 })
 
 test_that("plotRuns ends runs at skipped visits", {
-    # Visits 1, 2, 4 and 5: g is absent in two runs of one step, censored.
+    # Visits 1, 2, 4 and 5: above -1, g is present in two runs of one step,
+    # censored.
     se <- toy["g", 1:4]
     se$visit <- factor(c(1, 2, 4, 5), levels = 1:5)
-    p <- plotRuns(se, "visit", "id")
+    p <- plotRuns(se, "visit", "id", detection = -1)
     expect_equal(p$data$.time, c(0, 1))
     expect_equal(p$data$.censored, c(0L, 2L))
+    expect_equal(as.numeric(layer_scales(p)$x$get_breaks()), c(0, 1))
+})
+
+test_that("absences count from the first presence of each subject", {
+    # s1: absent, present, absent, present; s2: absent; s3: present, absent.
+    r <- data.frame(.state = c("absent", "present", "absent", "present",
+        "absent", "present", "absent"),
+        .subject = rep(c("s1", "s2", "s3"), c(4, 1, 2)))
+    expect_identical(rownames(.after_presence(r)),
+        c("2", "3", "4", "6", "7"))
+    expect_identical(nrow(.after_presence(r[5L, ])), 0L)
+})
+
+test_that("plotRuns bands take the runs of a subject as a cluster", {
+    # Subject d has three runs in A of length d and runs in B of length 1.
+    df <- do.call(rbind, lapply(1:6, function(d) data.frame(
+        id = paste0("s", d), t = c(0, d, d + 1, 2 * d + 1, 2 * d + 2,
+            3 * d + 2), state = rep(c("A", "B"), 3))))
+    se <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 36L)),
+        colData = DataFrame(df))
+    p <- plotRuns(se, "t", "id", state.col = "state")
+    band <- p$data[p$data$.state == "A" & p$data$.surv > 0, ]
+    # Three equal runs of a subject say as much as one of them.
+    one <- survival::survfit(survival::Surv(1:6, rep(1, 6)) ~ 1)
+    expect_equal(band$.lower, c(1, one$lower[1:5]))
+    expect_equal(band$.upper, c(1, one$upper[1:5]))
+    pooled <- survival::survfit(
+        survival::Surv(rep(1:6, each = 3), rep(1, 18)) ~ 1)
+    expect_true(all(band$.lower[-1L] < pooled$lower[1:5]))
+    expect_identical(levels(p$data$.panel),
+        c("A (n = 18 runs)", "B (n = 18 runs)"))
+    # No band with fewer than five subjects.
+    p <- plotRuns(se[, se$id %in% paste0("s", 1:4)], "t", "id",
+        state.col = "state")
+    expect_true(all(is.na(p$data$.lower)) && all(is.na(p$data$.upper)))
+    expect_equal(nrow(layer_data(p, 2L)), nrow(p$data))
+})
+
+test_that("plotRuns keeps the order of groups and names missing ones", {
+    toy$arm <- factor(toy$arm, levels = c("y", "x"))
+    p <- plotRuns(toy, "t", "id", state.col = "state", group.by = "arm")
+    expect_identical(levels(p$data$.by), c("y", "x"))
+    d <- layer_data(p, 2L)
+    expect_identical(unique(d$colour[d$group == 2L]), .okabe_ito[[2L]])
+    toy$arm[toy$id == "s1"] <- NA
+    expect_message(p <- plotRuns(toy, "t", "id", state.col = "state",
+        group.by = "arm"), "Removed 5 samples with a missing 'arm'")
+    expect_setequal(as.character(p$data$.by), "y")
+})
+
+test_that("the log axis of shares ends at 1", {
+    # A: s1 1 (seen) and s2 1 (censored), so the only share drawn is 0.5.
+    p <- plotRuns(toy[, c(2, 3, 7, 8)], "t", "id", state.col = "state",
+        layout = "ccdf")
+    expect_equal(p$data$.surv, 0.5)
+    y <- layer_scales(p)$y
+    expect_equal(y$get_limits(), log10(c(0.5, 1)))
+    expect_true(all(log10(c(0.5, 1)) %in% y$get_breaks()))
+    expect_equal(.share_breaks(c(0.17, 1)), c(0.02, 0.05, 0.1, 0.2, 0.5, 1))
+    expect_equal(.share_breaks(c(5e-4, 1)), 10^(-4:0))
 })
