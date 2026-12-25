@@ -90,7 +90,10 @@ values over the data, use the \code{fit} argument of
 
 An effect estimated at visits is known only there, so visits have a
 point with its interval each, side by side for the \code{group.by}
-groups, joined by a thin line to guide the eye.
+groups, joined by a thin line to guide the eye. Rename visits with the
+\code{labels} of
+\code{\link[ggplot2]{scale_x_discrete}}, and order them with the levels
+of the factor.
 
 The \code{null} curves and the p-value curve with points sized by the
 number of subjects follow the plots of SplinectomeR (Shields-Cutler et

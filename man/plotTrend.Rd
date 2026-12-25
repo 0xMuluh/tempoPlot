@@ -82,7 +82,8 @@ factor of visits. (Default: \code{"none"})}
 these quantiles of \code{y} at each distinct time, such as
 \code{c(0.25, 0.75)} for the interquartile range, per
 \code{group.by} group. The band ends where a group has fewer than
-three values at a time. (Default: \code{NULL})}
+three values at a time, so it needs at least two neighbouring times
+with three values each. (Default: \code{NULL})}
 
 \item{fit}{Model results on the scale of \code{y}, drawn over the data:
 a \code{character scalar} naming a numeric \code{colData(x)} column of
@@ -184,6 +185,14 @@ drawn in level order, including levels without samples. With
 relative to the event as well; for \code{Date} times they are in days.
 The plot data hold all columns of \code{colData(x)}, so further layers
 can use them.
+
+Rename visits with the \code{labels} of
+\code{\link[ggplot2]{scale_x_discrete}}, and order them with the levels
+of the factor.
+
+Labelled \code{events} set the y scale, for room above the data, and
+\code{period} sets the x scale. A scale added to the plot replaces
+them, so give that scale an \code{expand} or \code{limits}.
 
 A trend of \code{y} within a window raises the rolling variance and
 autocorrelation by itself. Dakos et al. (2012) therefore remove slow
