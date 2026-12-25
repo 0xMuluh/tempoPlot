@@ -98,16 +98,19 @@ addDOC <- function(tse) {
     tse
 }
 
-# Daily samples of four artificial guts, pairs from different guts
+# Daily samples of four artificial guts, pairs from different guts. Leave
+# out samples with few reads: a pair that shares a single taxon has a
+# dissimilarity of zero
 data("SilvermanAGutData", package = "miaTime")
 tse <- SilvermanAGutData
 tse <- tse[, tse$SampleType == "Daily" &
-    colSums(SummarizedExperiment::assay(tse)) > 0]
+    colSums(SummarizedExperiment::assay(tse)) > 1000]
 plotDOC(addDOC(tse), overlap = "overlap", dissimilarity = "rjsd",
     group = "Vessel", pairs = "between") +
     ggplot2::labs(y = "root JSD of shared taxa")
 
-# Samples of 77 adults, about 22,000 pairs from different subjects
+# Samples of 77 adults, about 22,000 pairs from different subjects. Almost
+# all overlaps are above 0.99, too narrow a range for a conclusion
 data("hitchip1006", package = "miaTime")
 tse <- hitchip1006
 # Some profiles are stored twice; keep the first copy

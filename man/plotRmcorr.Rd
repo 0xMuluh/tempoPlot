@@ -41,7 +41,7 @@ A \code{ggplot} object.
 \code{plotRmcorr()} draws two variables of the same samples against each
 other with one fitted line per subject. The lines share the common
 within-subject slope, and the subtitle gives the repeated-measures
-correlation with its 95\\% confidence interval.
+correlation with its 95\% confidence interval.
 }
 \details{
 The repeated-measures correlation of Bakdash and Marusich (2017,
