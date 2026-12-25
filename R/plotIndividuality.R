@@ -61,18 +61,22 @@
 #' tse <- hitchip1006
 #' tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 2))]
 #' tse <- mia::addDissimilarity(tse, method = "bray", assay.type = "counts")
-#' plotIndividuality(tse, dissimilarity = "bray", group = "subject")
+#' plotIndividuality(tse, dissimilarity = "bray", group = "subject") +
+#'     ggplot2::labs(x = "Bray-Curtis dissimilarity", colour = "Subjects")
 #'
 #' # By sex
 #' plotIndividuality(tse, dissimilarity = "bray", group = "subject",
-#'     layout = "box", facet.by = "sex")
+#'     layout = "box", facet.by = "sex") +
+#'     ggplot2::labs(x = "Subjects", y = "Bray-Curtis dissimilarity")
 #'
 #' # Across age windows, with pairs of subjects of the same and of
 #' # different sex
 #' tse$age.window <- cut(tse$age, c(18, 30, 40, 50, 60, 80),
 #'     include.lowest = TRUE)
 #' plotIndividuality(tse, dissimilarity = "bray", group = "subject",
-#'     layout = "time", time.col = "age.window", group.by = "sex")
+#'     layout = "time", time.col = "age.window", group.by = "sex") +
+#'     ggplot2::labs(x = "Age (years)", y = "Bray-Curtis dissimilarity",
+#'         colour = "Subjects", fill = "Subjects")
 NULL
 
 #' @rdname plotIndividuality
@@ -136,12 +140,15 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_density geom_boxplot
 #'   geom_violin labs facet_wrap vars
+#' @importFrom utils modifyList
 .plot_individuality <- function(df, dissimilarity, layout, time.col,
         facet.by, ...) {
     if (layout == "density") {
         p <- ggplot(df, aes(x = .data$dissimilarity,
                 colour = .data$pair)) +
-            geom_density(...) +
+            # The keys are lines, as the curves are.
+            do.call(geom_density, modifyList(list(key_glyph = "path"),
+                list(...))) +
             .scale_categorical("colour") +
             labs(x = dissimilarity, colour = "pair")
     } else if (layout == "time") {

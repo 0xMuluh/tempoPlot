@@ -21,7 +21,9 @@
 #'   \code{\link[ggplot2:geom_tile]{geom_tile}}.
 #'
 #' @details
-#' Weeks start on Monday. Days and weeks without samples are left blank.
+#' Weeks start on Monday, and the dates on the axis are Mondays. Days and
+#' weeks without samples are left blank. The darkest tiles have the most
+#' samples.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -72,21 +74,42 @@ setMethod("plotCalendar", signature = c(x = "SummarizedExperiment"),
             data.frame(.x = as.integer(format(monday, "%V")),
                 .y = factor(format(monday, "%G")))
         }
+        # Weekdays without samples stay levels of .y.
         df <- aggregate(list(n = rep(1L, nrow(df))), by = df, FUN = sum)
         .plot_calendar(df, unit, ...)
     }
 )
 
-#' @importFrom ggplot2 ggplot aes .data geom_tile labs
+# A tile is one week wide whatever the spacing of the samples, by default
+# the smallest distance between two of them.
+#' @importFrom ggplot2 ggplot aes .data geom_tile labs scale_x_continuous
+#'   scale_x_date scale_y_discrete
 #' @importFrom utils modifyList
 .plot_calendar <- function(df, unit, ...) {
     p <- ggplot(df, aes(x = .data$.x, y = .data$.y, fill = .data$n)) +
-        do.call(geom_tile, modifyList(list(colour = "white"), list(...))) +
-        .scale_sequential("fill") + .theme_tempoPlot() +
+        do.call(geom_tile, modifyList(list(colour = "white",
+            width = if (unit == "day") 7 else 1), list(...))) +
+        .scale_sequential("fill", direction = -1, breaks = .whole_breaks) +
+        .theme_tempoPlot() +
         labs(fill = "samples")
     if (unit == "day") {
-        p + labs(x = "week starting", y = NULL)
+        p + scale_x_date(breaks = .monday_breaks, labels = .day_labels) +
+            scale_y_discrete(drop = FALSE) +
+            labs(x = "week starting", y = NULL)
     } else {
-        p + labs(x = "week of the year", y = "year")
+        p + scale_x_continuous(breaks = .whole_breaks) +
+            labs(x = "week of the year", y = "year")
     }
+}
+
+# Mondays within limits, a whole number of weeks apart. 1970-01-05, day 4,
+# was a Monday.
+.monday_breaks <- function(limits) {
+    .Date(7 * .whole_breaks((as.numeric(limits) - 4) / 7) + 4)
+}
+
+# Dates as month and day, with the year when they cover more than one.
+.day_labels <- function(x) {
+    years <- unique(format(x[!is.na(x)], "%Y"))
+    format(x, if (length(years) > 1L) "%Y-%m-%d" else "%b %d")
 }

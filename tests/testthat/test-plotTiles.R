@@ -217,3 +217,40 @@ test_that("plotTiles clusters categorical profiles by matching cells", {
     expect_identical(abs(diff(match(c("a", "c"), lv))), 1L)
     expect_false(lv[2L] == "b")
 })
+
+test_that("plotTiles clusters with the larger means on top", {
+    # Clusters {a, b} and {c, d}; the mean of c is the largest.
+    res <- data.frame(feature = rep(c("a", "b", "c", "d"), each = 2),
+        t = rep(1:2, 4), lfc = c(1, 1, 1.1, 1.1, 9, 9, 8, 8))
+    lv <- function(res) levels(plotTiles(res, "t", effect = "lfc",
+        order.by = "cluster")$data$.feature)
+    expect_identical(lv(res), c("a", "b", "d", "c"))
+    res$lfc <- -res$lfc
+    expect_identical(lv(res), c("c", "d", "b", "a"))
+    # A feature without values has no mean.
+    res$lfc[1:2] <- NA
+    expect_setequal(lv(res), c("a", "b", "c", "d"))
+})
+
+test_that("plotTiles has a square-root scale for abundances only", {
+    fill <- function(p) p$scales$get_scales("fill")$get_transformation()$name
+    p <- plotTiles(toy, "t", "id")
+    expect_identical(fill(p), "sqrt")
+    # Values 0, 1 and 4 are evenly spaced on the scale.
+    ld <- layer_data(p)
+    even <- layer_data(ggplot(data.frame(v = c(0, 1, 2, sqrt(5))),
+        aes(v, v, fill = v)) + geom_tile() + .scale_sequential("fill"))
+    expect_identical(unique(ld$fill[p$data$.value == 1]), even$fill[2L])
+    expect_identical(unique(ld$fill[p$data$.value == 4]), even$fill[3L])
+    neg <- toy
+    assay(neg) <- assay(neg) - 2
+    expect_identical(fill(plotTiles(neg, "t", "id")), "identity")
+    expect_identical(fill(plotTiles(toy, "t", "id", value = "occupancy")),
+        "identity")
+})
+
+test_that("plotTiles warns that group.by needs level = 'group'", {
+    expect_warning(plotTiles(toy, "t", "id", group.by = "arm"),
+        "only with level = \"group\"")
+    expect_no_warning(plotTiles(toy, "t", "id"))
+})

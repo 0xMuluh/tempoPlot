@@ -62,3 +62,24 @@ test_that("plotGaps counts visits in level steps and Dates in days", {
             function(t) diff(as.numeric(sort(t)))))))
     )
 })
+
+test_that("plotGaps has a histogram edge at zero, visits at bin centres", {
+    # Intervals 1, 4 and 10; none is below zero, so no bin is.
+    toy <- SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 5L)),
+        colData = DataFrame(id = c("b", "a", "a", "b", "a"),
+            t = c(10, 5, 0, 0, 1)))
+    ld <- layer_data(plotGaps(toy, "t", "id", binwidth = 2))
+    expect_equal(min(ld$xmin), 0)
+    expect_equal(ld$count[1:2], c(1, 1))
+    ld <- layer_data(plotGaps(toy, "t", "id", binwidth = 2, center = 0))
+    expect_equal(min(ld$xmin), -1)
+    toy$v <- factor(toy$t, levels = c(0, 1, 5, 10))
+    # Steps between visits: 3, 1 and 1.
+    p <- plotGaps(toy, "v", "id", binwidth = 1)
+    ld <- layer_data(p)
+    expect_equal(ld$x[ld$count > 0], c(1, 3))
+    breaks <- ggplot_build(p)$layout$panel_params[[1L]]$x$get_breaks()
+    breaks <- breaks[!is.na(breaks)]
+    expect_equal(breaks, round(breaks))
+})

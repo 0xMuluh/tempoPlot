@@ -105,3 +105,20 @@ test_that("plotLagHeatmap counts lags in visits for a visit factor", {
     df <- plotLagHeatmap(se, "y", "t", max.lag = 1)$data
     expect_lt(df$.r[df$.feature == "a" & df$.lag == 1], 1)
 })
+
+test_that("plotLagHeatmap says what the lags and the pairs are", {
+    p <- plotLagHeatmap(toy, "y", "t", max.lag = 2)
+    expect_identical(p$labels$x,
+        "lag in samples\n(> 0: feature before y, < 0: after)")
+    # 20 samples give 20 pairs at lag 0 and 18 at lags -2 and 2.
+    expect_identical(p$labels$caption, "Pairs per cell: 18 to 20")
+    panel <- ggplot_build(p)$layout$panel_params[[1L]]
+    expect_equal(as.numeric(panel$x$get_breaks()), -2:2)
+    expect_equal(panel$x.range, c(-2.5, 2.5))
+    p <- plotLagHeatmap(toy, "y", "t", max.lag = 0)
+    expect_identical(p$labels$caption, "Pairs per cell: 20")
+    # Missing values are not pairs.
+    assay(toy)["a", 1:3] <- NA
+    p <- plotLagHeatmap(toy, "y", "t", max.lag = 0)
+    expect_identical(p$labels$caption, "Pairs per cell: 17 to 20")
+})

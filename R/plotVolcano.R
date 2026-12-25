@@ -49,7 +49,8 @@
 #'     p = apply(mat, 1, function(v) wilcox.test(v[male], v[!male])$p.value))
 #' res$q <- p.adjust(res$p, method = "fdr")
 #' plotVolcano(res, effect = "difference", p.col = "q", label.top = 5,
-#'     feature.col = "genus")
+#'     feature.col = "genus") +
+#'     ggplot2::labs(x = "Men - women (clr)")
 NULL
 
 #' @rdname plotVolcano
@@ -113,13 +114,16 @@ setMethod("plotVolcano", signature = c(x = "data.frame"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_point geom_hline geom_vline labs
 #' @importFrom ggrepel geom_text_repel
+#' @importFrom utils modifyList
 .plot_volcano <- function(df, effect, p.col, threshold, ...) {
     ggplot(df, aes(x = .data$effect, y = -log10(.data$p))) +
         geom_vline(xintercept = 0, colour = "grey60") +
         geom_hline(yintercept = -log10(threshold), linetype = "dashed",
             colour = "grey40") +
-        geom_point(aes(colour = .data$significant), ...) +
-        geom_text_repel(aes(label = .data$.label), size = 3,
+        # Both keys are drawn when no feature is significant, or all are.
+        do.call(geom_point, c(list(aes(colour = .data$significant)),
+            modifyList(list(show.legend = TRUE), list(...)))) +
+        geom_text_repel(aes(label = .data$.label), size = .text_size(),
             max.overlaps = Inf, min.segment.length = 0) +
         .scale_highlight("colour") +
         labs(x = effect, y = paste0("-log10(", p.col, ")"),

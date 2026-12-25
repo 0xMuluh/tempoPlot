@@ -23,8 +23,9 @@
 #'
 #' @param order.by \code{Character scalar}. Orders subjects by their first
 #'   sampling time (\code{"first"}) or by number of samples, most first
-#'   (\code{"n"}). Ties keep the order of \code{group}. The first subject is
-#'   at the top. (Default: \code{"first"})
+#'   (\code{"n"}). Ties are broken by the time from the first to the last
+#'   sample, longest first, then keep the order of \code{group}. The first
+#'   subject is at the top. (Default: \code{"first"})
 #'
 #' @param max.gap \code{Numeric scalar}. Breaks a lane where consecutive
 #'   samples of a subject are further apart than this, in \code{time.col}
@@ -53,8 +54,8 @@
 #'
 #' @details
 #' Numeric and \code{Date} times are drawn on a continuous axis. Visits are
-#' drawn in level order, including levels without samples. Above 60
-#' subjects, subject labels are hidden.
+#' drawn in level order, including levels without samples. Subject labels
+#' that would overlap are left out.
 #'
 #' For visits, a sample is missing when a subject has no sample at a visit
 #' after its first one, including visits after its last sample (dropout).
@@ -72,11 +73,14 @@
 #' tse <- hitchip1006
 #' tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 3))]
 #' plotSwimmer(tse, time.col = "time", group = "subject",
-#'     colour.by = "bmi_group")
+#'     colour.by = "bmi_group") +
+#'     ggplot2::labs(x = "Time from the first sample", y = "Subject",
+#'         colour = "BMI group")
 #'
 #' # Mark gaps longer than a year
 #' plotSwimmer(tse, time.col = "time", group = "subject", max.gap = 1,
-#'     missing = "show")
+#'     missing = "show") +
+#'     ggplot2::labs(x = "Time from the first sample", y = "Subject")
 #'
 #' # Perturbations of three bioreactors run on the same schedule
 #' data("minimalgut", package = "miaTime")
@@ -86,7 +90,8 @@
 #'     end = c(24, NA, 436),
 #'     label = c("batch", "Blautia added", "double dilution rate"))
 #' plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
-#'     events = events)
+#'     events = events) +
+#'     ggplot2::labs(x = "Time (h)", y = NULL)
 #'
 #' # Which samples have species counts, short-chain fatty acids and
 #' # optical density
@@ -100,7 +105,8 @@
 #'         density = SummarizedExperiment::SummarizedExperiment(
 #'             t(as.matrix(cd[od, "OpticalDensity", drop = FALSE])))),
 #'     colData = cd)
-#' plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier")
+#' plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
+#'     ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
 NULL
 
 #' @rdname plotSwimmer
@@ -144,16 +150,23 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
 
         # Rows are grouped by subject, so each run is one subject.
         runs <- rle(as.character(df[[group]]))
-        first <- cumsum(runs$lengths) - runs$lengths + 1L
-        key <- switch(order.by,
-            first = .time_numeric(df[[time.col]])[first],
-            n = -runs$lengths)
-        df[[group]] <- factor(df[[group]],
-            levels = rev(runs$values[order(key)]))
+        last <- cumsum(runs$lengths)
+        first <- last - runs$lengths + 1L
+        tnum <- .time_numeric(df[[time.col]])
+        rows <- .order_subjects(tnum[first], tnum[last], runs$lengths,
+            order.by)
+        df[[group]] <- factor(df[[group]], levels = rev(runs$values[rows]))
         .plot_swimmer(df, time.col, group, colour.by, missing,
             if (missing == "show") missed, events, ...)
     }
 )
+
+# Order of subjects from top to bottom, given the time of their first and
+# last sample and their number of samples n. Ties go to the longest
+# follow-up.
+.order_subjects <- function(first, last, n, order.by) {
+    order(if (order.by == "first") first else -n, first - last)
+}
 
 # Visits without a sample after the first visit of each subject: a
 # data.frame with the group and time.col columns, NULL for other times.
@@ -184,7 +197,7 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
 }
 
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_segment
-#'   labs scale_x_discrete theme element_blank
+#'   labs scale_x_discrete scale_y_discrete guide_axis
 .plot_swimmer <- function(df, time.col, group, colour.by = NULL,
         missing = "break", missed = NULL, events = NULL, ...) {
     rows <- levels(df[[group]])
@@ -212,14 +225,9 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         p <- p + scale_x_discrete(drop = FALSE)
     }
     # Event fills are categorical whatever colour.by is.
-    p <- p + .scale_by(df, colour.by, "colour") +
+    p + scale_y_discrete(guide = guide_axis(check.overlap = TRUE)) +
+        .scale_by(df, colour.by, "colour") +
         .scale_categorical("fill") + .theme_tempoPlot()
-    # Labels of more than 60 rows overlap.
-    if (length(rows) > 60L) {
-        p <- p + theme(axis.text.y = element_blank(),
-            axis.ticks.y = element_blank())
-    }
-    p
 }
 
 #' @rdname plotSwimmer
@@ -255,9 +263,9 @@ setMethod("plotSwimmer", signature = c(x = "MultiAssayExperiment"),
         tnum <- .time_numeric(time)
         subject <- as.character(cd[[group]])
         first <- tapply(tnum, subject, min)
-        n <- tapply(tnum, subject, length)
-        key <- if (order.by == "first") first else -n
-        rows <- rev(names(key)[order(key)])
+        rows <- rev(names(first)[.order_subjects(first,
+            tapply(tnum, subject, max), tapply(tnum, subject, length),
+            order.by)])
         df$.row <- match(df[[group]], rows)
         k <- length(exps)
         offset <- if (k == 1L) 0 else seq(0.3, -0.3, length.out = k)
@@ -267,15 +275,17 @@ setMethod("plotSwimmer", signature = c(x = "MultiAssayExperiment"),
 )
 
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point labs
-#'   scale_y_continuous scale_x_discrete
+#'   scale_y_continuous scale_x_discrete guide_axis
 .plot_swimmer_mae <- function(df, time.col, group, rows, ...) {
     p <- ggplot(df, aes(x = .data[[time.col]], y = .data$.y,
             colour = .data$.experiment)) +
         geom_line(aes(group = interaction(.data$.row,
             .data$.experiment)), alpha = 0.4) +
         geom_point(...) +
-        scale_y_continuous(breaks = seq_along(rows), labels = rows) +
-        labs(x = time.col, y = group, colour = "experiment")
+        scale_y_continuous(breaks = seq_along(rows), labels = rows,
+            guide = guide_axis(check.overlap = TRUE)) +
+        labs(x = time.col, y = group, colour = "experiment") +
+        .scale_categorical("colour") + .theme_tempoPlot()
     if (is.factor(df[[time.col]])) {
         p <- p + scale_x_discrete(drop = FALSE)
     }

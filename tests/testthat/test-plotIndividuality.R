@@ -83,3 +83,11 @@ test_that("plotIndividuality layout time summarises pairs per window", {
     expect_identical(line$colour[order(line$group)], .okabe_ito[1:2])
     expect_identical(p$labels$y, "d")
 })
+
+test_that("plotIndividuality has lines as keys of density curves", {
+    glyph <- function(p) get("draw_key", envir = p$layers[[1L]]$geom)
+    expect_identical(glyph(plotIndividuality(toy, "d", "id")),
+        draw_key_path)
+    expect_identical(glyph(plotIndividuality(toy, "d", "id",
+        key_glyph = "point")), draw_key_point)
+})
