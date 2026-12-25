@@ -140,7 +140,7 @@
 #' # profile, whose enterotype is "NA", stay blank
 #' data("temporalMicrobiome20", package = "miaTime")
 #' tse <- temporalMicrobiome20
-#' tse <- tse[, tse$enterotype != "NA"]
+#' tse <- tse[, !is.na(tse$day) & tse$enterotype != "NA"]
 #' plotSwimmer(tse, time.col = "day", group = "person_id",
 #'     colour.by = "enterotype", max.gap = 1, layout = "tile") +
 #'     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
@@ -284,7 +284,7 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_segment
 #'   geom_tile labs scale_x_discrete scale_y_discrete guide_axis theme
-#'   position_nudge unit
+#'   geom_blank position_nudge unit
 .plot_swimmer <- function(df, time.col, group, colour.by = NULL,
         missing = "break", missed = NULL, events = NULL, layout = "lane",
         ...) {
@@ -294,10 +294,10 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     behind <- if (tile) events[setdiff(names(events), "label")] else events
     p <- ggplot(df, aes(x = .data[[time.col]], y = .data[[group]])) +
         .events_layer(behind, "bands", group, rows)
-    if (!tile) {
-        p <- p + geom_line(aes(group = interaction(.data[[group]],
-            .data$.segment)))
-    }
+    # The first layer sets the order of the rows. The dashed lines cannot, as
+    # not every subject has one.
+    p <- p + if (tile) geom_blank() else
+        geom_line(aes(group = interaction(.data[[group]], .data$.segment)))
     if (missing == "show") {
         gaps <- .gap_lines(df, time.col, group)
         if (nrow(gaps)) {

@@ -55,7 +55,7 @@ test_that("gaps longer than max.gap stay blank between tiles", {
 
 test_that("ticks below the tiles mark the sampling times", {
     p <- swim(toy, "t", max.gap = 3)
-    expect_identical(geoms(p), c("GeomTile", "GeomTile"))
+    expect_identical(geoms(p), c("GeomBlank", "GeomTile", "GeomTile"))
     ld <- tiles(p, 2L)
     expect_equal(ld$xmin, c(4, 0, 2, 6, 0, 10))
     expect_equal(ld$xmax, ld$xmin)
@@ -134,14 +134,16 @@ test_that("missing samples are shown in the blank gaps", {
     p <- swim(visits, "visit", missing = "show")
     # The dashed line lies under the tiles.
     expect_identical(geoms(p),
-        c("GeomSegment", "GeomTile", "GeomTile", "GeomPoint"))
-    gap <- layer_data(p, 1L)
+        c("GeomBlank", "GeomSegment", "GeomTile", "GeomTile", "GeomPoint"))
+    # Only a has a gap, which does not move its row.
+    expect_identical(layer_scales(p)$y$get_limits(), c("b", "a"))
+    gap <- layer_data(p, 2L)
     expect_equal(as.numeric(c(gap$x, gap$xend)), c(2, 4))
-    missed <- layer_data(p, 4L)
+    missed <- layer_data(p, 5L)
     expect_equal(as.numeric(missed$x), c(3, 4))
     expect_equal(as.numeric(missed$y), c(2, 1))
 
-    gap <- layer_data(swim(toy, "t", missing = "show", max.gap = 3), 1L)
+    gap <- layer_data(swim(toy, "t", missing = "show", max.gap = 3), 2L)
     expect_equal(sort(as.numeric(gap$x)), c(0, 2))
     expect_equal(sort(as.numeric(gap$xend)), c(6, 10))
 
@@ -157,16 +159,16 @@ test_that("events stay visible on tiles", {
     p <- swim(toy, "t", events = events)
     # A grey band under the tiles, then a box and a marker over them, each on
     # a white edge.
-    expect_identical(geoms(p), c("GeomRect", "GeomTile", "GeomTile",
-        "GeomRect", "GeomRect", "GeomPoint", "GeomPoint"))
+    expect_identical(geoms(p), c("GeomRect", "GeomBlank", "GeomTile",
+        "GeomTile", "GeomRect", "GeomRect", "GeomPoint", "GeomPoint"))
     expect_identical(layer_data(p, 1L)$fill, "grey50")
-    box <- layer_data(p, 5L)
+    box <- layer_data(p, 6L)
     expect_equal(as.numeric(box[c("xmin", "xmax", "ymin", "ymax")]),
         c(1, 5, 2.6, 3.4))
     expect_true(is.na(box$fill))
-    expect_identical(c(layer_data(p, 4L)$colour, box$colour),
+    expect_identical(c(layer_data(p, 5L)$colour, box$colour),
         c("white", "black"))
-    marker <- layer_data(p, 7L)
+    marker <- layer_data(p, 8L)
     expect_equal(as.numeric(c(marker$x, marker$y)), c(3, 2.3))
     # The fill still belongs to colour.by, and the events have one legend.
     expect_identical(tiles(p)$fill, tiles(swim(toy, "t"))$fill)
@@ -176,26 +178,26 @@ test_that("events stay visible on tiles", {
 
     # Events of all subjects, with a numeric fill and without labels.
     p <- swim(toy, "t", colour.by = "score", events = events[2:3])
-    expect_identical(geoms(p)[4:7],
+    expect_identical(geoms(p)[5:8],
         c("GeomRect", "GeomRect", "GeomVline", "GeomVline"))
-    expect_equal(layer_data(p, 5L)$ymax, Inf)
-    expect_equal(layer_data(p, 7L)$xintercept, 3)
+    expect_equal(layer_data(p, 6L)$ymax, Inf)
+    expect_equal(layer_data(p, 8L)$xintercept, 3)
     expect_null(p$scales$get_scales("linetype"))
 
     # Two events have two line types or two shapes.
     events$end <- NULL
     p <- swim(toy, "t", events = events)
-    expect_length(unique(layer_data(p, 4L)$shape), 2L)
+    expect_length(unique(layer_data(p, 5L)$shape), 2L)
     p <- swim(toy, "t", events = events[-1L])
-    expect_length(unique(layer_data(p, 4L)$linetype), 2L)
+    expect_length(unique(layer_data(p, 5L)$linetype), 2L)
     # An event without a label is still drawn.
     events$label[1L] <- NA
     p <- swim(toy, "t", events = events[-1L])
-    expect_identical(as.character(layer_data(p, 4L)$linetype),
+    expect_identical(as.character(layer_data(p, 5L)$linetype),
         c("solid", "solid"))
     events$label <- NA
     expect_identical(unique(layer_data(swim(toy, "t", events = events),
-        4L)$shape), 25)
+        5L)$shape), 25)
 })
 
 test_that("tiles can be split into panels", {
@@ -209,7 +211,7 @@ test_that("tiles can be split into panels", {
 })
 
 test_that("layout is checked and lanes stay the default", {
-    expect_error(plotSwimmer(toy, "t", "id", layout = "tile"),
+    expect_error(swim(toy, "t", colour.by = NULL),
         "layout = 'tile' requires 'colour.by'")
     expect_error(swim(toy, "t", layout = "bar"), "should be one of")
     lane <- suppressWarnings(plotSwimmer(toy, "t", "id",

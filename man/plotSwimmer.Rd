@@ -31,8 +31,8 @@ are columns of its \code{colData}, and each subject row has one band
 per experiment that marks the samples it contains.}
 
 \item{...}{additional arguments passed to
-\code{\link[ggplot2:geom_point]{geom_point}}, which draws the samples
-in both layouts.}
+\code{\link[ggplot2:geom_point]{geom_point}}, or with
+\code{layout = "tile"} to \code{\link[ggplot2:geom_tile]{geom_tile}}.}
 
 \item{time.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains sampling times: numeric, \code{Date},
@@ -107,8 +107,8 @@ longer gaps stay blank in the middle. The row of a subject starts at its
 first sample and ends at its last one. A subject with a single sample
 gets a tile of the median width, centred on its time. A visit fills its
 own place on the axis, and a visit without a sample stays blank, whatever
-\code{max.gap} is. The small dots are the samples. Samples without a value
-of \code{colour.by} are grey.
+\code{max.gap} is. A tick below the tile marks the time of its sample.
+Samples without a value of \code{colour.by} are grey.
 
 Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
@@ -160,12 +160,27 @@ plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
     ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
 
 # Enterotype of 20 women on each day. With max.gap = 1, days without a
-# sample stay blank. Samples without a profile have the enterotype "NA"
-# and are drawn grey
+# profile, whose enterotype is "NA", stay blank
 data("temporalMicrobiome20", package = "miaTime")
-tse <- temporalMicrobiome20[, !is.na(temporalMicrobiome20$day)]
-tse$enterotype[tse$enterotype == "NA"] <- NA
+tse <- temporalMicrobiome20
+tse <- tse[, tse$enterotype != "NA"]
 plotSwimmer(tse, time.col = "day", group = "person_id",
     colour.by = "enterotype", max.gap = 1, layout = "tile") +
     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
+
+# Events of single subjects, and gaps of more than five weeks
+# (illustrative values, not data)
+infants <- data.frame(infant = rep(c("A", "B", "C"), c(6, 5, 4)),
+    week = c(0, 2, 4, 8, 12, 16, 0, 3, 6, 9, 20, 2, 5, 10, 14),
+    type = c("1", "1", "2", "2", "3", "3", "1", "1", "2", "3", "3",
+        "2", "2", "2", "3"))
+se <- SummarizedExperiment::SummarizedExperiment(
+    matrix(0, 1, nrow(infants)), colData = infants)
+events <- data.frame(infant = c("A", "C", "A", "B", "C"),
+    start = c(3, 6, 10, 8, 12), end = c(5, 8, NA, NA, NA),
+    label = rep(c("antibiotics", "weaned"), c(2, 3)))
+plotSwimmer(se, time.col = "week", group = "infant",
+    colour.by = "type", max.gap = 5, missing = "show",
+    events = events, layout = "tile") +
+    ggplot2::labs(x = "Week", y = "Infant", fill = "Community type")
 }
