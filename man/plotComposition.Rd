@@ -141,8 +141,8 @@ plotComposition(tse, time.col = "visit", group = "subject",
     level = "group", group.by = "sex") +
     ggplot2::labs(x = "Visit", fill = "Phylum")
 
-# Bars at the sampling times: irregular samples have bars of different
-# widths, and days without a sample stay blank
+# Bars at the sampling times: with max.gap = 1, each bar covers its own
+# day, and days without a sample stay blank
 data("temporalMicrobiome20", package = "miaTime")
 tse <- temporalMicrobiome20
 tse <- tse[, tse$person_id \%in\% c("800", "820")]
