@@ -25,7 +25,8 @@
 #'
 #' @param fit \code{Character scalar}. Draws no fit (\code{"none"}) or a
 #'   straight line on log-log axes (\code{"power"}) for each subject; the
-#'   subtitle gives its slope. (Default: \code{"none"})
+#'   subtitle gives its slope, or the median and range of the slopes of
+#'   more than six subjects. (Default: \code{"none"})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_line]{geom_line}}.
@@ -34,19 +35,23 @@
 #' Frequencies are in cycles per \code{time.col} unit (per day for
 #' \code{Date}, per hour for \code{POSIXct} times), from one cycle over
 #' the series to half the median sampling rate. A linear trend is removed
-#' first, and the first and last tenth of the series are tapered with a
+#' first, and the first and last tenth of the samples are tapered with a
 #' cosine bell, as \code{\link[stats:spectrum]{spectrum}} does by default;
 #' the taper reduces the leakage of power from low to high frequencies.
-#' The power is normalised by the variance of the series. The
-#' periodogram allows uneven sampling; for even sampling it equals the
-#' classical periodogram. Subjects with fewer than four samples are left
-#' out.
+#' Series of fewer than ten samples are not tapered. The power is
+#' normalised by the variance of the series. The periodogram allows
+#' uneven sampling; for even sampling it equals the classical
+#' periodogram. Subjects with fewer than four samples, or with the same
+#' value in all samples, are left out with a message.
 #'
 #' The slope of the log-log fit gives the noise colour of the series:
 #' about 0 for white noise, -1 for pink, -2 for brown and below for black
 #' noise (Faust et al. 2018, doi:10.1186/s40168-018-0496-2).
 #' \code{\link{plotNoise}} classifies the features of each subject by
 #' this slope.
+#'
+#' The colour legend is shown for up to six subjects; with more, the
+#' colours cannot identify subjects and the legend is dropped.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -61,11 +66,15 @@
 #' @name plotSpectrum
 #'
 #' @examples
-#' # Acetate in three bioreactors fasted once a day: peaks near 1/24 per
-#' # hour; the lowest frequencies carry the slow rise and fall of acetate
+#' # Acetate in three bioreactors fasted once a day: two peaks on either
+#' # side of 1/24 per hour (dashed); the lowest frequencies carry the slow
+#' # rise and fall of acetate
 #' data("minimalgut", package = "miaTime")
 #' plotSpectrum(minimalgut, y = "Acetate", time.col = "Time_hr_num",
-#'     group = "StudyIdentifier")
+#'     group = "StudyIdentifier") +
+#'     ggplot2::geom_vline(xintercept = 1 / 24, linetype = "dashed") +
+#'     ggplot2::labs(x = "frequency (cycles per hour)",
+#'         colour = "bioreactor")
 #'
 #' # Hourly samples with reads of four vessels of an artificial gut, hours
 #' # 476 to 592, one sample per hour: the slope of the spectrum of the most
@@ -78,7 +87,8 @@
 #' tse <- tse[, !duplicated(paste(tse$Vessel, tse$Time.hr))]
 #' tse <- mia::transformAssay(tse, method = "relabundance")
 #' plotSpectrum(tse, y = mia::getTop(tse, top = 1), time.col = "Time.hr",
-#'     group = "Vessel", assay.type = "relabundance", fit = "power")
+#'     group = "Vessel", assay.type = "relabundance", fit = "power") +
+#'     ggplot2::labs(x = "frequency (cycles per hour)", colour = "vessel")
 NULL
 
 #' @rdname plotSpectrum
@@ -88,21 +98,29 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
     function(x, y, time.col, group = NULL, assay.type = "counts",
             fit = c("none", "power"), ...) {
         fit <- match.arg(fit)
-        series <- .subject_series(.spectral_design(x, time.col, group),
-            unname(.resolve_y(x, y, assay.type)))
+        design <- .spectral_design(x, time.col, group)
+        found <- .subject_series(design,
+            unname(.resolve_y(x, y, assay.type)), 4L)
+        series <- found$series
         if (length(series) == 0L) {
-            stop("No subject has four or more samples of 'y'.",
-                call. = FALSE)
+            stop("No subject has four or more samples of 'y' with ",
+                "different values.", call. = FALSE)
         }
+        .removed_series(length(found$short), "subjects",
+            "fewer than four samples of 'y'")
+        .removed_series(length(found$constant), "subjects",
+            "the same 'y' in all samples")
         df <- do.call(rbind, Map(function(s, id)
             cbind(.subject = id, .lomb_scargle(s$t, s$v)),
             series, names(series)))
+        df$.subject <- factor(df$.subject, levels = intersect(
+            levels(design$subject), names(series)))
         .plot_spectrum(df, y, time.col, group, fit, ...)
     }
 )
 
-# Times as numbers and subjects of the samples of x; time.col must be
-# continuous.
+# Times as numbers and subjects (a factor) of the samples of x; time.col
+# must be continuous.
 #' @importFrom SummarizedExperiment colData
 .spectral_design <- function(x, time.col, group) {
     if (.check_longitudinal(x, time.col, group) == "visit") {
@@ -110,31 +128,41 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
             call. = FALSE)
     }
     list(t = .time_numeric(colData(x)[[time.col]]),
-        subject = if (is.null(group)) rep("", ncol(x)) else
-            as.character(colData(x)[[group]]))
+        subject = if (is.null(group)) factor(rep("", ncol(x))) else
+            .group_factor(x, group, "group"))
 }
 
 # Series of value (one per sample) for each subject of design, ordered by
-# time, without missing values. Subjects with fewer than four samples are
-# left out.
-.subject_series <- function(design, value) {
+# time, without missing values. Also the names of the subjects left out:
+# short, with fewer than n samples, and constant, with a single value.
+.subject_series <- function(design, value, n) {
     keep <- !is.na(value)
     series <- split(data.frame(t = design$t[keep], v = value[keep]),
         design$subject[keep])
     series <- lapply(series, function(s) s[order(s$t), , drop = FALSE])
-    series[vapply(series, nrow, integer(1)) >= 4L]
+    size <- vapply(series, nrow, integer(1))
+    varies <- vapply(series, function(s) length(unique(s$v)) > 1L,
+        logical(1))
+    list(series = series[size >= n & varies],
+        short = names(series)[size < n],
+        constant = names(series)[size >= n & !varies])
+}
+
+# Message on n series left out because of why.
+.removed_series <- function(n, what, why) {
+    if (n > 0L) {
+        message("Removed ", n, " ", what, " with ", why, ".")
+    }
 }
 
 # Normalised Lomb-Scargle periodogram on a grid from one cycle over the
 # series to half the median sampling rate.
-#' @importFrom stats median var lm residuals
+#' @importFrom stats median var lm residuals spec.taper
 .lomb_scargle <- function(t, v, n = 200L) {
     span <- max(t) - min(t)
-    # Remove a linear trend and taper the ends: a split cosine bell over
-    # the first and last tenth of the span, as in stats::spec.taper().
-    u <- (t - min(t)) / span
-    taper <- (1 - cos(pi * pmin(1, 10 * u, 10 * (1 - u)))) / 2
-    v <- residuals(lm(v ~ t)) * taper
+    # Remove a linear trend and taper a tenth of the samples at each end;
+    # that is none below ten samples.
+    v <- spec.taper(residuals(lm(v ~ t)), p = 0.1)
     s2 <- var(v)
     fmax <- 0.5 / median(diff(t))
     freq <- seq(1 / span, fmax, length.out = n)
@@ -156,12 +184,20 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_smooth labs
 #'   scale_x_log10 scale_y_log10
+#' @importFrom stats median
 .plot_spectrum <- function(df, y, time.col, group, fit = "none", ...) {
+    many <- nlevels(df$.subject) > length(.okabe_ito)
+    # Pale spectra keep the fits on top readable.
+    line <- list(...)
+    if (fit == "power" && is.null(line[["alpha"]])) {
+        line$alpha <- 0.3
+    }
     p <- ggplot(df, aes(x = .data$frequency, y = .data$power,
             colour = if (!is.null(group)) .data$.subject,
             group = .data$.subject)) +
-        geom_line(...) +
-        .scale_categorical("colour") +
+        do.call(geom_line, line) +
+        .scale_categorical("colour",
+            guide = if (many) "none" else .guide_names()) +
         labs(x = paste("frequency (cycles per", time.col, "unit)"),
             y = paste("power of", y), colour = group) +
         .theme_tempoPlot()
@@ -170,14 +206,19 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
         # .spectral_slope().
         slope <- vapply(split(df, df$.subject), .spectral_slope,
             numeric(1))
-        label <- sprintf("slope %.2f", slope)
+        label <- if (many) {
+            sprintf("slopes of %d subjects: median %.2f, range %.2f to %.2f",
+                length(slope), median(slope), min(slope), max(slope))
+        } else {
+            paste0(if (!is.null(group)) paste0(names(slope), ": "),
+                sprintf("slope %.2f", slope), collapse = "; ")
+        }
         p <- p + do.call(geom_smooth, c(list(method = "lm",
-                formula = y ~ x, se = FALSE, linetype = "dashed"),
+                formula = y ~ x, se = FALSE),
                 if (is.null(group)) list(colour = "black"))) +
             scale_x_log10() +
             scale_y_log10() +
-            labs(subtitle = paste(if (is.null(group)) label else
-                paste0(names(slope), ": ", label), collapse = "; "))
+            labs(subtitle = label)
     }
     p
 }

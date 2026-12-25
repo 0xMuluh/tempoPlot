@@ -22,8 +22,10 @@ toy <- SummarizedExperiment(assays = list(counts = mat),
         each = 400L), visit = factor(rep(1:400, 2L))))
 
 test_that("plotNoise classifies series of known spectral slope", {
-    p <- plotNoise(toy, "day", "id")
+    expect_message(p <- plotNoise(toy, "day", "id"),
+        "Removed 2 of 10 series with the same value in all samples")
     df <- p$data
+    expect_true(all(df$samples == 400L))
     # The constant feature has no colour.
     expect_setequal(df$.feature, c("white", "pink", "brown", "black"))
     beta <- c(white = 0, pink = 1, brown = 2, black = 3)
@@ -32,7 +34,7 @@ test_that("plotNoise classifies series of known spectral slope", {
     # One feature of four in each colour per subject.
     ld <- layer_data(p)
     expect_equal(ld$ymax - ld$ymin, rep(0.25, 8L))
-    expect_setequal(ld$fill, c("white", "pink", "sienna4", "black"))
+    expect_setequal(ld$fill, c("grey92", "pink", "sienna4", "black"))
     expect_identical(levels(df$noise), c("white", "pink", "brown", "black"))
     expect_identical(p$labels$x, "id")
 })
@@ -46,6 +48,49 @@ test_that("plotNoise tells white noise from a random walk", {
     white <- df$.feature == "noise"
     expect_true(all(df$noise[white] == "white"))
     expect_true(all(df$slope[!white] < -1))
+})
+
+test_that("plotNoise classes short series of white noise as white", {
+    noise <- function(n) SummarizedExperiment(
+        assays = list(counts = matrix(rnorm(200 * n), 200L,
+            dimnames = list(paste0("f", seq_len(200)), NULL))),
+        colData = DataFrame(day = seq_len(n)))
+    set.seed(4)
+    expect_warning(p <- plotNoise(noise(10L), "day"),
+        "200 of 200 series have fewer than 50 samples")
+    expect_gt(median(p$data$slope), -0.5)
+    expect_no_warning(p <- plotNoise(noise(50L), "day"))
+    expect_gt(median(p$data$slope), -0.5)
+    expect_lt(mean(p$data$noise %in% c("brown", "black")), 0.05)
+})
+
+test_that("plotNoise leaves out series of fewer than ten samples", {
+    se <- toy[c("white", "pink"), c(1:60, 401:409)]
+    expect_message(p <- plotNoise(se, "day", "id"),
+        "Removed 2 of 4 series with fewer than 10 samples")
+    expect_identical(levels(p$data$.subject), "a")
+    expect_error(plotNoise(se[, se$id == "b"], "day", "id"),
+        "10 or more samples")
+    # Missing values do not count as samples.
+    assay(se)["pink", 1:51] <- NA
+    expect_message(p <- plotNoise(se, "day", "id"),
+        "Removed 3 of 4 series")
+    expect_identical(p$data$.feature, "white")
+})
+
+test_that("plotNoise selects features", {
+    se <- toy[c("white", "pink", "brown", "black"), ]
+    assay(se) <- assay(se) + c(0, 1000, 2000, 0)
+    noisy <- function(...) {
+        unique(plotNoise(se, "day", "id", ...)$data$.feature)
+    }
+    expect_setequal(noisy(), rownames(se))
+    expect_identical(noisy(top = 2), c("brown", "pink"))
+    expect_identical(noisy(features = c("black", "white")),
+        c("black", "white"))
+    expect_error(noisy(features = "blue"), "'features' must be row names")
+    rownames(se)[2L] <- "white"
+    expect_error(noisy(), "used by 2 rows")
 })
 
 test_that("plotNoise checks its input", {
