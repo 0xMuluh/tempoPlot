@@ -67,8 +67,10 @@ test_that("plotOrigin applies detection and drops empty samples", {
 })
 
 test_that("plotOrigin averages subjects by group", {
-    p <- plotOrigin(toy, "t", "id", "partner", align.to = "ev",
-        level = "group", group.by = "arm")
+    # Two subjects at time 1, one at time 2.
+    expect_warning(p <- plotOrigin(toy, "t", "id", "partner",
+        align.to = "ev", level = "group", group.by = "arm"),
+        "Most times have a single sample")
     df <- p$data[order(p$data$t, p$data$.feature), ]
     expect_equal(df$.value, c(0.125, 0.375, 0.125, 0.375, 0, 0, 0, 1))
     p <- plotOrigin(toy, "t", "id", "partner", align.to = "ev",
