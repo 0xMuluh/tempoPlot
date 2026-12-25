@@ -39,7 +39,7 @@ test_that("plotPath joins each subject's samples in time order", {
     expect_length(unique(ld$group), n_subjects)
     expect_equal(ld$x, unname(pca[ord, 1L]))
     expect_equal(ld$y, unname(pca[ord, 2L]))
-    expect_identical(get_labs(p)$x, "PCA:1")
+    expect_identical(get_labs(p)$x, "PCA 1")
     expect_false(is.null(p$layers[[1L]]$geom_params$arrow))
     expect_identical(p$coordinates$ratio, 1)
 
@@ -49,6 +49,51 @@ test_that("plotPath joins each subject's samples in time order", {
     expect_equal(ld$x, unname(pca[ord, 3L]))
     expect_equal(ld$y, unname(pca[ord, 2L]))
     expect_null(p$layers[[1L]]$geom_params$arrow)
+})
+
+test_that("plotPath names ordination axes with their share of variance", {
+    titles <- function(...) {
+        labs <- get_labs(plotPath(x, "time", "subject", dimred = "PCA", ...))
+        c(labs$x, labs$y)
+    }
+    expect_identical(titles(), c("PCA 1", "PCA 2"))
+    # A share of the positive eigenvalues, whose sum is 10.
+    attr(reducedDim(x, "PCA"), "eig") <- c(6, 3, 1, -2)
+    expect_identical(titles(), c("PCA 1 (60%)", "PCA 2 (30%)"))
+    expect_identical(titles(ncomponents = c("PC3", "PC2")),
+        c("PCA 3 (10%)", "PCA 2 (30%)"))
+    attr(reducedDim(x, "PCA"), "percentVar") <- c(45.4, 0.6, 0)
+    expect_identical(titles(), c("PCA 1 (45%)", "PCA 2 (<1%)"))
+    expect_identical(titles(ncomponents = c(1, 3)),
+        c("PCA 1 (45%)", "PCA 3"))
+    # A change or a lag plot has no share of the variance.
+    expect_identical(titles(origin = "baseline"),
+        c("change in PCA 1", "change in PCA 2"))
+    expect_identical(titles(lag = 1),
+        c("PCA 1 at a sample", "PCA 1, 1 sample later"))
+    p <- plotPath(x, "time", "subject", x.var = "diversity",
+        y.var = "time", origin = "baseline")
+    expect_identical(get_labs(p)$x, "change in diversity")
+})
+
+test_that("plotPath reads the variance stored by mia and scater", {
+    skip_if_not_installed("mia")
+    y <- mia::addMDS(x, assay.type = "counts", method = "bray",
+        name = "PCoA")
+    eig <- attr(reducedDim(y, "PCoA"), "eig")
+    expect_length(eig, ncol(x))
+    share <- round(100 * eig[1:2] / sum(eig[eig > 0]))
+    p <- plotPath(y, "time", "subject", dimred = "PCoA")
+    expect_identical(get_labs(p)$x, paste0("PCoA 1 (", share[1L], "%)"))
+    expect_identical(get_labs(p)$y, paste0("PCoA 2 (", share[2L], "%)"))
+
+    skip_if_not_installed("scater")
+    y <- suppressWarnings(scater::runPCA(x, assay.type = "counts",
+        ncomponents = 2, name = "P"))
+    percent <- round(attr(reducedDim(y, "P"), "percentVar"))
+    expect_length(percent, 2L)
+    p <- plotPath(y, "time", "subject", dimred = "P")
+    expect_identical(get_labs(p)$x, paste0("P 1 (", percent[1L], "%)"))
 })
 
 test_that("plotPath plots two variables", {
@@ -117,6 +162,8 @@ test_that("plotPath checks centroids, field, lag and animate", {
         field = 0), "'field'")
     expect_error(plotPath(x, "time", "subject", dimred = "PCA",
         lag = 1, centroids = TRUE), "cannot be combined")
+    expect_error(plotPath(x, "time", "subject", dimred = "PCA",
+        group.by = "sex"), "use 'colour.by'")
 })
 
 test_that("plotPath draws mean paths per group and time", {
@@ -138,6 +185,52 @@ test_that("plotPath draws mean paths per group and time", {
         centroids = TRUE), "so 'centroids' summarise single samples")
 })
 
+test_that("plotPath colours paths and mean paths by group.by", {
+    x$visit <- factor(ave(x$time, x$subject, FUN = rank))
+    # The order of the levels sets the colours.
+    x$arm <- factor(x$sex, levels = c("male", "female"))
+    p <- plotPath(x, "visit", "subject", dimred = "PCA",
+        group.by = "arm", centroids = TRUE)
+    colours <- c(male = "#0072B2", female = "#E69F00")
+    ld <- layer_data(p, 1L)
+    expect_identical(ld$colour,
+        unname(colours[as.character(x$arm[ord])]))
+    expect_true(all(ld$alpha == 0.3))
+    ld <- layer_data(p, 3L)
+    expect_identical(ld$colour,
+        unname(colours[as.character(p$layers[[3L]]$data$.by)]))
+    expect_true(all(ld$linewidth == 1.2))
+    expect_identical(get_labs(p)$colour, "arm")
+    expect_identical(get_guide_data(p, "colour")$.label,
+        c("male", "female"))
+
+    # The same column twice is no other colour.
+    p <- plotPath(x, "visit", "subject", dimred = "PCA",
+        colour.by = "arm", group.by = "arm", centroids = TRUE)
+    expect_setequal(layer_data(p, 3L)$colour, colours)
+
+    # Another column colours the paths; mean paths differ by line type.
+    p <- plotPath(x, "visit", "subject", dimred = "PCA",
+        colour.by = "subject", group.by = "arm", centroids = TRUE)
+    expect_length(unique(layer_data(p, 1L)$colour), n_subjects)
+    ld <- layer_data(p, 3L)
+    expect_identical(unique(ld$colour), "black")
+    expect_length(unique(ld$linetype), 2L)
+    expect_identical(get_labs(p)$linetype, "arm")
+})
+
+test_that("plotPath leaves out samples without a group", {
+    x$visit <- factor(ave(x$time, x$subject, FUN = rank))
+    x$arm <- as.character(x$sex)
+    lost <- x$subject == levels(x$subject)[1L]
+    x$arm[lost] <- NA
+    expect_message(p <- plotPath(x, "visit", "subject", dimred = "PCA",
+        group.by = "arm", centroids = TRUE),
+        paste("Removed", sum(lost), "samples with a missing 'arm'."))
+    expect_identical(nrow(p$data), sum(!lost))
+    expect_false(anyNA(p$layers[[3L]]$data$.by))
+})
+
 test_that("plotPath draws a movement field", {
     p <- plotPath(x, "time", "subject", dimred = "PCA", field = 1)
     move <- p$layers[[3L]]$data
@@ -145,9 +238,15 @@ test_that("plotPath draws a movement field", {
     pc <- SingleCellExperiment::reducedDim(x, "PCA")[, 1]
     ord <- order(x$subject, x$time)
     s <- x$subject[ord]
-    d <- diff(pc[ord])[s[-1L] == s[-length(s)]]
+    same <- s[-1L] == s[-length(s)]
+    d <- diff(pc[ord])[same]
     expect_identical(nrow(move), 1L)
     expect_equal(move$.dx, mean(d))
+    # The arrow starts at the mean position of the samples that move.
+    start <- mean(pc[ord][-length(s)][same])
+    ld <- layer_data(p, 3L)
+    expect_equal(ld$x, start)
+    expect_equal(ld$xend, start + mean(d))
 })
 
 test_that("plotPath draws lag plots", {

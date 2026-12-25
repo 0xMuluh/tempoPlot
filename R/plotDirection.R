@@ -42,7 +42,9 @@
 #' Angles are measured counterclockwise from the first component (east),
 #' so 90 degrees points along the second component. Moves of zero length
 #' have no direction and are left out. The radius is on a square-root
-#' scale, so that the area of a sector follows its number of moves.
+#' scale, so that the area of a sector follows its number of moves. The
+#' names of the components give their percentage of variance when it is
+#' stored with the ordination, as in \code{\link{plotPath}}.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -92,8 +94,11 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
             stop("No subject moves between consecutive samples.",
                 call. = FALSE)
         }
-        .plot_direction(moves, colnames(rd), as.integer(bins), facet.by,
-            ...)
+        # The directions 0, 90, 180 and 270 degrees.
+        labels <- c(.ordination_labels(x, dimred, ncomponents),
+            paste0("-", .ordination_labels(x, dimred, ncomponents,
+                share = FALSE)))
+        .plot_direction(moves, labels, as.integer(bins), facet.by, ...)
     }
 )
 
@@ -111,10 +116,11 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
             breaks = seq(-w / 2, 360 - w / 2, by = w), fill = .okabe_ito[[1L]],
             colour = "white"), list(...))) +
         scale_x_continuous(limits = c(-w / 2, 360 - w / 2),
-            breaks = c(0, 90, 180, 270),
-            labels = c(labels[1L], labels[2L], paste0("-", labels[1L]),
-                paste0("-", labels[2L]))) +
-        scale_y_sqrt() +
+            breaks = c(0, 90, 180, 270), labels = labels) +
+        # The limits are squares of square roots, so 3 may arrive as
+        # 2.9999999.
+        scale_y_sqrt(breaks = function(limits)
+            .whole_breaks(round(limits, 6))) +
         # Counterclockwise from east; labels along the circle stay inside
         # the panel.
         coord_radial(start = pi / 2 + w / 2 * pi / 180, expand = FALSE,

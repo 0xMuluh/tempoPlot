@@ -57,6 +57,27 @@ test_that("plotDirection selects components and passes on ...", {
     expect_true(all(layer_data(p)$fill == "grey40"))
 })
 
+test_that("plotDirection names the axes with their share of variance", {
+    labels <- function() layer_scales(plotDirection(toy, "t", "id",
+        "PC"))$x$get_labels()
+    expect_identical(labels(), c("PC 1", "PC 2", "-PC 1", "-PC 2"))
+    attr(reducedDim(toy, "PC"), "eig") <- c(3, 1, -1)
+    expect_identical(labels(), c("PC 1 (75%)", "PC 2 (25%)", "-PC 1",
+        "-PC 2"))
+})
+
+test_that("plotDirection has whole numbers on the radius", {
+    breaks <- function(x) layer_scales(plotDirection(x, "t", "id",
+        "PC"))$y$get_breaks()^2
+    # One move per sector.
+    expect_equal(breaks(toy), c(0, 1))
+    # s1 moves east three times.
+    east <- toy[, c(1, 2, 3, 3)]
+    east$t <- 0:3
+    reducedDim(east, "PC") <- cbind(0:3, 0)
+    expect_equal(breaks(east), 0:3)
+})
+
 test_that("plotDirection skips moves across visits without a sample", {
     # s1 is seen at visits 1, 2 and 4: its northward move skips visit 3.
     toy$v <- factor(c(1, 2, 4, 1, 2), levels = 1:4)
