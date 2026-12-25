@@ -1,8 +1,9 @@
-#' Plot transitions between states
+#' Plot transitions between states, pooled or visit by visit
 #'
 #' \code{plotTransitionMatrix()} counts the transitions between the states
 #' of consecutive samples of each subject and draws them as a state by
-#' state matrix or as a graph of states joined by arrows.
+#' state matrix, as a graph of states joined by arrows, or as the states at
+#' each visit joined by lines to those at the next visit.
 #'
 #' @param x a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 #'   object.
@@ -15,35 +16,48 @@
 #'   \code{colData(x)} that contains sampling times: numeric, \code{Date},
 #'   \code{POSIXct} or a factor of visits. Time differences, as in
 #'   \code{max.gap}, are in days for \code{Date} and hours for
-#'   \code{POSIXct} times.
+#'   \code{POSIXct} times. \code{layout = "visits"} needs a factor of
+#'   visits, with one sample per subject and visit.
 #'
 #' @param group \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that identifies subjects.
 #'
 #' @param as.relative \code{Logical scalar}. Shows the share of transitions
-#'   from each state (\code{TRUE}) or the counts (\code{FALSE}).
+#'   from each state (\code{TRUE}) or the counts (\code{FALSE}). With
+#'   \code{layout = "visits"}, the width of a line is always the count, and
+#'   \code{TRUE} adds the share as its grey.
 #'   (Default: \code{TRUE})
 #'
 #' @param layout \code{Character scalar}. Draws a state by state matrix
-#'   (\code{"matrix"}) or the states on a circle joined by arrows
-#'   (\code{"graph"}). (Default: \code{"matrix"})
+#'   (\code{"matrix"}), the states on a circle joined by arrows
+#'   (\code{"graph"}), or the states at each visit joined by lines
+#'   (\code{"visits"}). (Default: \code{"matrix"})
 #'
 #' @param facet.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that splits the transitions into panels. Each
 #'   transition takes the value of its later sample; a transition to a
-#'   sample without a value is left out.
+#'   sample without a value is left out. With \code{layout = "visits"}, it
+#'   must be the same for all samples of a subject, and samples without a
+#'   value are left out.
 #'   (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Skips the transitions between
 #'   consecutive samples of a subject that are further apart than this, in
 #'   \code{time.col} units. For visits, \code{NULL} skips transitions
 #'   across visits without a sample; otherwise \code{NULL} counts all of
-#'   them. (Default: \code{NULL})
+#'   them. \code{layout = "visits"} joins neighbouring visits only and takes
+#'   no value above 1. (Default: \code{NULL})
+#'
+#' @param min.flow \code{Integer scalar}. Hides the lines of
+#'   \code{layout = "visits"} followed by fewer subjects than this. Circles
+#'   and shares still count all subjects. (Default: \code{1})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_tile]{geom_tile}}, or to
 #'   \code{\link[ggplot2:geom_segment]{geom_curve}} for the arrows of
-#'   \code{layout = "graph"}.
+#'   \code{layout = "graph"}, or to
+#'   \code{\link[ggplot2:geom_segment]{geom_segment}} for the lines of
+#'   \code{layout = "visits"}.
 #'
 #' @details
 #' Rows are the state before a transition and columns the state after it;
@@ -60,6 +74,25 @@
 #' between a pair of states bend to opposite sides. The size of a
 #' state is the number of transitions from it, and its fill the share that
 #' stayed in it.
+#'
+#' With \code{layout = "visits"}, as in Stewart et al. (2018,
+#' doi:10.1038/s41586-018-0617-x, Fig. 1c), a circle is a state at a visit
+#' and its area the number of subjects in it. The row n gives the subjects
+#' with a state at each visit. When subjects leave the study, circles
+#' shrink although no state fades, so compare them with n. The width of a
+#' line is the number of subjects who go from one state to another, or stay,
+#' between two visits. Its grey is their share of all transitions from the
+#' same state at the same visit, in the same panel. Subjects without a state
+#' at the next visit are not in this denominator. Some papers divide by all
+#' transitions between the two visits instead. The caption gives the
+#' number of lines and transitions hidden by \code{min.flow}.
+#'
+#' Lines that meet at a circle are not the path of any one subject; for
+#' paths, use \code{\link{plotAlluvial}}. The order of the states, which is
+#' that of the factor levels with \code{"Other"} last, decides which lines
+#' cross. Visits are evenly spaced, whatever the time between them. States
+#' depend on sequencing depth and on the method that assigned them, so some
+#' transitions may be errors of assignment.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -83,6 +116,19 @@
 #' plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
 #'     group = "subject", layout = "graph") +
 #'     ggplot2::labs(title = "Dominant genus")
+#'
+#' # Visit by visit: lines followed by one subject are hidden
+#' data("Kumaraswamy2024", package = "miaTime")
+#' tse <- mia::addDominant(Kumaraswamy2024, assay.type = "signal",
+#'     name = "dominant", n = 4)
+#' plotTransitionMatrix(tse, state.col = "dominant", time.col = "season",
+#'     group = "subject", layout = "visits", min.flow = 2) +
+#'     ggplot2::labs(y = "dominant genus")
+#'
+#' # Community types by diet group
+#' plotTransitionMatrix(tse, state.col = "cluster", time.col = "season",
+#'     group = "subject", layout = "visits", facet.by = "group") +
+#'     ggplot2::labs(y = "community type")
 NULL
 
 #' @rdname plotTransitionMatrix
@@ -91,8 +137,8 @@ NULL
 #' @export
 setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     function(x, state.col, time.col, group, as.relative = TRUE,
-            layout = c("matrix", "graph"), facet.by = NULL, max.gap = NULL,
-            ...) {
+            layout = c("matrix", "graph", "visits"), facet.by = NULL,
+            max.gap = NULL, min.flow = 1, ...) {
         layout <- match.arg(layout)
         .require_column(x, group)
         .check_longitudinal(x, time.col, group)
@@ -105,30 +151,70 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             stop("'state.col' must be a factor, character or logical ",
                 "column.", call. = FALSE)
         }
+        .check_number(min.flow, 1)
+        visits <- layout == "visits"
+        if (visits) {
+            .check_visit_layout(colData(x)[[time.col]], max.gap)
+        } else if (min.flow > 1) {
+            warning("'min.flow' is used only with layout = \"visits\".",
+                call. = FALSE)
+        }
 
         cols <- unique(c(time.col, group, state.col, facet.by))
         df <- as.data.frame(colData(x)[, cols, drop = FALSE],
             optional = TRUE)
         df$.by <- if (is.null(facet.by)) "" else
             .group_factor(x, facet.by, "facet.by")
+        if (visits && !is.null(facet.by)) {
+            df <- df[!is.na(df$.by), , drop = FALSE]
+            .check_one_panel(df, group, facet.by)
+        }
         df <- .order_time(df, time.col, group)
         df <- .break_gaps(df, time.col, group, max.gap)
-        df <- .count_transitions(df, state.col, group, facet.by, as.relative)
-        if (layout == "graph") {
-            .plot_transition_graph(df, state.col, facet.by, as.relative, ...)
+        tab <- .count_transitions(df, state.col, group, facet.by,
+            as.relative, if (visits) time.col)
+        if (visits) {
+            .plot_transition_visits(df, tab, state.col, time.col, facet.by,
+                as.relative, min.flow, ...)
+        } else if (layout == "graph") {
+            .plot_transition_graph(tab, state.col, facet.by, as.relative,
+                ...)
         } else {
-            .plot_transition_matrix(df, state.col, facet.by, as.relative,
+            .plot_transition_matrix(tab, state.col, facet.by, as.relative,
                 ...)
         }
     }
 )
 
+# Error unless time is a factor of visits and no line would skip a visit.
+.check_visit_layout <- function(time, max.gap) {
+    if (!is.factor(time)) {
+        stop("layout = \"visits\" needs 'time.col' to be a factor of ",
+            "visits; use factor(x, levels = c(...)).", call. = FALSE)
+    }
+    if (isTRUE(max.gap > 1)) {
+        stop("'max.gap' must not be above 1 with layout = \"visits\", ",
+            "where lines join neighbouring visits only.", call. = FALSE)
+    }
+}
+
+# Error if the panel .by changes between the samples of a subject.
+.check_one_panel <- function(df, group, facet.by) {
+    changes <- sum(rowSums(table(df[[group]], df$.by) > 0) > 1)
+    if (changes > 0L) {
+        stop("'facet.by' must be the same for all samples of a subject with ",
+            "layout = \"visits\"; '", facet.by, "' changes within ", changes,
+            " subjects.", call. = FALSE)
+    }
+}
+
 # Count transitions between consecutive samples of each subject, within a
 # gap segment from .break_gaps(). Column .by of df is the panel. Returns one
 # row per from-to pair (and panel), with columns from, to, n and value
-# (count or share of the from row).
+# (count or share of the from row). With time.col, a factor, transitions
+# are counted for each visit they start from, in column .visit.
 .count_transitions <- function(df, state.col, group, facet.by,
-        as.relative) {
+        as.relative, time.col = NULL) {
     state <- df[[state.col]]
     lv <- if (is.factor(state)) levels(state) else .levels_of(state)
     i <- .next_in_subject(df[[group]], segment = df$.segment)
@@ -142,10 +228,13 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         from = factor(as.character(state[i]), levels = lv),
         to = factor(as.character(state[i + 1L]), levels = lv),
         by = factor(df$.by[i + 1L]))
+    if (!is.null(time.col)) {
+        tr$.visit <- factor(df[[time.col]][i])
+    }
     tab <- as.data.frame(table(tr), responseName = "n")
     tab$value <- tab$n
     if (as.relative) {
-        total <- ave(tab$n, tab$from, tab$by, FUN = sum)
+        total <- ave(tab$n, tab[setdiff(names(tr), "to")], FUN = sum)
         tab$value <- ifelse(total > 0, tab$n / total, NA_real_)
     }
     if (!is.null(facet.by)) {
@@ -262,6 +351,118 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     p
 }
 
+# The states of the samples df at each visit as circles, sized by their
+# subjects, joined by a line for each row of the transition table tab with
+# at least min.flow subjects. Below the states stands the number of subjects
+# at each visit: panels share their axes, so that the labels of the visits
+# cannot hold it. Circles are smaller with more rows, and the thickest line
+# is such that no line is wider than half of the circles it joins.
+#' @importFrom ggplot2 ggplot aes .data geom_segment geom_point geom_text
+#'   labs facet_wrap vars theme element_blank element_text guide_legend
+#'   scale_colour_gradient scale_linewidth_continuous scale_size_area
+#'   scale_x_discrete scale_y_discrete
+#' @importFrom grDevices n2mfrow
+#' @importFrom stats setNames
+#' @importFrom utils modifyList
+.plot_transition_visits <- function(df, tab, state.col, time.col, facet.by,
+        as.relative, min.flow, ...) {
+    df <- df[!is.na(df[[state.col]]), , drop = FALSE]
+    states <- .state_levels(df[[state.col]])
+    visits <- levels(df[[time.col]])
+    panels <- if (is.null(facet.by)) "" else levels(factor(df$.by))
+    # Rows from bottom to top
+    rows <- c(".n", rev(states))
+    seen <- data.frame(.visit = df[[time.col]],
+        .state = factor(as.character(df[[state.col]]), levels = states),
+        .by = factor(df$.by, levels = panels))
+    nodes <- as.data.frame(table(seen), responseName = ".n")
+    nodes <- nodes[nodes$.n > 0, , drop = FALSE]
+    nodes$.y <- factor(as.character(nodes$.state), levels = rows)
+    total <- as.data.frame(table(seen[c(".visit", ".by")]),
+        responseName = ".n")
+    total$.y <- factor(".n", levels = rows)
+
+    lines <- tab[tab$n > 0, , drop = FALSE]
+    lines$.next <- factor(visits[match(lines$.visit, visits) + 1L],
+        levels = visits)
+    lines$.visit <- factor(as.character(lines$.visit), levels = visits)
+    lines$.y <- factor(as.character(lines$from), levels = rows)
+    lines$.yend <- factor(as.character(lines$to), levels = rows)
+    hide <- lines$n < min.flow
+    if (all(hide)) {
+        stop("No line is followed by 'min.flow' subjects.", call. = FALSE)
+    }
+    hidden <- paste0(sum(hide), " of ", length(hide), " lines, followed by ",
+        "fewer than ", min.flow, " subjects (", sum(lines$n[hide]), " of ",
+        sum(lines$n), " transitions).")
+    if (any(hide)) {
+        message("Hid ", hidden)
+    }
+    lines <- lines[!hide, , drop = FALSE]
+    # Thin lines are drawn on thick ones.
+    lines <- lines[order(-lines$n), , drop = FALSE]
+    if (!is.null(facet.by)) {
+        nodes[[facet.by]] <- nodes$.by
+        total[[facet.by]] <- total$.by
+        lines[[facet.by]] <- factor(as.character(lines[[facet.by]]),
+            levels = panels)
+    }
+
+    size <- .base_size() / 11 *
+        min(10, 50 / length(rows) / min(n2mfrow(length(panels))))
+    most <- c(max(lines$n), max(nodes$.n))
+    p <- ggplot() +
+        do.call(geom_segment, modifyList(c(list(mapping = aes(
+                x = .data$.visit, y = .data$.y, xend = .data$.next,
+                yend = .data$.yend, linewidth = .data$n,
+                colour = if (as.relative) .data$value), data = lines),
+            if (!as.relative) list(colour = "grey50")), list(...))) +
+        geom_point(aes(x = .data$.visit, y = .data$.y, size = .data$.n,
+            fill = .data$.state), data = nodes, shape = 21, stroke = 0.5,
+            colour = "white") +
+        geom_text(aes(x = .data$.visit, y = .data$.y, label = .data$.n),
+            data = total, size = .text_size()) +
+        scale_x_discrete(drop = FALSE) +
+        scale_y_discrete(drop = FALSE,
+            labels = setNames(c("n", .wrap_name(rev(states), 24L)), rows)) +
+        scale_linewidth_continuous(limits = c(0, most[1L]),
+            range = c(0, size / 2 * sqrt(most[1L] / most[2L])),
+            breaks = .breaks_from_one,
+            guide = guide_legend(order = 2,
+                override.aes = list(colour = "grey50"))) +
+        scale_size_area(max_size = size, limits = c(1, most[2L]),
+            breaks = .breaks_from_one,
+            guide = guide_legend(order = 1,
+                override.aes = list(fill = "grey50"))) +
+        .scale_categorical("fill", grey = .state_greys(), guide = "none") +
+        labs(x = time.col, y = state.col, size = "subjects in state",
+            linewidth = "subjects on line", caption = paste(c(
+                "Lines join subjects with a state at both visits.",
+                if (as.relative) paste("Share: of all transitions from the",
+                    "same state at the same visit."),
+                if (min.flow > 1) paste("Hidden:", hidden)),
+                collapse = "\n")) +
+        .theme_tempoPlot() +
+        theme(panel.grid = element_blank(),
+            plot.caption = element_text(hjust = 0),
+            plot.caption.position = "plot")
+    if (as.relative) {
+        p <- p + scale_colour_gradient(low = "grey80", high = "grey10",
+            limits = c(0, 1), breaks = c(0, 0.5, 1)) +
+            labs(colour = "share")
+    }
+    if (!is.null(facet.by)) {
+        p <- p + facet_wrap(vars(.data[[facet.by]]))
+    }
+    p
+}
+
+# Names broken into lines of fewer than width characters where possible.
+.wrap_name <- function(x, width = 18L) {
+    vapply(strwrap(x, width, simplify = FALSE), paste, character(1L),
+        collapse = "\n")
+}
+
 # Curvature of the arrows between n states on a circle at which the ends of
 # the arrows at a state are as far apart as possible, 90 / n degrees. Seen
 # from a state, the others are 180 / n degrees apart, and an arrow leaves or
@@ -278,8 +479,7 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 .state_names <- function(lv, angle, radius) {
     side <- sign(round(cos(angle), 1L))
     up <- sin(angle)
-    labels <- data.frame(.label = vapply(strwrap(lv, 18L, simplify = FALSE),
-            paste, character(1L), collapse = "\n"),
+    labels <- data.frame(.label = .wrap_name(lv),
         .x = cos(angle), .y = sin(angle), .h = (1 - side) / 2,
         .v = ifelse(side == 0, (1 - sign(up)) / 2, 0.5),
         .dx = side * (radius + 1), .dy = up * (radius + 1))
@@ -295,6 +495,9 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     breaks <- .whole_breaks(limits)
     if (length(breaks) > 3L) breaks[c(TRUE, FALSE)] else breaks
 }
+
+# The same for counts of subjects, which start at one.
+.breaks_from_one <- function(limits) .few_breaks(c(1, max(limits)))
 
 # Radius (mm) of a point of the size and stroke of geom_point(), with its
 # outline: R draws the circles 1, 19 and 21 with a radius of 0.375 times
