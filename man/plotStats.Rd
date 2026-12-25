@@ -83,14 +83,15 @@ tse <- miaTime::addCox(crohn_survival, assay.type = "counts",
 plotStats(tse, stat = "cox_coef", top = 10) +
     ggplot2::labs(x = "Cox coefficient (rescaled)")
 
-# Mean diversity of each subject with its range over visits
+# Mean diversity of the 20 most diverse subjects with its range over
+# visits
 tse <- hitchip1006
 tse <- tse[, tse$subject \%in\% names(which(table(tse$subject) >= 3))]
 tse$mean <- ave(tse$diversity, tse$subject, FUN = mean)
 tse$min <- ave(tse$diversity, tse$subject, FUN = min)
 tse$max <- ave(tse$diversity, tse$subject, FUN = max)
 plotStats(tse, stat = "mean", lower = "min", upper = "max",
-    group = "subject", colour.by = "sex") +
+    group = "subject", top = 20, colour.by = "sex") +
     ggplot2::labs(x = "Diversity (mean and range)", y = "Subject",
         colour = "Sex")
 }
