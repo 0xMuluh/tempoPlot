@@ -135,9 +135,10 @@
 #'     order.by = "cluster", level = "group") +
 #'     ggplot2::labs(x = "Time (h)", fill = "Change in relative abundance")
 #'
-#' # Species in the order of their peaks in the first bioreactor, each
-#' # standardised to mean 0 and standard deviation 1. Do the other two
-#' # bioreactors keep the order?
+#' # Species in the order of their peaks after the first day in the first
+#' # bioreactor, each standardised to mean 0 and standard deviation 1. Do
+#' # the other two bioreactors keep the order?
+#' tse <- tse[, tse$Time.hr >= 24]
 #' tse <- mia::transformAssay(tse, assay.type = "relabundance",
 #'     method = "standardize", MARGIN = "rows", name = "z")
 #' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",

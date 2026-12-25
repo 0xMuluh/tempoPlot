@@ -267,6 +267,7 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
 # Stacked bars of the shares of .states_at_times(), the first state on top,
 # with the number of subjects above each bar.
 #' @importFrom ggplot2 aes .data geom_text labs scale_y_continuous expansion
+#'   theme element_blank
 .plot_states_at_times <- function(df, state.col, time.col, ...) {
     panel <- if (".by" %in% names(df)) ".by"
     n <- df[!duplicated(df[c(".time", panel)]), , drop = FALSE]
@@ -280,8 +281,10 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
         geom_text(aes(x = .data$.x, y = 1, label = .data$.n), data = n,
             inherit.aes = FALSE, vjust = -0.5, size = .text_size(),
             colour = "grey30", check_overlap = TRUE) +
-        # Room for the numbers.
-        scale_y_continuous(expand = expansion(mult = c(0.02, 0.12))) +
+        # Room for the numbers, without grid lines behind them.
+        scale_y_continuous(breaks = seq(0, 1, by = 0.25),
+            expand = expansion(mult = c(0.02, 0.12))) +
+        theme(panel.grid.major.x = element_blank()) +
         labs(x = time.col, fill = state.col,
             subtitle = "Above the bars: number of subjects")
 }

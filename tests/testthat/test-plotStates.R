@@ -99,7 +99,7 @@ visits <- SummarizedExperiment(
         month = c(0, 0, 0, 0, 0, 1, 1, 1, 6)))
 visits$visit <- factor(c("v1", "v2", "v4")[match(visits$month, c(0, 1, 6))],
     levels = c("v1", "v2", "v3", "v4"))
-at_visits <- function(x = visits, ...) {
+at_visits <- function(x, ...) {
     suppressWarnings(plotStates(x, "state", "id", ...))
 }
 # Upper edges, colours and x positions of the bars, and the numbers above.
@@ -109,7 +109,7 @@ bars <- function(p) {
 }
 
 test_that("plotStates shares the subjects at each time", {
-    p <- at_visits(time.col = "visit")
+    p <- at_visits(visits, time.col = "visit")
     ld <- bars(p)
     # 2 of 4 in A at v1, 1 of 3 at v2, 1 of 1 at v4; A is on top.
     expect_equal(as.numeric(ld$x), c(1, 1, 2, 2, 4))
@@ -127,11 +127,13 @@ test_that("plotStates shares the subjects at each time", {
     expect_identical(p$labels$x, "visit")
     expect_identical(p$labels$fill, "state")
     expect_match(p$labels$subtitle, "number of subjects")
+    y <- ggplot_build(p)$layout$panel_params[[1L]]$y
+    expect_equal(y$get_breaks(), c(0, 0.25, 0.5, 0.75, 1))
 })
 
 test_that("plotStates counts the subjects at each time by panel", {
     visits$arm <- factor(visits$arm, levels = c("y", "x"))
-    p <- at_visits(facet.by = "arm", time.col = "visit")
+    p <- at_visits(visits, facet.by = "arm", time.col = "visit")
     expect_s3_class(p$facet, "FacetWrap")
     n <- layer_data(p, 2L)
     n <- n[order(n$PANEL, n$x), ]
@@ -151,13 +153,13 @@ test_that("plotStates counts the subjects at each time by panel", {
 
 test_that("plotStates places shares at numbers, dates and times", {
     # Bars reach halfway to the times 0, 1 and 6 next to them.
-    p <- at_visits(time.col = "month")
+    p <- at_visits(visits, time.col = "month")
     ld <- unique(bars(p)[c("xmin", "xmax")])
     expect_equal(ld$xmin, c(-0.5, 0.5, 3.5))
     expect_equal(ld$xmax, c(0.5, 3.5, 8.5))
     # The number is above the middle of its bar.
     expect_equal(sort(layer_data(p, 2L)$x), c(0, 2, 6))
-    p <- at_visits(time.col = "month", width = 0.8)
+    p <- at_visits(visits, time.col = "month", width = 0.8)
     expect_equal(sort(layer_data(p, 2L)$x), c(0, 1, 6))
     expect_equal(unique(bars(p)$xmin), c(-0.4, 0.6, 5.6))
     visits$date <- as.Date("2020-01-01") + visits$month
