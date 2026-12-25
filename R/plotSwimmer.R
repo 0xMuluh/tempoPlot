@@ -59,8 +59,8 @@
 #'   (Default: \code{"lane"})
 #'
 #' @param ... additional arguments passed to
-#'   \code{\link[ggplot2:geom_point]{geom_point}}, which draws the samples
-#'   in both layouts.
+#'   \code{\link[ggplot2:geom_point]{geom_point}}, or with
+#'   \code{layout = "tile"} to \code{\link[ggplot2:geom_tile]{geom_tile}}.
 #'
 #' @details
 #' Numeric and \code{Date} times are drawn on a continuous axis. Visits are
@@ -79,8 +79,8 @@
 #' first sample and ends at its last one. A subject with a single sample
 #' gets a tile of the median width, centred on its time. A visit fills its
 #' own place on the axis, and a visit without a sample stays blank, whatever
-#' \code{max.gap} is. The small dots are the samples. Samples without a value
-#' of \code{colour.by} are grey.
+#' \code{max.gap} is. A tick below the tile marks the time of its sample.
+#' Samples without a value of \code{colour.by} are grey.
 #'
 #' Between two samples, a tile shows the value of the nearest one, not a
 #' measurement: the place where the colour changes is not the time of the
@@ -137,14 +137,29 @@
 #'     ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
 #'
 #' # Enterotype of 20 women on each day. With max.gap = 1, days without a
-#' # sample stay blank. Samples without a profile have the enterotype "NA"
-#' # and are drawn grey
+#' # profile, whose enterotype is "NA", stay blank
 #' data("temporalMicrobiome20", package = "miaTime")
-#' tse <- temporalMicrobiome20[, !is.na(temporalMicrobiome20$day)]
-#' tse$enterotype[tse$enterotype == "NA"] <- NA
+#' tse <- temporalMicrobiome20
+#' tse <- tse[, tse$enterotype != "NA"]
 #' plotSwimmer(tse, time.col = "day", group = "person_id",
 #'     colour.by = "enterotype", max.gap = 1, layout = "tile") +
 #'     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
+#'
+#' # Events of single subjects, and gaps of more than five weeks
+#' # (illustrative values, not data)
+#' infants <- data.frame(infant = rep(c("A", "B", "C"), c(6, 5, 4)),
+#'     week = c(0, 2, 4, 8, 12, 16, 0, 3, 6, 9, 20, 2, 5, 10, 14),
+#'     type = c("1", "1", "2", "2", "3", "3", "1", "1", "2", "3", "3",
+#'         "2", "2", "2", "3"))
+#' se <- SummarizedExperiment::SummarizedExperiment(
+#'     matrix(0, 1, nrow(infants)), colData = infants)
+#' events <- data.frame(infant = c("A", "C", "A", "B", "C"),
+#'     start = c(3, 6, 10, 8, 12), end = c(5, 8, NA, NA, NA),
+#'     label = rep(c("antibiotics", "weaned"), c(2, 3)))
+#' plotSwimmer(se, time.col = "week", group = "infant",
+#'     colour.by = "type", max.gap = 5, missing = "show",
+#'     events = events, layout = "tile") +
+#'     ggplot2::labs(x = "Week", y = "Infant", fill = "Community type")
 NULL
 
 #' @rdname plotSwimmer
@@ -269,6 +284,7 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_segment
 #'   geom_tile labs scale_x_discrete scale_y_discrete guide_axis theme
+#'   position_nudge unit
 .plot_swimmer <- function(df, time.col, group, colour.by = NULL,
         missing = "break", missed = NULL, events = NULL, layout = "lane",
         ...) {
@@ -291,10 +307,15 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         }
     }
     p <- p + if (tile) {
-        # Tiles cover the dashed lines except in the blank gaps.
+        # Tiles cover the dashed lines except in the blank gaps. A nudge
+        # keeps y discrete, so that panels may have their own rows. The
+        # ticks at the sampling times are tiles without a width.
         list(geom_tile(aes(x = .data$.mid, width = .data$.width,
-            fill = .data[[colour.by]]), height = 0.7),
-            .sample_dots(...))
+            fill = .data[[colour.by]]), height = 0.65,
+            position = position_nudge(y = 0.075), ...),
+            geom_tile(width = 0, height = 0.15, colour = "black",
+                linewidth = 0.3, linejoin = "bevel",
+                position = position_nudge(y = -0.325)))
     } else {
         geom_point(aes(colour = if (!is.null(colour.by)) .data[[colour.by]]),
             ...)
@@ -321,19 +342,8 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     }
     p + .theme_tempoPlot() + if (tile && "label" %in% names(events)) {
         # Side by side, the two legends are wider than a narrow plot.
-        theme(legend.box = "vertical")
+        theme(legend.box = "vertical", legend.spacing.y = unit(0, "pt"))
     }
-}
-
-# Sampling times on tiles: black dots with a white edge, visible on every
-# fill. Arguments in ... replace these settings.
-#' @importFrom ggplot2 geom_point
-#' @importFrom utils modifyList
-.sample_dots <- function(...) {
-    args <- list(...)
-    names(args)[names(args) == "color"] <- "colour"
-    do.call(geom_point, modifyList(list(shape = 21, size = 1, stroke = 0.3,
-        fill = "black", colour = "white"), args))
 }
 
 # Events in black on a white edge, visible on every fill: boxes for bands,
@@ -361,11 +371,11 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         res <- list(
             box(aes(xmin = .data$.start, xmax = .data$.end,
                 ymin = .data$.ymin, ymax = .data$.ymax), colour = "white",
-                linewidth = 1.2),
+                linewidth = 0.9),
             box(aes(xmin = .data$.start, xmax = .data$.end,
                 ymin = .data$.ymin, ymax = .data$.ymax,
                 linetype = if (labelled) .data$label), colour = "black",
-                linewidth = 0.5))
+                linewidth = 0.4))
     }
     if (on.rows) {
         mark <- function(...) {
@@ -382,10 +392,10 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     } else if (!is.null(markers)) {
         res <- c(res, list(
             geom_vline(aes(xintercept = .data$.start), data = markers,
-                colour = "white", linewidth = 1.2),
+                colour = "white", linewidth = 0.9),
             geom_vline(aes(xintercept = .data$.start,
                 linetype = if (labelled) .data$label), data = markers,
-                colour = "black", linewidth = 0.5)))
+                colour = "black", linewidth = 0.4)))
     }
     # The same limits give both scales one common legend.
     if (labelled && (!is.null(bands) || !on.rows)) {

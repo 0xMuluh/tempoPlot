@@ -22,9 +22,10 @@ geoms <- function(p) {
     unname(vapply(p$layers, function(l) class(l$geom)[1L], character(1)))
 }
 
-# Tiles from the bottom row up, by time.
-tiles <- function(p) {
-    ld <- layer_data(p, which(geoms(p) == "GeomTile"))
+# Tiles from the bottom row up, by time; the ticks are the second layer of
+# this geom.
+tiles <- function(p, i = 1L) {
+    ld <- layer_data(p, which(geoms(p) == "GeomTile")[i])
     ld[order(as.numeric(ld$y), ld$xmin), ]
 }
 
@@ -32,12 +33,14 @@ test_that("tiles reach halfway to the neighbouring samples", {
     p <- swim(toy, "t")
     ld <- tiles(p)
     expect_identical(levels(p$data$id), c("c", "a", "b"))
-    expect_equal(as.numeric(ld$y), c(1, 2, 2, 2, 3, 3))
+    expect_equal(round(as.numeric(ld$y)), c(1, 2, 2, 2, 3, 3))
     # Rows start at the first and end at the last sample. The bars of a and b
     # are 2, 3, 4, 10 and 10 wide before that, so c gets the median, 4.
     expect_equal(ld$xmin, c(2, 0, 1, 4, 0, 5))
     expect_equal(ld$xmax, c(6, 1, 4, 6, 5, 10))
-    expect_equal(as.numeric(ld$ymax - ld$ymin), rep(0.7, 6L))
+    # A row takes 0.4 to each side, like the bands of events.
+    expect_equal(as.numeric(ld$ymin), c(1, 2, 2, 2, 3, 3) - 0.25)
+    expect_equal(as.numeric(ld$ymax), c(1, 2, 2, 2, 3, 3) + 0.4)
 })
 
 test_that("gaps longer than max.gap stay blank between tiles", {
@@ -50,18 +53,19 @@ test_that("gaps longer than max.gap stay blank between tiles", {
     expect_error(swim(toy, "t", max.gap = 0), "'max.gap'")
 })
 
-test_that("dots mark the sampling times on the tiles", {
-    p <- swim(toy, "t")
-    expect_identical(geoms(p), c("GeomTile", "GeomPoint"))
-    ld <- layer_data(p, 2L)
-    expect_equal(sort(ld$x), c(0, 0, 2, 4, 6, 10))
-    expect_identical(unique(ld$fill), "black")
-    expect_identical(unique(ld$colour), "white")
-    # Arguments in ... replace the settings of the dots.
-    ld <- layer_data(swim(toy, "t", size = 3, color = "red"), 2L)
-    expect_identical(unique(ld$size), 3)
-    expect_identical(unique(ld$colour), "red")
-    expect_identical(unique(ld$shape), 21)
+test_that("ticks below the tiles mark the sampling times", {
+    p <- swim(toy, "t", max.gap = 3)
+    expect_identical(geoms(p), c("GeomTile", "GeomTile"))
+    ld <- tiles(p, 2L)
+    expect_equal(ld$xmin, c(4, 0, 2, 6, 0, 10))
+    expect_equal(ld$xmax, ld$xmin)
+    expect_equal(as.numeric(ld$ymin), c(1, 2, 2, 2, 3, 3) - 0.4)
+    expect_equal(as.numeric(ld$ymax), c(1, 2, 2, 2, 3, 3) - 0.25)
+    # Arguments in ... go to the tiles, not to the ticks.
+    p <- swim(toy, "t", colour = "white", alpha = 0.5)
+    expect_identical(unique(tiles(p)$alpha), 0.5)
+    expect_identical(unique(tiles(p)$colour), "white")
+    expect_identical(unique(tiles(p, 2L)$colour), "black")
 })
 
 test_that("tiles are filled by a discrete or a numeric column", {
@@ -119,7 +123,7 @@ visits <- SummarizedExperiment(
 test_that("visits fill their place and missed visits stay blank", {
     for (gap in list(NULL, 5)) {
         ld <- tiles(swim(visits, "visit", max.gap = gap))
-        a <- as.numeric(ld$y) == 2
+        a <- round(as.numeric(ld$y)) == 2
         expect_equal(as.numeric(ld$xmin[a]), c(0.5, 1.5, 3.5))
         expect_equal(as.numeric(ld$xmax[a]), c(1.5, 2.5, 4.5))
         expect_equal(as.numeric(ld$xmax[!a]), c(1.5, 2.5, 3.5))
@@ -130,7 +134,7 @@ test_that("missing samples are shown in the blank gaps", {
     p <- swim(visits, "visit", missing = "show")
     # The dashed line lies under the tiles.
     expect_identical(geoms(p),
-        c("GeomSegment", "GeomTile", "GeomPoint", "GeomPoint"))
+        c("GeomSegment", "GeomTile", "GeomTile", "GeomPoint"))
     gap <- layer_data(p, 1L)
     expect_equal(as.numeric(c(gap$x, gap$xend)), c(2, 4))
     missed <- layer_data(p, 4L)
@@ -151,9 +155,9 @@ test_that("events stay visible on tiles", {
     events <- data.frame(id = c("b", "a"), start = c(1, 3), end = c(5, NA),
         label = c("drug", "visit"))
     p <- swim(toy, "t", events = events)
-    # A grey band under the tiles, then a box and a marker over the dots,
-    # each on a white edge.
-    expect_identical(geoms(p), c("GeomRect", "GeomTile", "GeomPoint",
+    # A grey band under the tiles, then a box and a marker over them, each on
+    # a white edge.
+    expect_identical(geoms(p), c("GeomRect", "GeomTile", "GeomTile",
         "GeomRect", "GeomRect", "GeomPoint", "GeomPoint"))
     expect_identical(layer_data(p, 1L)$fill, "grey50")
     box <- layer_data(p, 5L)
@@ -197,6 +201,11 @@ test_that("events stay visible on tiles", {
 test_that("tiles can be split into panels", {
     p <- swim(toy, "t") + facet_wrap(vars(arm))
     expect_equal(as.vector(table(tiles(p)$PANEL)), c(3, 3))
+    # Panel x has row a alone, panel y rows c and b.
+    p <- swim(toy, "t") + facet_wrap(vars(arm), scales = "free_y")
+    ld <- tiles(p, 2L)
+    expect_equal(tapply(as.numeric(ld$ymin) + 0.4, ld$PANEL, max),
+        c(1, 2), ignore_attr = TRUE)
 })
 
 test_that("layout is checked and lanes stay the default", {

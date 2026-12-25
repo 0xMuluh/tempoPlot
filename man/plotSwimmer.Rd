@@ -17,6 +17,7 @@ plotSwimmer(x, ...)
   max.gap = NULL,
   missing = c("break", "show", "drop"),
   events = NULL,
+  layout = c("lane", "tile"),
   ...
 )
 
@@ -30,7 +31,8 @@ are columns of its \code{colData}, and each subject row has one band
 per experiment that marks the samples it contains.}
 
 \item{...}{additional arguments passed to
-\code{\link[ggplot2:geom_point]{geom_point}}.}
+\code{\link[ggplot2:geom_point]{geom_point}}, which draws the samples
+in both layouts.}
 
 \item{time.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains sampling times: numeric, \code{Date},
@@ -42,7 +44,8 @@ per experiment that marks the samples it contains.}
 \code{colData(x)} that identifies subjects.}
 
 \item{colour.by}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that colours the points. (Default: \code{NULL})}
+\code{colData(x)} that colours the points, or fills the tiles with
+\code{layout = "tile"}, which requires it. (Default: \code{NULL})}
 
 \item{order.by}{\code{Character scalar}. Orders subjects by their first
 sampling time (\code{"first"}) or by number of samples, most first
@@ -69,8 +72,16 @@ columns \code{start}, and optionally \code{end}, \code{label} and the
 subject in the \code{group} column are drawn on the row of that
 subject; the others span all subjects. \code{label} sets the fill of
 bands and markers on a row and the line type of markers that span all
-subjects.
+subjects. With \code{layout = "tile"}, events are black: bands become
+boxes, and \code{label} sets the line type of boxes and lines and the
+shape of markers on a row.
 (Default: \code{NULL})}
+
+\item{layout}{\code{Character scalar}. Draws a lane that joins the
+samples of each subject (\code{"lane"}) or fills the row of each
+subject with one tile per sample, coloured by \code{colour.by}
+(\code{"tile"}). Not available for a \code{MultiAssayExperiment}.
+(Default: \code{"lane"})}
 }
 \value{
 A \code{ggplot} object.
@@ -89,6 +100,19 @@ after its first one, including visits after its last sample (dropout).
 For numeric and \code{Date} times, a gap longer than \code{max.gap} is
 missing; \code{missing = "show"} and \code{"drop"} then require
 \code{max.gap}.
+
+With \code{layout = "tile"}, a tile reaches halfway to the neighbouring
+samples of its subject, at most \code{max.gap / 2} from its own time, so
+longer gaps stay blank in the middle. The row of a subject starts at its
+first sample and ends at its last one. A subject with a single sample
+gets a tile of the median width, centred on its time. A visit fills its
+own place on the axis, and a visit without a sample stays blank, whatever
+\code{max.gap} is. The small dots are the samples. Samples without a value
+of \code{colour.by} are grey.
+
+Between two samples, a tile shows the value of the nearest one, not a
+measurement: the place where the colour changes is not the time of the
+change. Each row is one subject, so the plot has no summary over subjects.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
@@ -115,6 +139,11 @@ plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
     events = events) +
     ggplot2::labs(x = "Time (h)", y = NULL)
 
+# Butyrate over the same schedule, each tile coloured by its sample
+plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
+    colour.by = "Butyrate", events = events, layout = "tile") +
+    ggplot2::labs(x = "Time (h)", y = NULL)
+
 # Which samples have species counts, short-chain fatty acids and
 # optical density
 cd <- SummarizedExperiment::colData(tse)
@@ -129,4 +158,14 @@ mae <- MultiAssayExperiment::MultiAssayExperiment(
     colData = cd)
 plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
     ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
+
+# Enterotype of 20 women on each day. With max.gap = 1, days without a
+# sample stay blank. Samples without a profile have the enterotype "NA"
+# and are drawn grey
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20[, !is.na(temporalMicrobiome20$day)]
+tse$enterotype[tse$enterotype == "NA"] <- NA
+plotSwimmer(tse, time.col = "day", group = "person_id",
+    colour.by = "enterotype", max.gap = 1, layout = "tile") +
+    ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
 }
