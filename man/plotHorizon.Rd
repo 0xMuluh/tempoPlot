@@ -90,12 +90,12 @@ and blues in a short strip.
 }
 \details{
 The band height of a feature is the 95\% quantile of its absolute
-deviations from the centre, over all subjects, divided by \code{bands}.
-Larger deviations are cut off at the top of the darkest band, so that a
-single extreme sample does not flatten the strip. If the quantile is zero,
-because the feature deviates in few samples, the largest deviation takes
-its place. Strips of a feature are comparable across subjects, not across
-features.
+deviations from the centre, divided by \code{bands}. The quantile is taken
+over all strips of the feature, without the samples that do not deviate,
+so that a rare feature keeps its shades. Larger deviations are cut off at
+the top of the darkest band: when more than 20 samples deviate, a single
+extreme one does not flatten the strips. Strips of a feature are
+comparable with each other, not with those of other features.
 
 Between two samples the deviation follows a straight line, and each band
 starts where that line enters it. Visits are evenly spaced.
