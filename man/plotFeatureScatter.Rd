@@ -111,11 +111,13 @@ first time.
 The mean and the variance have log10 axes. Features with a value of zero
 at one time, such as those not detected then, are in the grey margin
 marked 0: at the left those absent at the first time, at the bottom those
-absent at the second. A message gives the number of features that are
-zero at both times, which are not drawn. The other statistics, and the
-mean of an assay with negative values such as log ratios, have linear axes
-without a margin. The coefficient of variation is not defined for a
-feature that is absent at one time; a message gives the number left out.
+absent at the second. The other statistics, and the mean of an assay with
+negative values such as log ratios, have linear axes without a margin.
+Many features can have the same occupancy, so its points are sized by
+their number. A message gives the number of features that are not drawn:
+those whose mean, variance or occupancy is zero at both times, and those
+whose statistic is not defined at one of them, such as the coefficient of
+variation of a feature that is absent.
 
 Features that are extreme at the first time move towards the mean at the
 second time by chance alone (regression to the mean). Abundant features
@@ -159,12 +161,16 @@ tse$visit <- factor(tse$time_point, levels = c("T0", "T1"))
 plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
     time.point = c("T0", "T1"), time.col = "visit", group = "subject_id")
 
-# Share of the subjects with each species, by type of the disease
-plotFeatureScatter(tse, x.stat = "occupancy",
-    assay.type = "relabundance", group.by = "disease_subtype",
-    time.point = c("T0", "T1"), time.col = "visit",
-    group = "subject_id") +
+# The same within each type of the disease
+plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
+    time.point = c("T0", "T1"), time.col = "visit", group = "subject_id",
+    group.by = "disease_subtype") +
     ggplot2::labs(colour = "Disease")
+
+# Share of the subjects with each species
+plotFeatureScatter(tse, x.stat = "occupancy",
+    assay.type = "relabundance", time.point = c("T0", "T1"),
+    time.col = "visit", group = "subject_id")
 }
 \references{
 Taylor LR (1961). Aggregation, variance and the mean. \emph{Nature}
