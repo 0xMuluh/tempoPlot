@@ -25,7 +25,7 @@
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that splits the changes into one distribution per
-#'   group, by its value in the earlier sample. (Default: \code{NULL})
+#'   group, by its value in the later sample. (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Skips the intervals between
 #'   consecutive samples of a subject that are further apart than this, in
@@ -59,8 +59,17 @@
 #' daily samples. The ratios of counts include the change in sequencing
 #' depth; use relative or absolute abundances instead.
 #'
+#' The plot pools features and intervals. For the paired change of one
+#' variable, such as from before to after a treatment, use
+#' \code{\link{plotTrend}} with \code{baseline = "difference"}, a factor of
+#' visits as \code{time.col} and \code{layout = "box"}.
+#'
 #' @return
 #' A \code{ggplot} object.
+#'
+#' @seealso \code{\link{plotTrend}} for one variable over time and
+#'   \code{\link{plotTurnover}} for the features gained and lost between
+#'   samples.
 #'
 #' @name plotChanges
 #'
@@ -81,7 +90,7 @@
 #' tse <- mia::transformAssay(minimalgut, method = "relabundance")
 #' plotChanges(tse, time.col = "Time.hr", group = "StudyIdentifier",
 #'     assay.type = "relabundance", max.gap = 4,
-#'     group.by = "StudyIdentifier")
+#'     group.by = "StudyIdentifier") + ggplot2::labs(colour = "bioreactor")
 NULL
 
 #' @rdname plotChanges
@@ -107,13 +116,14 @@ setMethod("plotChanges", signature = c(x = "SummarizedExperiment"),
 
 # One row per feature and pair of consecutive samples of a subject where
 # the feature is above detection in both: the log ratio .change, the
-# interval .interval and the group.by value .by of the earlier sample.
-#' @importFrom SummarizedExperiment colData
+# interval .interval and the group.by value .by, a factor, of the later
+# sample; changes without this value are left out.
 .change_table <- function(x, time.col, group, assay.type, detection,
         group.by, max.gap) {
     .check_longitudinal(x, time.col, group)
     .check_column(x, group.by)
     mat <- .get_assay(x, assay.type)
+    .check_nonnegative(mat, "A change of abundance")
     pairs <- .consecutive_samples(x, time.col, group, max.gap)
     before <- mat[, pairs$from, drop = FALSE]
     after <- mat[, pairs$to, drop = FALSE]
@@ -123,10 +133,17 @@ setMethod("plotChanges", signature = c(x = "SummarizedExperiment"),
             call. = FALSE)
     }
     j <- col(before)[ok]
-    by <- if (is.null(group.by)) "" else
-        as.character(colData(x)[[group.by]])[pairs$from[j]]
-    data.frame(.change = log(after[ok] / before[ok]),
-        .interval = pairs$interval[j], .by = by)
+    by <- if (is.null(group.by)) factor(rep("", ncol(x))) else
+        .group_factor(x, group.by)
+    df <- data.frame(.change = log(after[ok] / before[ok]),
+        .interval = pairs$interval[j], .by = by[pairs$to[j]])
+    df <- df[!is.na(df$.by), , drop = FALSE]
+    if (nrow(df) == 0L) {
+        stop("No change ends in a sample with a value of 'group.by'.",
+            call. = FALSE)
+    }
+    df$.by <- droplevels(df$.by)
+    df
 }
 
 # Density of the values v in the bins between breaks, at the centres of
@@ -171,8 +188,8 @@ setMethod("plotChanges", signature = c(x = "SummarizedExperiment"),
     }
     p + scale_y_log10() +
         .scale_categorical("colour") +
-        labs(x = "log(x[t+1] / x[t])", y = "density", colour = group.by,
-            subtitle = subtitle) +
+        labs(x = expression(log(x[t + 1] / x[t])), y = "density",
+            colour = group.by, subtitle = subtitle) +
         .theme_tempoPlot()
 }
 

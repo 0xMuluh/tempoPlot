@@ -491,17 +491,28 @@ else's.
 
 **Do communities of different people follow the same dynamics?**
 `plotDOC()` draws the dissimilarity of each pair of samples against the
-overlap of their features (Bashan et al. 2016).
+overlap of their features (Bashan et al. 2016). The dissimilarity must be
+that of the shared features alone, renormalised to a sum of one in both
+samples: a dissimilarity of all features falls with overlap by
+construction, whatever the dynamics are.
 
 ```{r}
 #| label: plot-doc
 #| fig-height: 4
 
 tse <- transformAssay(tse, method = "relabundance")
-tse <- addDissimilarity(tse, method = "overlap",
-    assay.type = "relabundance")
-tse <- addDissimilarity(tse, method = "jsd", assay.type = "relabundance")
-plotDOC(tse, overlap = "overlap", dissimilarity = "jsd",
+p <- assay(tse, "relabundance")
+shared <- function(i, j) p[p[, i] > 0 & p[, j] > 0, c(i, j), drop = FALSE]
+overlap <- function(i, j) sum(shared(i, j)) / 2
+# Root Jensen-Shannon divergence of the shared genera, renormalised
+rjsd <- function(i, j) {
+    q <- prop.table(shared(i, j), 2)
+    sqrt(sum(q * log(q / rowMeans(q))) / 2)
+}
+n <- seq_len(ncol(tse))
+metadata(tse)$overlap <- outer(n, n, Vectorize(overlap))
+metadata(tse)$rjsd <- outer(n, n, Vectorize(rjsd))
+plotDOC(tse, overlap = "overlap", dissimilarity = "rjsd",
     group = "subject", pairs = "between")
 ```
 

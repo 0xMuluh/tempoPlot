@@ -14,6 +14,8 @@ test_that("plotDOC checks its arguments", {
     expect_error(plotDOC(toy, "none", "d"), "'overlap'")
     expect_error(plotDOC(toy, "o", "none"), "'dissimilarity'")
     expect_error(plotDOC(toy, "o", "d", pairs = "within"), "'group'")
+    expect_error(plotDOC(toy, "o", "d", span = 0), "'span'")
+    expect_error(plotDOC(toy, "o", "d", span = 1.5), "'span'")
 })
 
 test_that("plotDOC fades points above 1000 pairs and draws the LOWESS", {
@@ -21,12 +23,40 @@ test_that("plotDOC fades points above 1000 pairs and draws the LOWESS", {
     many <- data.frame(.overlap = runif(1500), .dissimilarity = runif(1500))
     p <- .plot_doc(many, "o", "d")
     expect_equal(unique(layer_data(p, 1L)$alpha), 2 / 3)
-    curve <- lowess(many$.overlap, many$.dissimilarity)
+    # The span of Bashan et al. (2016) by default.
+    curve <- lowess(many$.overlap, many$.dissimilarity, f = 0.2)
     expect_equal(layer_data(p, 2L)$y, curve$y[order(curve$x)])
     expect_identical(unique(layer_data(p, 2L)$colour), .okabe_ito[1L])
     expect_identical(p$theme$legend.position, "bottom")
-    p <- .plot_doc(many[1:100, ], "o", "d", alpha = 0.5)
+    some <- many[1:100, ]
+    p <- .plot_doc(some, "o", "d", span = 0.5, alpha = 0.5)
     expect_equal(unique(layer_data(p, 1L)$alpha), 0.5)
+    expect_equal(layer_data(p, 2L)$y,
+        lowess(some$.overlap, some$.dissimilarity, f = 0.5)$y)
+})
+
+test_that("plotDOC counts pairs in tiles above 20,000 pairs", {
+    set.seed(1)
+    x <- runif(20001)
+    many <- data.frame(.overlap = x, .dissimilarity = 1 - x^2 +
+        rnorm(20001, sd = 0.1))
+    p <- .plot_doc(many, "o", "d")
+    tiles <- layer_data(p, 1L)
+    expect_equal(sum(tiles$count), 20001)
+    expect_lt(nrow(tiles), 61 * 61)
+    # Dark tiles hold many pairs.
+    light <- colSums(grDevices::col2rgb(tiles$fill))
+    expect_lt(light[which.max(tiles$count)], light[which.min(tiles$count)])
+    expect_identical(p$labels$fill, "pairs")
+    # The line is the LOWESS at 500 overlaps.
+    curve <- layer_data(p, 2L)
+    expect_identical(nrow(curve), 500L)
+    full <- lowess(many$.overlap, many$.dissimilarity, f = 0.2)
+    expect_equal(curve$y, approx(full, xout = curve$x,
+        ties = "ordered")$y)
+    # One pair fewer is drawn as points.
+    q <- .plot_doc(many[-1L, ], "o", "d")
+    expect_identical(nrow(layer_data(q, 1L)), 20000L)
 })
 
 test_that("plotDOC draws each pair once", {
