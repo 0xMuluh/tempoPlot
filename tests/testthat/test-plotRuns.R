@@ -149,7 +149,10 @@ test_that("plotRuns keeps the order of groups and names missing ones", {
 })
 
 test_that("the log axis of shares ends at 1", {
-    p <- plotRuns(toy, "t", "id", state.col = "state", layout = "ccdf")
+    # A: s1 1 (seen) and s2 1 (censored), so the only share drawn is 0.5.
+    p <- plotRuns(toy[, c(2, 3, 7, 8)], "t", "id", state.col = "state",
+        layout = "ccdf")
+    expect_equal(p$data$.surv, 0.5)
     y <- layer_scales(p)$y
     expect_equal(y$get_limits(), log10(c(0.5, 1)))
     expect_true(all(log10(c(0.5, 1)) %in% y$get_breaks()))

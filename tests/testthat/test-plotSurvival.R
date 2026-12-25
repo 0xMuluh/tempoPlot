@@ -139,7 +139,7 @@ test_that("plotSurvival keeps the order of groups and names missing ones", {
     d <- layer_data(p, 2L)
     expect_identical(unique(d$colour[d$group == 2L]), .okabe_ito[[2L]])
     toy$arm[toy$id == "s1"] <- NA
-    expect_message(p <- exits(), "Removed 1 samples with a missing 'arm'")
+    expect_message(p <- exits(), "Removed 1 subjects with a missing 'arm'")
     expect_equal(p$data$.risk[p$data$.by == "x"], c(1, 1))
 })
 
@@ -163,12 +163,27 @@ test_that("plotSurvival writes the numbers at risk below the curves", {
     grDevices::pdf(NULL)
     on.exit(grDevices::dev.off())
     expect_s3_class(ggplotGrob(p), "gtable")
+    # Titles and theme settings added by the user keep both panels.
+    q <- p + labs(x = "Days", y = "Share") +
+        theme(legend.position = "right")
+    expect_equal(q$theme$panel.heights, p$theme$panel.heights)
+    y <- lapply(ggplot_build(q)$layout$panel_params, function(v) v$y)
+    expect_equal(y[[1L]]$get_limits(), c(0, 1))
+    expect_identical(as.character(y[[2L]]$get_labels()), c("x", "y"))
+    expect_s3_class(ggplotGrob(q), "gtable")
 
     p <- plotSurvival(toy, "t", "id", event = "state.exit",
         state.col = "state", risk.table = TRUE)
     expect_equal(as.numeric(layer_data(p, 5L)$label), c(3, 3, 3, 2, 2, 1))
     y <- ggplot_build(p)$layout$panel_params[[2L]]$y
     expect_identical(as.character(y$get_labels()), "at risk")
+    # Visits: s1 and s2 are followed for two steps, with no break between.
+    toy$visit <- factor(toy$t, levels = 0:5)
+    p <- plotSurvival(toy[, c(1, 2, 4, 5)], "visit", "id",
+        risk.table = TRUE)
+    expect_equal(layer_data(p, 5L)$x, 0:2)
+    expect_equal(as.numeric(layer_data(p, 5L)$label), c(2, 2, 2))
+    expect_equal(as.numeric(layer_scales(p)$x$get_breaks()), 0:2)
     expect_error(plotSurvival(toy, "t", "id", risk.table = NA),
         "'risk.table'")
 })

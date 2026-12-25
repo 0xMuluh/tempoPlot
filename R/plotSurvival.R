@@ -81,6 +81,11 @@
 #' Times are in \code{time.col} units: days for \code{Date}, hours for
 #' \code{POSIXct} times and visit steps for visits.
 #'
+#' With \code{risk.table = TRUE}, the scale of the y axis and the theme also
+#' place the table. Titles and single settings of \code{theme()} can be
+#' added as usual, but another y scale or a complete theme such as
+#' \code{theme_bw()} breaks its layout.
+#'
 #' @references
 #' Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete
 #' observations. \emph{Journal of the American Statistical Association}
@@ -158,14 +163,19 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
                 .status = as.integer(!is.null(hit)))
         })
         df <- do.call(rbind, rows)
-        if (!is.null(df)) {
-            df$.by <- if (is.null(group.by)) factor(rep("", nrow(df))) else
-                .group_factor(x[, df$.first], group.by)
-            df <- df[!is.na(df$.by), , drop = FALSE]
+        if (!is.null(df) && !is.null(group.by)) {
+            none <- is.na(colData(x)[[group.by]][df$.first])
+            if (any(none)) {
+                message("Removed ", sum(none), " subjects with a missing '",
+                    group.by, "' at their first sample.")
+            }
+            df <- df[!none, , drop = FALSE]
         }
         if (NROW(df) == 0L) {
             stop("No subject is at risk of the event.", call. = FALSE)
         }
+        df$.by <- if (is.null(group.by)) factor(rep("", nrow(df))) else
+            .group_factor(x[, df$.first], group.by)
         if (event == "dropout" && is.null(end) && !is.factor(time) &&
                 any(df$.status == 1L)) {
             message(sum(df$.status), " of ", nrow(df), " subjects counted ",
