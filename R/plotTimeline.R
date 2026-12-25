@@ -96,7 +96,9 @@
 #' p <- plotTimeline(tse, time.col = "day", group = "person_id",
 #'     subject = 820, y = "cell_count_per_gram", state.col = "enterotype",
 #'     top = 6, max.gap = 1)
+#' p[[1]] <- p[[1]] + ggplot2::labs(fill = "Genus")
 #' p[[2]] <- p[[2]] + ggplot2::labs(y = "Cells per gram")
+#' p[[3]] <- p[[3]] + ggplot2::labs(fill = "Enterotype")
 #' p & ggplot2::labs(x = "Day")
 #'
 #' # A bioreactor of a defined community: species, butyrate, the dominant
@@ -107,10 +109,11 @@
 #'     start = c(0, 152, 432),
 #'     end = c(24, NA, 436),
 #'     label = c("batch", "Blautia added", "double dilution rate"))
-#' plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
+#' p <- plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
 #'     subject = "Bioreactor A", y = "Butyrate", state.col = "dominant",
-#'     events = events, top = 8, layout = "area") &
-#'     ggplot2::labs(x = "Time (h)")
+#'     events = events, top = 8, layout = "area")
+#' p[[1]] <- p[[1]] + ggplot2::labs(fill = "Species")
+#' p & ggplot2::labs(x = "Time (h)")
 NULL
 
 #' @rdname plotTimeline
@@ -240,8 +243,9 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
 # The labelled events with the place of their label: from the start of an
 # event in the left half of the axis, up to the end of one in the right
 # half, and in the first row from the top (.row) where it meets no other.
-# NULL without labels. A letter takes about 2% of the axis at the usual
-# sizes: 7 pt text on 89 mm, 11 pt on 183 mm.
+# A label too long for its side is moved to the edge of the axis. NULL
+# without labels. A letter, with the space between label and event, takes
+# about 2.4% of the axis on 89 mm, less on 183 mm.
 .event_names <- function(events, time) {
     if (!"label" %in% names(events) || all(is.na(events$label))) {
         return(NULL)
@@ -254,8 +258,12 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
     lim <- .timeline_limits(time, events)
     start <- .time_numeric(ev$start)
     right <- start > mean(lim)
-    width <- 0.02 * diff(lim) * nchar(ev$label, "width")
+    width <- 0.024 * diff(lim) * nchar(ev$label, "width")
     from <- ifelse(right, .time_numeric(end) - width, start)
+    before <- from < lim[1L]
+    after <- from + width > lim[2L] & !right
+    from[before] <- lim[1L]
+    from[after] <- lim[2L] - width[after]
     # The end of the last label of each row so far.
     last <- numeric()
     row <- integer(nrow(ev))
@@ -266,8 +274,11 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
     }
     ev$.x <- .x_position(ev$start)
     ev$.x[right] <- .x_position(end)[right]
+    edges <- .time_restore(lim, time)
+    ev$.x[before] <- edges[1L]
+    ev$.x[after] <- edges[2L]
     ev$.y <- 1 - (row - 0.5) / max(row)
-    ev$.hjust <- ifelse(right, 1.05, -0.05)
+    ev$.hjust <- ifelse(right & !before | after, 1.05, -0.05)
     ev$.row <- row
     ev
 }

@@ -154,6 +154,19 @@ test_that("plotTimeline writes the labels of events beside them", {
     p <- plotTimeline(se, "time", "subject", subject = "a",
         events = events)
     expect_equal(layer_data(p[[2L]], 3L)$y, c(0.75, 0.25, 0.75))
+    # Labels too long for their side stay inside the axis, 0.5 to 6.
+    long <- strrep("a", 24L)
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = data.frame(start = c(3, 3.5), label = long))
+    ld <- layer_data(p[[2L]], 2L)
+    expect_equal(ld$x, c(6, 0.5))
+    expect_equal(ld$hjust, c(1.05, -0.05))
+    expect_equal(ld$y, c(0.25, 0.75))
+    days <- as.Date("2026-01-01") + 0:6
+    se$date <- days[se$time]
+    p <- plotTimeline(se, "date", "subject", subject = "a",
+        events = data.frame(start = days[3L], label = long))
+    expect_equal(layer_data(p[[2L]], 2L)$x, as.numeric(days[1L]) + 5)
     # No text without labels.
     p <- plotTimeline(se, "time", "subject", subject = "a",
         events = data.frame(start = 2))

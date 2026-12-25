@@ -85,6 +85,10 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
             order.by = c("dominant", "cluster"), ...) {
         layout <- match.arg(layout)
         order.by <- match.arg(order.by)
+        # Else it would go to the geom, and the panels would be missing.
+        if ("group.by" %in% ...names()) {
+            stop("'group.by' is now 'facet.by'.", call. = FALSE)
+        }
         .require_column(x, state.col)
         .require_column(x, group)
 

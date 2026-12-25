@@ -18,6 +18,8 @@ test_that("plotStates checks its arguments", {
     expect_error(plotStates(toy, "state", NULL), "'group'")
     expect_error(plotStates(toy, "state", "id", facet.by = "day"),
         "constant within subjects")
+    expect_error(plotStates(toy, "state", "id", group.by = "arm"),
+        "'group.by' is now 'facet.by'")
     expect_error(plotStates(toy, "state", "id", layout = "pie"))
     toy$state <- NA
     expect_error(plotStates(toy, "state", "id"), "No sample has a state")
