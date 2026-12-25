@@ -129,19 +129,15 @@
 #'     y.var = "Prevotella melaninogenica et rel.",
 #'     assay.type = "relabundance", colour.by = "subject")
 #'
+#' # Mean path per visit and sex; only one of the five subjects is male, so
+#' # that mean path is his own
+#' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
+#' plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
+#'     group.by = "sex", centroids = TRUE)
+#'
 #' # Diversity against diversity at the next sample
 #' plotPath(tse, time.col = "time", group = "subject", x.var = "diversity",
 #'     lag = 1)
-#'
-#' # Mean path of each sex over the first three visits, from the subjects
-#' # sampled at least three times
-#' tse <- cohort[, cohort$subject %in% names(which(samples > 2))]
-#' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
-#' tse <- tse[, tse$visit %in% c("1", "2", "3")]
-#' tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
-#'     name = "PCoA")
-#' plotPath(tse, time.col = "visit", group = "subject", dimred = "PCoA",
-#'     group.by = "sex", centroids = TRUE)
 #'
 #' # Mean movement over a 6 x 6 grid of the PCoA, from all subjects sampled
 #' # at least twice, with fainter paths behind the arrows
