@@ -99,7 +99,10 @@ test_that(".lomb_scargle tapers by sample, and not below ten samples", {
         weight <- pmin(weight, rev(weight))
         w <- unname(residuals(lm(v ~ day))) * weight
         spectrum <- .lomb_scargle(day, v)
-        i <- c(20L, 100L, 150L)
+        # The grid stops below half the sampling rate, where the sine is
+        # zero at all samples.
+        expect_lt(max(spectrum$frequency), 0.5)
+        i <- c(20L, 100L, 150L, 200L)
         expect_equal(spectrum$power[i], vapply(spectrum$frequency[i],
             function(f) explained(day, w, f), numeric(1)))
     }
@@ -149,4 +152,19 @@ test_that("plotSpectrum summarises the slopes of many subjects", {
     p <- plotSpectrum(se, "v", "t", group = "id", fit = "power")
     expect_false(identical(guide(p), "none"))
     expect_match(p$labels$subtitle, "a: slope .*; f: slope ")
+})
+
+test_that(".slope_label breaks into lines that fit 89 mm", {
+    slope <- c(a = -0.5, b = -1, c = 0, d = -0.25, e = -2, f = -1.5)
+    expect_identical(.slope_label(slope[1:4]),
+        "a: slope -0.50; b: slope -1.00; c: slope 0.00; d: slope -0.25")
+    expect_identical(.slope_label(slope), paste0(
+        "a: slope -0.50; b: slope -1.00; c: slope 0.00; d: slope -0.25\n",
+        "e: slope -2.00; f: slope -1.50"))
+    names(slope) <- paste("Bioreactor", LETTERS[1:6])
+    rows <- strsplit(.slope_label(slope), "\n")[[1L]]
+    expect_length(rows, 3L)
+    expect_true(all(nchar(rows) <= 70L))
+    names(slope) <- strrep(letters[1:6], 80L)
+    expect_length(strsplit(.slope_label(slope), "\n")[[1L]], 6L)
 })

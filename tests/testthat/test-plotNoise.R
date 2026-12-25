@@ -50,7 +50,7 @@ test_that("plotNoise tells white noise from a random walk", {
     expect_true(all(df$slope[!white] < -1))
 })
 
-test_that("plotNoise classes short series of white noise as white", {
+test_that("plotNoise warns on short series, whose colours are uncertain", {
     noise <- function(n) SummarizedExperiment(
         assays = list(counts = matrix(rnorm(200 * n), 200L,
             dimnames = list(paste0("f", seq_len(200)), NULL))),
@@ -58,10 +58,14 @@ test_that("plotNoise classes short series of white noise as white", {
     set.seed(4)
     expect_warning(p <- plotNoise(noise(10L), "day"),
         "200 of 200 series have fewer than 50 samples")
-    expect_gt(median(p$data$slope), -0.5)
+    # About one in ten series of white noise is classed brown or black at
+    # ten samples, and hardly any at 50.
+    dark <- function(p) mean(p$data$noise %in% c("brown", "black"))
+    expect_gt(dark(p), 0.02)
+    expect_lt(dark(p), 0.2)
     expect_no_warning(p <- plotNoise(noise(50L), "day"))
+    expect_lt(dark(p), 0.02)
     expect_gt(median(p$data$slope), -0.5)
-    expect_lt(mean(p$data$noise %in% c("brown", "black")), 0.05)
 })
 
 test_that("plotNoise leaves out series of fewer than ten samples", {

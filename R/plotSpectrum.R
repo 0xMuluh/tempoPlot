@@ -26,7 +26,9 @@
 #' @param fit \code{Character scalar}. Draws no fit (\code{"none"}) or a
 #'   straight line on log-log axes (\code{"power"}) for each subject; the
 #'   subtitle gives its slope, or the median and range of the slopes of
-#'   more than six subjects. (Default: \code{"none"})
+#'   more than six subjects. With a fit the spectra are drawn pale, with
+#'   \code{alpha = 0.3} unless \code{alpha} is given.
+#'   (Default: \code{"none"})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_line]{geom_line}}.
@@ -34,10 +36,11 @@
 #' @details
 #' Frequencies are in cycles per \code{time.col} unit (per day for
 #' \code{Date}, per hour for \code{POSIXct} times), from one cycle over
-#' the series to half the median sampling rate. A linear trend is removed
-#' first, and the first and last tenth of the samples are tapered with a
-#' cosine bell, as \code{\link[stats:spectrum]{spectrum}} does by default;
-#' the taper reduces the leakage of power from low to high frequencies.
+#' the series to just below half the median sampling rate. A linear trend
+#' is removed first, and the first and last tenth of the samples are
+#' tapered with a cosine bell, as
+#' \code{\link[stats:spectrum]{spectrum}} does by default; the taper
+#' reduces the leakage of power from low to high frequencies.
 #' Series of fewer than ten samples are not tapered. The power is
 #' normalised by the variance of the series. The periodogram allows
 #' uneven sampling; for even sampling it equals the classical
@@ -50,8 +53,8 @@
 #' \code{\link{plotNoise}} classifies the features of each subject by
 #' this slope.
 #'
-#' The colour legend is shown for up to six subjects; with more, the
-#' colours cannot identify subjects and the legend is dropped.
+#' The colour legend is shown for up to six subjects; with more it is
+#' dropped, which leaves its space to the panel.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -89,6 +92,15 @@
 #' plotSpectrum(tse, y = mia::getTop(tse, top = 1), time.col = "Time.hr",
 #'     group = "Vessel", assay.type = "relabundance", fit = "power") +
 #'     ggplot2::labs(x = "frequency (cycles per hour)", colour = "vessel")
+#'
+#' # Microbial load of 20 women sampled about daily for six weeks: with
+#' # more than six subjects the subtitle summarises the slopes
+#' data("temporalMicrobiome20", package = "miaTime")
+#' tse <- temporalMicrobiome20[, !is.na(temporalMicrobiome20$day)]
+#' plotSpectrum(tse, y = "cell_count_per_gram", time.col = "day",
+#'     group = "person_id", fit = "power") +
+#'     ggplot2::labs(x = "frequency (cycles per day)",
+#'         y = "power of the cell count")
 NULL
 
 #' @rdname plotSpectrum
@@ -156,7 +168,8 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
 }
 
 # Normalised Lomb-Scargle periodogram on a grid from one cycle over the
-# series to half the median sampling rate.
+# series to just below half the median sampling rate: at half the rate of
+# even sampling the sine is zero at all samples, and its power undefined.
 #' @importFrom stats median var lm residuals spec.taper
 .lomb_scargle <- function(t, v, n = 200L) {
     span <- max(t) - min(t)
@@ -165,7 +178,7 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
     v <- spec.taper(residuals(lm(v ~ t)), p = 0.1)
     s2 <- var(v)
     fmax <- 0.5 / median(diff(t))
-    freq <- seq(1 / span, fmax, length.out = n)
+    freq <- seq(1 / span, fmax, length.out = n + 1L)[seq_len(n)]
     power <- vapply(freq, function(f) {
         w <- 2 * pi * f
         tau <- atan2(sum(sin(2 * w * t)), sum(cos(2 * w * t))) / (2 * w)
@@ -174,6 +187,16 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
         (sum(v * c)^2 / sum(c^2) + sum(v * s)^2 / sum(s^2)) / (2 * s2)
     }, numeric(1))
     data.frame(frequency = freq, power = power)
+}
+
+# Slopes of up to six subjects as text, in lines of up to 70 characters,
+# which fit a plot of 89 mm.
+.slope_label <- function(slope) {
+    text <- sprintf("%s: slope %.2f", names(slope), slope)
+    n <- max(1, 70 %/% (max(nchar(text, "width")) + 2))
+    rows <- split(text, ceiling(seq_along(text) / n))
+    paste(vapply(rows, paste, character(1), collapse = "; "),
+        collapse = "\n")
 }
 
 # Slope of a straight line through a periodogram on log-log axes.
@@ -209,9 +232,10 @@ setMethod("plotSpectrum", signature = c(x = "SummarizedExperiment"),
         label <- if (many) {
             sprintf("slopes of %d subjects: median %.2f, range %.2f to %.2f",
                 length(slope), median(slope), min(slope), max(slope))
+        } else if (is.null(group)) {
+            sprintf("slope %.2f", slope)
         } else {
-            paste0(if (!is.null(group)) paste0(names(slope), ": "),
-                sprintf("slope %.2f", slope), collapse = "; ")
+            .slope_label(slope)
         }
         p <- p + do.call(geom_smooth, c(list(method = "lm",
                 formula = y ~ x, se = FALSE),
