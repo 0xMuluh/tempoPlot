@@ -684,7 +684,7 @@ plotFeatureScatter(mg, x.stat = "mean", y.stat = "variance",
 ```
 
 Variance grows as a power of the mean, with slopes of 1.8 to 2.2 in the
-three bioreactors (given in the title). A slope near 2 means that each
+three bioreactors (given in the legend). A slope near 2 means that each
 species fluctuates by a similar proportion of its mean.
 
 **Which subjects are diverse but unstable?** `plotSubjectScatter()` draws
