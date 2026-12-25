@@ -144,11 +144,13 @@ drawn as grey bands, the others as dashed vertical lines, with their
 label at the top. Events apply to all panels, unless they have the
 \code{facet.by} column: then each event is drawn in the panel of its
 value, such as the treatments of each sequence of a crossover trial, or
-of its subject where \code{facet.by} is \code{group}. With
-\code{period}, an event with its \code{end} before its \code{start}
-runs over the end of the cycle, such as a night from 22 to 6. It is
-drawn as two bands, with the label on the longer one. To draw time
-relative to an event of each subject, use \code{align.to}.
+of its subject where \code{facet.by} is \code{group}. Events of values
+that are not in the data are removed with a message; events of unknown
+subjects are kept, in panels without data. With \code{period}, an event
+with its \code{end} before its \code{start} runs over the end of the
+cycle, such as a night from 22 to 6. It is drawn as two bands, with the
+label on the longer one. To draw time relative to an event of each
+subject, use \code{align.to}.
 (Default: \code{NULL})}
 
 \item{align.to}{\code{Character scalar}. Specifies the column from
