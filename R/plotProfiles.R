@@ -164,6 +164,7 @@ setMethod("plotProfiles", signature = c(x = "SummarizedExperiment"),
         geom_line(aes(group = .data$.segment), data = means,
             colour = .okabe_ito[[1L]], linewidth = 1.2) +
         list(.events_layer(events, "markers", text = TRUE, x = df$.time),
+            .label_room(events),
             facet_wrap(vars(.data$.cluster)),
             if (!is.null(levels)) scale_x_continuous(
                 breaks = seq_along(levels), labels = levels),

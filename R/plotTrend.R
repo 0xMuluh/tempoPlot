@@ -341,6 +341,15 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     }
 )
 
+# Room above the data for the labels of events at the top of the panel.
+# Shared with plotProfiles.
+#' @importFrom ggplot2 scale_y_continuous expansion
+.label_room <- function(events) {
+    if ("label" %in% names(events)) {
+        scale_y_continuous(expand = expansion(mult = c(0.05, 0.15)))
+    }
+}
+
 # Axis of one whole period, with breaks at its quarters. The limits grow
 # with the boxes at its ends.
 #' @importFrom ggplot2 scale_x_continuous
@@ -565,6 +574,7 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         if (is.data.frame(fit)) .fit_layers(fit, time.col, group.by,
             split = aligned, x.col = x.col),
         .events_layer(events, "markers", text = TRUE, x = df[[time.col]]),
+        .label_room(events),
         if (aligned) geom_vline(xintercept = 0, linetype = "dashed",
             colour = "grey40"),
         if (!is.null(df[[".part"]])) facet_grid(rows = vars(.data$.part),

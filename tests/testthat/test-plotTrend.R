@@ -646,6 +646,14 @@ test_that("plotTrend marks events and intervals", {
     expect_identical(text$label, "added")
     expect_equal(text$x, 152)
     expect_null(p$labels$linetype)
+    # The labels have room above the data.
+    top <- function(p) {
+        range <- ggplot_build(p)$layout$panel_params[[1L]]$y.range
+        (range[2L] - max(x$Acetate)) / diff(range(x$Acetate))
+    }
+    expect_equal(top(p), 0.15)
+    expect_equal(top(plotTrend(x, "Acetate", "Time_hr_num",
+        "StudyIdentifier", events = events[c("start", "end")])), 0.05)
     # A label in the right half ends at its band, inside the plot.
     p <- plotTrend(x, "Acetate", "Time_hr_num", "StudyIdentifier",
         events = data.frame(start = c(0, 432), end = c(24, 436),
