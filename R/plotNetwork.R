@@ -56,7 +56,8 @@
 #' around their node, as wide as an edge of the same weight. Node names are
 #' drawn for up to 40 nodes. Where there is room, they keep off the nodes
 #' and, with up to 40 directed edges, off the arrows; a grey line joins a
-#' name that is moved away to its node.
+#' name that is moved away to its node. A directed network is turned so that
+#' it is widest from left to right, and its long names have several lines.
 #'
 #' The matrix shows interaction strengths, such as those of a generalised
 #' Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
@@ -166,6 +167,9 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
         g <- igraph::graph_from_data_frame(
             unique(df[c("from", "to")]), vertices = nodes)
         pos <- igraph::layout_with_kk(g)
+        if (directed) {
+            pos <- .turn_flat(pos)
+        }
         pos <- data.frame(.node = nodes, .x = pos[, 1L], .y = pos[, 2L])
         df <- cbind(df,
             .x = pos$.x[match(df$from, nodes)],
@@ -232,6 +236,19 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     df[!duplicated(key), , drop = FALSE]
 }
 
+# The points xy (two columns) turned so that they vary most from left to
+# right, which leaves room for names beside them.
+#' @importFrom stats cov
+.turn_flat <- function(xy) {
+    if (nrow(xy) < 2L) {
+        return(xy)
+    }
+    v <- cov(xy)
+    a <- atan2(2 * v[1L, 2L], v[1L, 1L] - v[2L, 2L]) / 2
+    cbind(xy[, 1L] * cos(a) + xy[, 2L] * sin(a),
+        xy[, 2L] * cos(a) - xy[, 1L] * sin(a))
+}
+
 # Edges between the nodes at pos. Directed edges are the arrows of the
 # transition graph, which need axes of equal scale. Lines, nodes and rings
 # grow with the text.
@@ -254,6 +271,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     df$.stroke <- .line_stroke(if (diff) 0.5 * k else
         .edge_width(w, range))
     ring <- 5 * k
+    room <- if (directed) .panel_room(pos)
     pos$.radius <- .node_radius(2.5 * k, 0.5)
     for (i in which(loop)) {
         j <- match(df$from[i], pos$.node)
@@ -301,7 +319,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     p <- p + geom_point(aes(x = .data$.x, y = .data$.y), data = pos,
         size = 2.5 * k, stroke = 0.5, colour = "grey20")
     if (nrow(pos) <= 40L) {
-        names <- .name_space(pos, df[!loop, , drop = FALSE], directed,
+        names <- .name_space(pos, df[!loop, , drop = FALSE], room,
             list(...)[["curvature"]] %||% 0.2, k)
         # The seed gives the names the same places in every drawing.
         p <- p + geom_text_repel(aes(x = .data$.x, y = .data$.y,
@@ -313,13 +331,11 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
             segment.colour = "grey50",
             min.segment.length = unit(1.5 * k, "mm"))
     }
-    # Room for node names at the edges of the panels; with equal axes the
-    # height sets the size, which leaves width.
-    p + scale_x_continuous(expand = expansion(
-            mult = if (directed) 0.3 else 0.2)) +
-        scale_y_continuous(expand = expansion(
-            mult = if (directed) 0.15 else 0.1)) +
-        (if (directed) coord_equal()) +
+    # Room for node names at the edges of the panels.
+    p + scale_x_continuous(expand = expansion(mult = 0.2)) +
+        scale_y_continuous(expand = expansion(mult = 0.1)) +
+        (if (directed) coord_equal(xlim = room$x, ylim = room$y,
+            expand = FALSE)) +
         .theme_tempoPlot() +
         theme(axis.title = element_blank(), axis.text = element_blank(),
             axis.ticks = element_blank(), panel.grid = element_blank())
@@ -346,34 +362,46 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
         modifyList(args, list(...)))
 }
 
+# Limits of the panel of a directed network with nodes at pos: space for
+# names at every side, also when all nodes are in a line or there is one.
+.panel_room <- function(pos) {
+    x <- range(pos$.x)
+    y <- range(pos$.y)
+    width <- if (x[1L] < x[2L]) x[2L] - x[1L] else 1
+    list(x = x + c(-0.5, 0.5) * width, y = y + c(-0.2, 0.2) * width)
+}
+
 # Data for the names of the nodes at pos: their labels, the size at which
 # geom_text_repel() keeps names off a point, and the move (.dx, .dy) from
 # the node to where a name starts. The arrows in df are rows without a
 # label, which names keep off as well; among more than 40 arrows there is no
 # room for that. The rows are the same in every panel, and so are the names.
-.name_space <- function(pos, df, directed, curvature, k) {
+# room has the limits of the panel of a directed network.
+.name_space <- function(pos, df, room, curvature, k) {
     names <- data.frame(pos[c(".x", ".y")], .label = pos$.node,
         .size = .repel_size(pos$.radius), .dx = 0, .dy = 0)
     df <- df[!duplicated(df[c("from", "to")]), , drop = FALSE]
-    if (!directed || nrow(df) == 0L) {
+    if (is.null(room) || nrow(df) == 0L) {
         return(names)
     }
-    # Width and height of the panel in units of the data; see the scales.
-    extent <- c(diff(range(pos$.x)), diff(range(pos$.y))) * c(1.6, 1.3)
-    extent <- pmax(extent, max(extent) / 4)
-    ratio <- extent[1L] / extent[2L]
+    width <- diff(room$x)
+    ratio <- width / diff(room$y)
     names$.size <- .repel_size(pos$.radius, ratio)
+    lines <- lapply(pos$.node, strwrap, width = 24L)
+    names$.label <- vapply(lines, paste, character(1L), collapse = "\n")
+    # A name at the side starts further away by about half its width.
+    half <- 0.0045 * vapply(lines, function(l) max(nchar(l), 0L), 1)
     side <- .free_side(pos$.node, df, curvature)
-    names$.dx <- 0.04 * extent[1L] * cos(side)
-    names$.dy <- 0.04 * extent[1L] * sin(side)
+    names$.dx <- width * (0.05 * cos(side) + half * sign(round(cos(side), 1)))
+    names$.dy <- width * 0.05 * sin(side)
     if (nrow(df) > 40L) {
         return(names)
     }
     # Points closer to each other than the height of a name, each as wide as
-    # the head of an arrow.
-    points <- .arrow_points(df, curvature, extent[1L] / 50)
+    # the head of a thick arrow.
+    points <- .arrow_points(df, curvature, width / 50)
     rbind(names, data.frame(points, .label = "",
-        .size = .repel_size(1.2 * k, ratio), .dx = 0, .dy = 0))
+        .size = .repel_size(1.6 * k, ratio), .dx = 0, .dy = 0))
 }
 
 # Size of a point that geom_text_repel() keeps names mm away from, on a panel

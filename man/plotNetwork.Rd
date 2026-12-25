@@ -85,7 +85,9 @@ of \code{weight}. Edges are blue below zero and red above, as in the
 matrix, or all grey when no weight is negative. Self-loops (\code{from}
 equal to \code{to}), such as staying in a state, are drawn as rings
 around their node, as wide as an edge of the same weight. Node names are
-drawn for up to 40 nodes.
+drawn for up to 40 nodes. Where there is room, they keep off the nodes
+and, with up to 40 directed edges, off the arrows; a grey line joins a
+name that is moved away to its node.
 
 The matrix shows interaction strengths, such as those of a generalised
 Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
@@ -133,15 +135,16 @@ plotNetwork(tse, edges = "all", split.by = "sex", layout = "matrix",
     p.col = "q") +
     ggplot2::labs(fill = "correlation")
 
-# Moves between the dominant genera of consecutive samples, those seen
-# at least twice
+# Moves from one dominant genus to another between consecutive samples,
+# those seen at least twice
 tse <- mia::addDominant(hitchip1006, name = "dominant")
 cd <- as.data.frame(SummarizedExperiment::colData(tse))
 cd <- cd[order(cd$subject, cd$time), ]
 n <- nrow(cd)
-same <- cd$subject[-1] == cd$subject[-n]
-moves <- data.frame(from = cd$dominant[-n][same],
-    to = cd$dominant[-1][same], weight = 1)
+moved <- cd$subject[-1] == cd$subject[-n] &
+    cd$dominant[-1] != cd$dominant[-n]
+moves <- data.frame(from = cd$dominant[-n][moved],
+    to = cd$dominant[-1][moved], weight = 1)
 moves <- aggregate(weight ~ from + to, data = moves, FUN = sum)
 S4Vectors::metadata(tse)$moves <- moves[moves$weight > 1, ]
 plotNetwork(tse, edges = "moves", directed = TRUE) +

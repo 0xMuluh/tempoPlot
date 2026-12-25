@@ -332,6 +332,12 @@ test_that("names of directed networks keep off the arrows", {
             expect_false(any(hidden))
         }
     }
+    # Long names have several lines, and the network is wider than high.
+    expect_true("Faecalibacterium\nprausnitzii et rel." %in%
+        layer_data(p, length(p$layers))$label)
+    nodes <- layer_data(p, 3L)
+    expect_gt(diff(range(nodes$x)), diff(range(nodes$y)))
+    expect_equal(cov(nodes$x, nodes$y), 0)
     # A name has the same start in every panel.
     p <- plotNetwork(toy, "e", split.by = "t", directed = TRUE)
     names <- layer_data(p, 3L)
