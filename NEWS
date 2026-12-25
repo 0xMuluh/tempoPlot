@@ -1,3 +1,24 @@
+Changes in version 0.99.82 (2026-12-25)
++ plotTransitionMatrix, layout = "graph", changed: arrows end at the edge
+  of the states at every figure size, and the two arrows between a pair of
+  states are apart
++ plotTransitionMatrix, as.relative = TRUE, changed: the names of the rows
+  give the number of transitions
++ plotTransitionMatrix changed: panels follow the level order of facet.by,
+  a message gives the number of samples without a facet.by value, and the
+  legends of counts have whole numbers
++ plotNetwork changed: edges are blue and red by sign as in the matrix, or
+  grey when no weight is negative; rings of self-loops follow the weight;
+  node names have a white halo and fixed places; legends of whole-number
+  weights have whole numbers
++ plotNetwork, directed = TRUE, changed: curved arrows, one for each
+  direction, on axes of equal scale; the network is widest from left to
+  right; long names have several lines and keep off the arrows where there
+  is room
++ plotNetwork, layout = "matrix", changed: upright column names, no grid,
+  fewer legend breaks, no axis titles for undirected edges
++ plotNetwork, diff = TRUE, marks edges whose weight changes sign
+
 Changes in version 0.99.81 (2026-12-25)
 + plotPath and plotDirection changed: axis titles of ordinations are "PCoA
   1 (32%)", with the percentage of variance when it is stored with the
