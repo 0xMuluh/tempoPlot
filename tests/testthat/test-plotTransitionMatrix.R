@@ -263,9 +263,9 @@ test_that("the ends of the arrows at a state are apart", {
     # Four arrows leave A and four arrive, at least 18 degrees apart.
     expect_length(ends, 8L)
     expect_equal(min(diff(sort(ends))) * 180 / pi, 18)
-    # Each arrow is drawn on a white outline.
+    # Each arrow is drawn on a white outline, and all heads on top.
     red <- col2rgb(layer_grob(p, 1L)[[1L]]$gp$col)["red", ]
-    expect_equal(unname(red), rep(c(255, 102), 20L))
+    expect_equal(unname(red), c(rep(c(255, 102), 20L), rep(102, 20L)))
 })
 
 test_that("rows of shares give the number of transitions", {
