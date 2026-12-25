@@ -15,12 +15,11 @@
 #'   \code{colData(x)} that identifies subjects.
 #'
 #' @param event \code{Character scalar}. The event: the last sample of a
-#'   subject is before the latest sampling time in \code{x}
-#'   (\code{"dropout"}); \code{feature} is present after being absent at
-#'   the first sample (\code{"arrival"}) or absent after being present
-#'   (\code{"loss"}); \code{state.col} differs from the first sample
-#'   (\code{"state.exit"}); or \code{event.col} is \code{TRUE}
-#'   (\code{"outcome"}). (Default: \code{"dropout"})
+#'   subject is before \code{end} (\code{"dropout"}); \code{feature} is
+#'   present after being absent at the first sample (\code{"arrival"}) or
+#'   absent after being present (\code{"loss"}); \code{state.col} differs
+#'   from the first sample (\code{"state.exit"}); or \code{event.col} is
+#'   \code{TRUE} (\code{"outcome"}). (Default: \code{"dropout"})
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that splits the subjects into curves, taken from
@@ -41,9 +40,23 @@
 #'   \code{colData(x)} with the state of each sample, for
 #'   \code{event = "state.exit"}. (Default: \code{NULL})
 #'
-#' @param event.col \code{Character scalar}. Specifies the logical column
-#'   from \code{colData(x)} that marks the samples where the outcome has
-#'   occurred, for \code{event = "outcome"}. (Default: \code{NULL})
+#' @param event.col \code{Character scalar}. Specifies the column from
+#'   \code{colData(x)}, logical or of 0 and 1, that marks the samples where
+#'   the outcome has occurred, for \code{event = "outcome"}.
+#'   (Default: \code{NULL})
+#'
+#' @param end The planned end of sampling, for \code{event = "dropout"}: one
+#'   time of the type of \code{time.col}, or the name of a column from
+#'   \code{colData(x)} with such a time for each subject. If \code{NULL},
+#'   the latest time in \code{x}. (Default: \code{NULL})
+#'
+#' @param tolerance \code{Numeric scalar}. For \code{event = "dropout"}, how
+#'   long before \code{end} the last sample of a subject may be without
+#'   counting as dropout, in \code{time.col} units. (Default: \code{0})
+#'
+#' @param risk.table \code{Logical scalar}. Should the number of subjects at
+#'   risk be written below the curves, at the breaks of the time axis?
+#'   (Default: \code{FALSE})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_step]{geom_step}}.
@@ -55,13 +68,18 @@
 #' are only seen at sampling times, so the event time is the first sample
 #' at which the event is observed, an upper bound of the true time.
 #'
-#' A subject drops out when its last sample precedes the last sampling
-#' time of the study, the latest time in \code{x}. A subject that joins
-#' late and is sampled until the end is not a dropout. For
-#' \code{"arrival"} and \code{"loss"}, only subjects without and with the
-#' feature at their first sample are at risk. Times are in \code{time.col}
-#' units: days for \code{Date}, hours for \code{POSIXct} times and visit
-#' steps for visits.
+#' A subject drops out when its last sample is more than \code{tolerance}
+#' before \code{end}. A subject that joins late and is sampled until the end
+#' is not a dropout. Without \code{end}, the latest time in \code{x} is the
+#' end for every subject. This suits visits; with dates or other continuous
+#' times, few subjects have a sample at exactly that time and nearly all
+#' others count as dropouts, so a message gives their number.
+#'
+#' For \code{"arrival"} and \code{"loss"}, only subjects without and with
+#' the feature at their first sample are at risk. The number at risk at a
+#' time counts the subjects whose event or last sample is not before it.
+#' Times are in \code{time.col} units: days for \code{Date}, hours for
+#' \code{POSIXct} times and visit steps for visits.
 #'
 #' @references
 #' Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete
@@ -74,12 +92,19 @@
 #' @name plotSurvival
 #'
 #' @examples
-#' # Time until the dominant genus changes, by sex
+#' # Time until the dominant genus changes, by sex, with the subjects at risk
 #' data("hitchip1006", package = "miaTime")
 #' tse <- mia::addDominant(hitchip1006, name = "dominant")
 #' tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 2))]
 #' plotSurvival(tse, time.col = "time", group = "subject",
-#'     event = "state.exit", state.col = "dominant", group.by = "sex")
+#'     event = "state.exit", state.col = "dominant", group.by = "sex",
+#'     risk.table = TRUE) +
+#'     ggplot2::labs(x = "Time from the first sample")
+#'
+#' # Dropout from a study of five visits
+#' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
+#' plotSurvival(tse, time.col = "visit", group = "subject") +
+#'     ggplot2::labs(x = "Visits after the first")
 NULL
 
 #' @rdname plotSurvival
@@ -91,24 +116,35 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
             event = c("dropout", "arrival", "loss", "state.exit",
                 "outcome"),
             group.by = NULL, feature = NULL, assay.type = "counts",
-            detection = 0, state.col = NULL, event.col = NULL, ...) {
+            detection = 0, state.col = NULL, event.col = NULL, end = NULL,
+            tolerance = 0, risk.table = FALSE, ...) {
         event <- match.arg(event)
         .require_column(x, group)
         .check_longitudinal(x, time.col, group)
         .check_column(x, group.by)
+        .check_number(tolerance, 0)
+        .check_flag(risk.table)
         mark <- .event_marks(x, event, feature, assay.type, detection,
             state.col, event.col)
 
-        tnum <- .time_numeric(colData(x)[[time.col]])
-        subject <- as.character(colData(x)[[group]])
-        by <- if (is.null(group.by)) rep("", ncol(x)) else
-            as.character(colData(x)[[group.by]])
-        last.time <- max(tnum)
-        rows <- lapply(split(seq_len(ncol(x)), subject), function(i) {
-            i <- i[order(tnum[i])]
+        time <- colData(x)[[time.col]]
+        tnum <- .time_numeric(time)
+        # The samples of each subject in time order.
+        samples <- lapply(split(seq_len(ncol(x)),
+            as.character(colData(x)[[group]])), function(i) i[order(tnum[i])])
+        if (all(lengths(samples) == 1L)) {
+            stop("No subject has a sample after its first. For one time and ",
+                "one status per patient, use survival::survfit().",
+                call. = FALSE)
+        }
+        if (event == "dropout") {
+            last <- .dropout_end(x, time.col, end, samples) - tolerance
+        }
+        rows <- lapply(seq_along(samples), function(s) {
+            i <- samples[[s]]
             t <- tnum[i] - tnum[i[1L]]
             if (event == "dropout") {
-                hit <- if (tnum[i[length(i)]] < last.time) length(i)
+                hit <- if (tnum[i[length(i)]] < last[s]) length(i)
             } else {
                 m <- mark(i)
                 if (is.na(m$at.risk) || !m$at.risk) {
@@ -117,13 +153,24 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
                 hit <- which(m$hit)[1L]
                 if (is.na(hit)) hit <- NULL
             }
-            data.frame(.by = by[i[1L]],
+            data.frame(.first = i[1L],
                 .time = if (is.null(hit)) t[length(t)] else t[hit],
                 .status = as.integer(!is.null(hit)))
         })
         df <- do.call(rbind, rows)
-        if (is.null(df) || nrow(df) == 0L) {
+        if (!is.null(df)) {
+            df$.by <- if (is.null(group.by)) factor(rep("", nrow(df))) else
+                .group_factor(x[, df$.first], group.by)
+            df <- df[!is.na(df$.by), , drop = FALSE]
+        }
+        if (NROW(df) == 0L) {
             stop("No subject is at risk of the event.", call. = FALSE)
+        }
+        if (event == "dropout" && is.null(end) && !is.factor(time) &&
+                any(df$.status == 1L)) {
+            message(sum(df$.status), " of ", nrow(df), " subjects counted ",
+                "as dropouts, with the latest time in 'x' as the end of ",
+                "sampling; set 'end' to change it.")
         }
         .plot_survival(.kaplan_meier(df), group.by,
             x.title = paste(time.col, "from the first sample"),
@@ -131,9 +178,46 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
                 arrival = "share before arrival",
                 loss = "share before loss",
                 state.exit = "share in the first state",
-                outcome = "share without the outcome"), ...)
+                outcome = "share without the outcome"), ...,
+            whole = is.factor(time), risk.table = risk.table)
     }
 )
+
+# Planned end of sampling of each subject, as numeric time: end is one time,
+# a column of colData(x) or NULL, the latest time in x. samples are the
+# columns of x of each subject.
+#' @importFrom SummarizedExperiment colData
+.dropout_end <- function(x, time.col, end, samples) {
+    time <- colData(x)[[time.col]]
+    if (is.null(end)) {
+        return(rep(max(.time_numeric(time)), length(samples)))
+    }
+    if (.is_one_name(end) && end %in% names(colData(x))) {
+        end <- colData(x)[[end]]
+    } else if (length(end) == 1L) {
+        end <- rep(end, ncol(x))
+    }
+    if (is.factor(time)) {
+        end <- factor(as.character(end), levels = levels(time))
+        ok <- TRUE
+    } else if (inherits(time, c("Date", "POSIXct"))) {
+        ok <- inherits(end, class(time)[1L])
+    } else {
+        ok <- is.numeric(end)
+    }
+    if (!ok || length(end) != ncol(x) || anyNA(end)) {
+        stop("'end' must be one time of the type of 'time.col' or one ",
+            "column name of colData(x) with such times and no NA values.",
+            call. = FALSE)
+    }
+    end <- lapply(samples, function(i) unique(.time_numeric(end[i])))
+    if (any(lengths(end) > 1L)) {
+        stop("'end' must have one time for each subject; '",
+            names(samples)[lengths(end) > 1L][1L], "' has several.",
+            call. = FALSE)
+    }
+    unlist(end, use.names = FALSE)
+}
 
 # Function of the ordered sample indices of one subject, returning whether
 # the subject is at risk (at.risk) and at which samples the event has
@@ -161,38 +245,51 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
                 state[i[-1L]] != state[i[1L]])))
     }
     .require_column(x, event.col)
-    if (!is.logical(colData(x)[[event.col]])) {
-        stop("'event.col' must be one logical column of colData(x).",
-            call. = FALSE)
-    }
     outcome <- colData(x)[[event.col]]
-    function(i) list(at.risk = !isTRUE(outcome[i[1L]]),
-        hit = c(FALSE, outcome[i[-1L]] %in% TRUE))
+    if (!(is.logical(outcome) ||
+            is.numeric(outcome) && all(outcome %in% c(0, 1, NA)))) {
+        stop("'event.col' must be one logical column of colData(x), or one ",
+            "of 0 and 1.", call. = FALSE)
+    }
+    outcome <- outcome %in% 1
+    function(i) list(at.risk = !outcome[i[1L]],
+        hit = c(FALSE, outcome[i[-1L]]))
 }
 
 # Kaplan-Meier estimate per .by: one row per step, with the share of
 # subjects without the event (.surv), its confidence interval (.lower,
-# .upper) until the next step (.next) and censoring marks (.censored).
+# .upper) until the next step (.next), censoring marks (.censored) and the
+# number at risk (.risk). With a column .subject, whose subjects may have
+# several rows, the interval is from the robust variance clustered by
+# subject and is NA with fewer than five subjects.
 #' @importFrom survival survfit Surv
 .kaplan_meier <- function(df) {
-    res <- lapply(split(df, df$.by), function(d) {
-        fit <- survfit(Surv(d$.time, d$.status) ~ 1)
+    res <- lapply(split(df, df$.by, drop = TRUE), function(d) {
+        subject <- d[[".subject"]]
+        fit <- survfit(Surv(d$.time, d$.status) ~ 1, cluster = subject)
         time <- c(0, fit$time)
+        few <- !is.null(subject) && length(unique(subject)) < 5L
         data.frame(.by = d$.by[1L], .time = time,
             .next = c(fit$time, time[length(time)]),
-            .surv = c(1, fit$surv), .lower = c(1, fit$lower),
-            .upper = c(1, fit$upper), .censored = c(0L, fit$n.censor))
+            .surv = c(1, fit$surv),
+            .lower = if (few) NA_real_ else c(1, fit$lower),
+            .upper = if (few) NA_real_ else c(1, fit$upper),
+            .censored = c(0L, fit$n.censor),
+            .risk = c(nrow(d), fit$n.risk))
     })
     do.call(rbind, res)
 }
 
 # Kaplan-Meier curves from .kaplan_meier(), with bands and censoring
-# marks; also used by plotRuns().
+# marks; also used by plotRuns(). whole sets time breaks at whole numbers,
+# for visits; risk.table adds the numbers at risk.
 #' @importFrom ggplot2 ggplot aes .data geom_step geom_point geom_rect labs
-#'   ylim
-.plot_survival <- function(df, group.by, x.title, y.title, ...) {
+#'   ylim scale_x_continuous
+.plot_survival <- function(df, group.by, x.title, y.title, ...,
+        whole = FALSE, risk.table = FALSE) {
     by <- !is.null(group.by)
-    ggplot(df, aes(x = .data$.time, y = .data$.surv,
+    df$.part <- "curve"
+    p <- ggplot(df, aes(x = .data$.time, y = .data$.surv,
             colour = if (by) .data$.by)) +
         geom_rect(aes(xmin = .data$.time, xmax = .data$.next,
             ymin = .data$.lower, ymax = .data$.upper,
@@ -201,8 +298,67 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
         geom_step(...) +
         geom_point(data = df[df$.censored > 0L, , drop = FALSE],
             shape = 3) +
-        ylim(0, 1) +
         labs(x = x.title, y = y.title, colour = group.by,
             fill = group.by) +
         .scale_categorical(c("colour", "fill")) + .theme_tempoPlot()
+    if (risk.table) {
+        return(p + .risk_table(df, by, whole))
+    }
+    p + ylim(0, 1) +
+        if (whole) scale_x_continuous(breaks = .whole_breaks)
+}
+
+# The numbers at risk as a second panel, so that the plot stays one ggplot
+# with one time axis: a row of numbers per curve at the breaks of the axis,
+# named on the y axis, below a heading if there are groups.
+#' @importFrom ggplot2 aes .data geom_rect geom_text facet_grid vars theme
+#'   element_blank unit scale_x_continuous scale_y_continuous
+.risk_table <- function(df, by, whole) {
+    limits <- c(0, max(df$.time))
+    x <- if (whole) .whole_breaks(limits) else pretty(limits)
+    x <- x[x >= 0 & x <= limits[2L]]
+    curves <- split(df, df$.by, drop = TRUE)
+    row <- seq_along(curves) + by
+    n <- max(row)
+    risk <- data.frame(.part = "risk",
+        .by = factor(rep(names(curves), each = length(x)),
+            levels = levels(df$.by)),
+        .x = rep(x, times = length(curves)),
+        .y = -rep(row, each = length(x)),
+        .n = unlist(lapply(curves, .at_risk, x), use.names = FALSE))
+    row.label <- if (by) names(curves) else "at risk"
+    size <- .base_size()
+    list(
+        # Covers the grid lines behind the numbers.
+        geom_rect(aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf),
+            data = data.frame(.part = "risk"), inherit.aes = FALSE,
+            fill = "white"),
+        geom_text(aes(x = .data$.x, y = .data$.y, label = .data$.n,
+            colour = if (by) .data$.by), data = risk, inherit.aes = FALSE,
+            size = .text_size(), show.legend = FALSE),
+        if (by) geom_text(aes(x = -Inf, y = -1, label = "number at risk"),
+            data = data.frame(.part = "risk"), inherit.aes = FALSE,
+            hjust = -0.05, size = .text_size(), colour = "grey30"),
+        scale_x_continuous(breaks = x),
+        scale_y_continuous(
+            limits = function(l) if (max(l) > 0) c(0, 1) else
+                c(-n - 0.5, -0.5),
+            breaks = function(l) if (max(l) > 0) seq(0, 1, 0.25) else -row,
+            labels = function(b) ifelse(b %in% -row,
+                row.label[match(b, -row)], format(b, trim = TRUE))),
+        facet_grid(rows = vars(.data$.part), scales = "free_y"),
+        theme(strip.text.y = element_blank(),
+            strip.background = element_blank(),
+            panel.spacing.y = unit(0.4 * size, "pt"),
+            panel.heights = unit(c(1, 1.4 * size * n), c("null", "pt"))))
+}
+
+# Number at risk at the times t from the rows of one curve of
+# .kaplan_meier(): that of the first step not before t, give or take
+# rounding, and zero after the last.
+.at_risk <- function(km, t) {
+    vapply(t, function(b) {
+        i <- which(km$.time >= b - 1e-8 * max(km$.time))
+        if (length(i) > 0L) km$.risk[i[1L]] else 0
+    }, numeric(1L))
 }
