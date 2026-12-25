@@ -11,7 +11,7 @@ and the mean of these lines in the cluster is a bold line."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.77</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.78</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,8 +136,8 @@ visits, <code>NULL</code> breaks lines at visits without a sample; otherwise
 <dd><p><code>data.frame</code>. Events or intervals to mark in every
 panel, one per row, with columns <code>start</code> and optionally
 <code>end</code> and <code>label</code>, in the units of <code>time.col</code> (visit
-levels for visits). Rows with an <code>end</code> are drawn as grey bands
-with their label at the top, the others as vertical lines.
+levels for visits). Rows with an <code>end</code> are drawn as grey bands,
+the others as dashed vertical lines, with their label at the top.
 (Default: <code>NULL</code>)</p></dd>
 
 
@@ -159,7 +159,9 @@ most times have a single sample, give the times as a factor of visits.
 The clusters come from upstream, such as a clustering of the features
 by <code><a href="https://microbiome.github.io/mia/reference/addCluster.html" class="external-link">mia::addCluster()</a></code> on a scaled assay; they are drawn in the
 order of the levels of <code>clust.col</code>, or sorted. The panel titles
-give each cluster and its number of plotted features.</p>
+give each cluster and its number of plotted features. Labelled
+<code>events</code> set the y scale, for room above the lines; a y scale added
+to the plot replaces it, so give that scale an <code>expand</code>.</p>
 <p>The panels follow the trajectory clusters of Bodein et al. (2019,
 doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the
 scaled profile of a feature, and the clusters of taxa responding to a
@@ -185,7 +187,8 @@ daily timescales. <em>Genome Biology</em> 15(7):R89.</p>
 <span class="r-in"><span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">rowData</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">$</span><span class="va">cluster</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/stats/cutree.html" class="external-link">cutree</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/hclust.html" class="external-link">hclust</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"ward.D2"</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotProfiles</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Scaled mean relative abundance"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotProfiles-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Unscaled relative abundances, with the batch phase and the addition</span></span></span>
@@ -193,7 +196,8 @@ daily timescales. <em>Genome Biology</em> 15(7):R89.</p>
 <span class="r-in"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">152</span><span class="op">)</span>, end <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">24</span>, <span class="cn">NA</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>    label <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"batch"</span>, <span class="st">"Blautia added"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotProfiles</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>, group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
-<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, scale <span class="op">=</span> <span class="cn">FALSE</span>, events <span class="op">=</span> <span class="va">events</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, scale <span class="op">=</span> <span class="cn">FALSE</span>, events <span class="op">=</span> <span class="va">events</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Mean relative abundance"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotProfiles-2.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

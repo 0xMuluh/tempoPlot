@@ -109,11 +109,12 @@ A `ggplot` object.
 ## Details
 
 A subject's own partner value is its mean dissimilarity to all samples
-of its partner; the other partners value is its mean dissimilarity to
-all samples of the partners of other subjects, which is the expected
-value under random pairing. Samples of partners do not need times.
-Without other partners, as when one donor gives to all recipients, only
-the own partner is drawn.
+of its partner; the other partners value is this mean for each partner
+of the other subjects, averaged over these partners, which is the
+expected value under random pairing. A partner with many samples counts
+as much as one with few. Samples of partners do not need times. Without
+other partners, as when one donor gives to all recipients, only the own
+partner is drawn.
 
 Yassour et al. (2018, doi:10.1016/j.chom.2018.06.007, Fig. 1D) compare
 the dissimilarity of infants to their own and to unrelated mothers;
@@ -143,5 +144,6 @@ partner <- setNames(subjects[half], subjects[-half][half])
 tse$partner <- unname(partner[as.character(tse$subject)])
 tse <- mia::addDissimilarity(tse, method = "bray", assay.type = "counts")
 plotPartner(tse, dissimilarity = "bray", time.col = "visit",
-    group = "subject", partner.col = "partner", layout = "box")
+    group = "subject", partner.col = "partner", layout = "box") +
+    ggplot2::labs(x = "Visit", y = "Mean Bray-Curtis dissimilarity")
 ```

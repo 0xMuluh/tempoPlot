@@ -15,7 +15,7 @@ others show that partners share their microbiota."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.77</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.78</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -156,9 +156,10 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A subject's own partner value is its mean dissimilarity to all samples
-of its partner; the other partners value is its mean dissimilarity to
-all samples of the partners of other subjects, which is the expected
-value under random pairing. Samples of partners do not need times.
+of its partner; the other partners value is this mean for each partner
+of the other subjects, averaged over these partners, which is the
+expected value under random pairing. A partner with many samples counts
+as much as one with few. Samples of partners do not need times.
 Without other partners, as when one donor gives to all recipients,
 only the own partner is drawn.</p>
 <p>Yassour et al. (2018, doi:10.1016/j.chom.2018.06.007, Fig. 1D) compare
@@ -189,7 +190,8 @@ partner.</p></div>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">partner</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">partner</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">subject</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDissimilarity.html" class="external-link">addDissimilarity</a></span><span class="op">(</span><span class="va">tse</span>, method <span class="op">=</span> <span class="st">"bray"</span>, assay.type <span class="op">=</span> <span class="st">"counts"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotPartner</span><span class="op">(</span><span class="va">tse</span>, dissimilarity <span class="op">=</span> <span class="st">"bray"</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, partner.col <span class="op">=</span> <span class="st">"partner"</span>, layout <span class="op">=</span> <span class="st">"box"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, partner.col <span class="op">=</span> <span class="st">"partner"</span>, layout <span class="op">=</span> <span class="st">"box"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, y <span class="op">=</span> <span class="st">"Mean Bray-Curtis dissimilarity"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotPartner-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

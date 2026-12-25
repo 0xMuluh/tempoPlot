@@ -84,8 +84,9 @@ plotTrend(x, ..., experiment = 1L)
 
   `Character scalar`. Specifies the plot layout: `"line"` draws one line
   per subject; `"box"` and `"violin"` draw boxes or violins of `y` per
-  time point, one per `group.by` group side by side. Subject lines and
-  points stay at the centre of each time point. (Default: `"line"`)
+  time point, one per `group.by` group side by side, with the subject
+  lines and points of each group on its own boxes. Each group keeps its
+  place at every time. (Default: `"line"`)
 
 - show.individuals:
 
@@ -104,7 +105,9 @@ plotTrend(x, ..., experiment = 1L)
 
   `Numeric vector` of length 2. Draws the range between these quantiles
   of `y` at each distinct time, such as `c(0.25, 0.75)` for the
-  interquartile range, per `group.by` group. (Default: `NULL`)
+  interquartile range, per `group.by` group. The band ends where a group
+  has fewer than three values at a time, so it needs at least two
+  neighbouring times with three values each. (Default: `NULL`)
 
 - fit:
 
@@ -125,7 +128,9 @@ plotTrend(x, ..., experiment = 1L)
   `Character scalar`. Expresses `y` relative to each subject's first
   sample: unchanged (`"none"`), as the difference (`"difference"`), the
   ratio (`"fold"`) or its log2 (`"log2fold"`). Ratios need positive
-  first values. (Default: `"none"`)
+  values, such as an assay with a pseudocount. For visits, a message
+  gives the number of subjects without a sample at the first visit,
+  whose first sample is a later one. (Default: `"none"`)
 
 - rolling:
 
@@ -167,11 +172,11 @@ plotTrend(x, ..., experiment = 1L)
   (visit levels for visits), relative to the event with `align.to`:
   interventions such as antibiotic courses, or the time intervals where
   groups differ, as estimated by MetaLonDA or SplinectomeR. Rows with an
-  `end` are drawn as grey bands with their label at the top, the others
-  as vertical lines. Events apply to all subjects, unless they have the
-  `group` column and `facet.by` is `group`: then each event is drawn in
-  the panel of its subject. To draw time relative to an event of each
-  subject, use `align.to`. (Default: `NULL`)
+  `end` are drawn as grey bands, the others as dashed vertical lines,
+  with their label at the top. Events apply to all subjects, unless they
+  have the `group` column and `facet.by` is `group`: then each event is
+  drawn in the panel of its subject. To draw time relative to an event
+  of each subject, use `align.to`. (Default: `NULL`)
 
 - align.to:
 
@@ -218,6 +223,22 @@ drawn in level order, including levels without samples. With `align.to`,
 the times of `fit` tables and `events` are relative to the event as
 well; for `Date` times they are in days. The plot data hold all columns
 of `colData(x)`, so further layers can use them.
+
+Rename visits with the `labels` of
+[`scale_x_discrete`](https://ggplot2.tidyverse.org/reference/scale_discrete.html),
+and order them with the levels of the factor.
+
+Labelled `events` set the y scale, for room above the data, and `period`
+sets the x scale. A scale added to the plot replaces them, so give that
+scale an `expand` or `limits`.
+
+A trend of `y` within a window raises the rolling variance and
+autocorrelation by itself. Dakos et al. (2012) therefore remove slow
+trends, by subtracting a Gaussian smooth of the series, before they
+compute both; here `y` is used as it is, so give a detrended column to
+read them as early warning signals. The autocorrelation of a short
+window is imprecise and biased towards negative values, so `"acf1"`
+warns when `window` is below 10.
 
 Fits that stop at an aligned event follow DiGiulio et al. (2015,
 doi:10.1073/pnas.1502875112, Fig. 5). The prevalence and non-zero panels
@@ -270,7 +291,8 @@ tse <- miaTime::addBaselineDivergence(tse, group = "subject",
     time.col = "time", assay.type = "counts")
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotTrend(tse, y = "divergence", time.col = "visit", group = "subject",
-    group.by = "sex", layout = "box")
+    group.by = "sex", layout = "box") +
+    ggplot2::labs(x = "Visit", y = "Divergence from first sample")
 
 
 # Divergence from each subject's previous sample, computed by miaTime
@@ -278,7 +300,8 @@ tse <- miaTime::addStepwiseDivergence(tse, group = "subject",
     time.col = "time", assay.type = "counts",
     name = c("stepwise", "step_time", "step_ref"))
 plotTrend(tse, y = "stepwise", time.col = "visit", group = "subject",
-    group.by = "sex", layout = "box")
+    group.by = "sex", layout = "box") +
+    ggplot2::labs(x = "Visit", y = "Divergence from previous sample")
 #> Warning: Removed 38 rows containing non-finite outside the scale range
 #> (`stat_boxplot()`).
 #> Warning: Removed 38 rows containing missing values or values outside the scale range
@@ -289,13 +312,15 @@ plotTrend(tse, y = "stepwise", time.col = "visit", group = "subject",
 
 # Change in diversity from the first visit, mean by sex
 plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
-    group.by = "sex", baseline = "difference", smooth = "mean")
+    group.by = "sex", baseline = "difference", smooth = "mean") +
+    ggplot2::labs(x = "Visit")
 
 
 # Median diversity with the interquartile range, by sex
 plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
     group.by = "sex", smooth = "median", band = c(0.25, 0.75),
-    show.individuals = FALSE)
+    show.individuals = FALSE) +
+    ggplot2::labs(x = "Visit", y = "Diversity")
 
 
 # Mean diversity per visit and sex from a linear model, with 95%
@@ -306,14 +331,16 @@ means <- expand.grid(visit = levels(tse$visit), sex = levels(tse$sex))
 means <- cbind(means, predict(model, means, interval = "confidence"))
 names(means)[3:5] <- c("estimate", "lower", "upper")
 plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
-    group.by = "sex", fit = means)
+    group.by = "sex", fit = means) +
+    ggplot2::labs(x = "Visit", y = "Diversity")
 
 
 # Acetate in three replicate bioreactors sampled every few hours
 data("minimalgut", package = "miaTime")
 tse <- minimalgut
 plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
-    group = "StudyIdentifier", group.by = "StudyIdentifier")
+    group = "StudyIdentifier", group.by = "StudyIdentifier") +
+    ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 
 
 # Fitted acetate of each bioreactor from a cubic time trend per reactor
@@ -322,7 +349,8 @@ model <- lm(Acetate ~ poly(Time_hr_num, 3) * StudyIdentifier, data = cd)
 tse$fitted <- fitted(model)
 plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
     group = "StudyIdentifier", group.by = "StudyIdentifier",
-    fit = "fitted")
+    fit = "fitted") +
+    ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 
 
 # Hours since Blautia hydrogenotrophica was added at 152 h, against the
@@ -334,25 +362,33 @@ plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
     group = "StudyIdentifier", group.by = "StudyIdentifier",
     align.to = "added", smooth = "loess") +
     ggplot2::annotate("rect", xmin = -Inf, xmax = Inf,
-        ymin = before[1L], ymax = before[2L], alpha = 0.2)
+        ymin = before[1L], ymax = before[2L], alpha = 0.2) +
+    ggplot2::labs(x = "Time since Blautia was added (h)",
+        colour = NULL, fill = NULL)
 
 
 # Share of bioreactors where Blautia was detected, and its counts when
 # detected
 plotTrend(tse, y = "Blautia_hydrogenotrophica", time.col = "Time_hr_num",
     group = "StudyIdentifier", align.to = "added", detection = 0,
-    smooth = "mean")
+    smooth = "mean") +
+    ggplot2::labs(x = "Time since Blautia was added (h)",
+        y = "Blautia hydrogenotrophica")
 
 
 # Acetate over the day, one line per day and bioreactor
 plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
-    group = "StudyIdentifier", group.by = "StudyIdentifier", period = 24)
+    group = "StudyIdentifier", group.by = "StudyIdentifier",
+    period = 24) +
+    ggplot2::labs(x = "Time (h) within a period of 24 h",
+        colour = NULL, fill = NULL)
 
 
 # Rolling variance of acetate over 10 samples
 plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
     group = "StudyIdentifier", group.by = "StudyIdentifier",
-    rolling = "variance", window = 10)
+    rolling = "variance", window = 10) +
+    ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 
 
 # Acetate with the batch phase and the addition of Blautia marked
@@ -360,5 +396,6 @@ events <- data.frame(start = c(0, 152), end = c(24, NA),
     label = c("batch", "Blautia added"))
 plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
     group = "StudyIdentifier", group.by = "StudyIdentifier",
-    events = events)
+    events = events) +
+    ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
 ```

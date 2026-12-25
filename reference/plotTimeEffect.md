@@ -3,7 +3,8 @@
 `plotTimeEffect()` draws a model estimate at each time with its
 interval, against a line at its value without an effect (zero by
 default): a difference between groups at each time point, a time by
-group interaction, or a GAM difference curve.
+group interaction, or a GAM difference curve. Numeric and date times are
+drawn as a line with a ribbon, visits as points with error bars.
 
 ## Usage
 
@@ -43,7 +44,8 @@ plotTimeEffect(x, ..., experiment = 1L)
 - ...:
 
   additional arguments passed to
-  [`geom_line`](https://ggplot2.tidyverse.org/reference/geom_path.html).
+  [`geom_line`](https://ggplot2.tidyverse.org/reference/geom_path.html);
+  for visits, this is the thin line that joins the points.
 
 - name:
 
@@ -67,6 +69,8 @@ plotTimeEffect(x, ..., experiment = 1L)
   after permuting the group labels, with the columns `permutation`,
   `time.col` and `estimate`, and optionally `group.by`. Each permutation
   is drawn as a thin translucent line behind the observed effect.
+  Permute the labels of whole subjects, once for all their samples, and
+  not within each time: the samples of a subject belong together.
   (Default: `NULL`)
 
 - null.value:
@@ -105,6 +109,13 @@ The y axis shows the effect, not the value of a variable; to draw fitted
 values over the data, use the `fit` argument of
 [`plotTrend`](https://0xmuluh.github.io/tempoPlot/reference/plotTrend.md).
 
+An effect estimated at visits is known only there, so visits have a
+point with its interval each, side by side for the `group.by` groups,
+joined by a thin line to guide the eye. Rename visits with the `labels`
+of
+[`scale_x_discrete`](https://ggplot2.tidyverse.org/reference/scale_discrete.html),
+and order them with the levels of the factor.
+
 The `null` curves and the p-value curve with points sized by the number
 of subjects follow the plots of SplinectomeR (Shields-Cutler et al.
 2018, doi:10.3389/fmicb.2018.00785, Fig. 2).
@@ -117,10 +128,14 @@ tse <- hitchip1006
 tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 3))]
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 
-# Difference in diversity between men and women at each visit, from a
-# linear model per visit; each subject has one sample per visit
+# Difference in diversity between men and women at each visit that has
+# both, from a linear model per visit; each subject has one sample per
+# visit
 sex_effect <- function(cd) {
     do.call(rbind, lapply(split(cd, cd$visit), function(d) {
+        if (length(unique(d$sex)) < 2L) {
+            return(NULL)
+        }
         model <- lm(diversity ~ sex, data = d)
         ci <- confint(model)["sexmale", ]
         data.frame(visit = d$visit[1L],
@@ -131,23 +146,30 @@ sex_effect <- function(cd) {
 }
 cd <- as.data.frame(SummarizedExperiment::colData(tse))
 effect <- sex_effect(cd)
-plotTimeEffect(effect, time.col = "visit")
+plotTimeEffect(effect, time.col = "visit") +
+    ggplot2::labs(x = "Visit", y = "Difference in diversity (men - women)")
 
 
-# Against the effects after permuting sex within each visit 50 times
+# Against the effects after permuting sex between subjects 50 times;
+# each subject keeps one sex over all its visits
 set.seed(1)
+subjects <- unique(cd[, c("subject", "sex")])
 null <- do.call(rbind, lapply(seq_len(50L), function(i) {
-    cd$sex <- ave(as.character(cd$sex), cd$visit, FUN = sample)
+    sex <- sample(subjects$sex)
+    cd$sex <- sex[match(cd$subject, subjects$subject)]
     data.frame(permutation = i, sex_effect(cd))
 }))
-plotTimeEffect(effect, time.col = "visit", null = null)
+plotTimeEffect(effect, time.col = "visit", null = null) +
+    ggplot2::labs(x = "Visit", y = "Difference in diversity (men - women)")
 
 
 # p-values, with points sized by the number of subjects
-plotTimeEffect(effect, time.col = "visit", p.col = "p", size.by = "n")
+plotTimeEffect(effect, time.col = "visit", p.col = "p", size.by = "n") +
+    ggplot2::labs(x = "Visit", y = "p-value", size = "subjects")
 
 
 # The same results stored in metadata(tse)
 S4Vectors::metadata(tse)$sex_effect <- effect
-plotTimeEffect(tse, name = "sex_effect", time.col = "visit")
+plotTimeEffect(tse, name = "sex_effect", time.col = "visit") +
+    ggplot2::labs(x = "Visit", y = "Difference in diversity (men - women)")
 ```
