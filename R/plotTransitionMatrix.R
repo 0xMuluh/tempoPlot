@@ -81,11 +81,14 @@
 #' with a state at each visit. When subjects leave the study, circles
 #' shrink although no state fades, so compare them with n. The width of a
 #' line is the number of subjects who go from one state to another, or stay,
-#' between two visits. Its grey is their share of all transitions from the
-#' same state at the same visit, in the same panel. Subjects without a state
-#' at the next visit are not in this denominator. Some papers divide by all
-#' transitions between the two visits instead. The caption gives the
-#' number of lines and transitions hidden by \code{min.flow}.
+#' between two visits. Lines too thin to be seen are drawn a little wider,
+#' so lines of very few subjects can look alike. The grey of a line is the
+#' share of these subjects in all transitions from the same state at the
+#' same visit, in the same panel. Subjects without a state at the next visit
+#' are not in this denominator. Some papers divide by all transitions
+#' between the two visits instead. The caption gives the number of lines and
+#' transitions hidden by \code{min.flow}. Circles and lines are smaller with
+#' more states, visits or panels.
 #'
 #' Lines that meet at a circle are not the path of any one subject; for
 #' paths, use \code{\link{plotAlluvial}}. The order of the states, which is
@@ -117,18 +120,24 @@
 #'     group = "subject", layout = "graph") +
 #'     ggplot2::labs(title = "Dominant genus")
 #'
-#' # Visit by visit: lines followed by one subject are hidden
+#' # Visit by visit, in the order in which each subject was sampled
 #' data("Kumaraswamy2024", package = "miaTime")
 #' tse <- mia::addDominant(Kumaraswamy2024, assay.type = "signal",
 #'     name = "dominant", n = 4)
-#' plotTransitionMatrix(tse, state.col = "dominant", time.col = "season",
+#' tse$visit <- factor(tse$timepoint)
+#' plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
+#'     group = "subject", layout = "visits") +
+#'     ggplot2::labs(x = "sampling round", y = "dominant genus")
+#'
+#' # Lines followed by one subject are hidden
+#' plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
 #'     group = "subject", layout = "visits", min.flow = 2) +
-#'     ggplot2::labs(y = "dominant genus")
+#'     ggplot2::labs(x = "sampling round", y = "dominant genus")
 #'
 #' # Community types by diet group
-#' plotTransitionMatrix(tse, state.col = "cluster", time.col = "season",
+#' plotTransitionMatrix(tse, state.col = "cluster", time.col = "visit",
 #'     group = "subject", layout = "visits", facet.by = "group") +
-#'     ggplot2::labs(y = "community type")
+#'     ggplot2::labs(x = "sampling round", y = "community type")
 NULL
 
 #' @rdname plotTransitionMatrix
@@ -355,11 +364,13 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # subjects, joined by a line for each row of the transition table tab with
 # at least min.flow subjects. Below the states stands the number of subjects
 # at each visit: panels share their axes, so that the labels of the visits
-# cannot hold it. Circles are smaller with more rows, and the thickest line
-# is such that no line is wider than half of the circles it joins.
+# cannot hold it. Circles are smaller with more rows, visits and panels, so
+# that they leave room for the lines between them. The thickest line is such
+# that no line is wider than half of the circles it joins, except for the
+# smallest width, at which a line of one subject can still be seen.
 #' @importFrom ggplot2 ggplot aes .data geom_segment geom_point geom_text
 #'   labs facet_wrap vars theme element_blank element_text guide_legend
-#'   scale_colour_gradient scale_linewidth_continuous scale_size_area
+#'   scale_colour_gradient continuous_scale scale_size_area
 #'   scale_x_discrete scale_y_discrete
 #' @importFrom grDevices n2mfrow
 #' @importFrom stats setNames
@@ -390,7 +401,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     lines$.yend <- factor(as.character(lines$to), levels = rows)
     hide <- lines$n < min.flow
     if (all(hide)) {
-        stop("No line is followed by 'min.flow' subjects.", call. = FALSE)
+        stop("'min.flow' hides every line; the largest line has ",
+            max(lines$n), " subjects.", call. = FALSE)
     }
     hidden <- paste0(sum(hide), " of ", length(hide), " lines, followed by ",
         "fewer than ", min.flow, " subjects (", sum(lines$n[hide]), " of ",
@@ -408,9 +420,13 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             levels = panels)
     }
 
-    size <- .base_size() / 11 *
-        min(10, 50 / length(rows) / min(n2mfrow(length(panels))))
+    k <- .base_size() / 11
+    # Panels are in more columns than rows, as in facet_wrap().
+    wrap <- n2mfrow(length(panels))
+    size <- k * min(10, 50 / length(rows) / min(wrap),
+        60 / length(visits) / max(wrap))
     most <- c(max(lines$n), max(nodes$.n))
+    widest <- size / 2 * sqrt(most[1L] / most[2L])
     p <- ggplot() +
         do.call(geom_segment, modifyList(c(list(mapping = aes(
                 x = .data$.visit, y = .data$.y, xend = .data$.next,
@@ -425,8 +441,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         scale_x_discrete(drop = FALSE) +
         scale_y_discrete(drop = FALSE,
             labels = setNames(c("n", .wrap_even(rev(states))), rows)) +
-        scale_linewidth_continuous(limits = c(0, most[1L]),
-            range = c(0, size / 2 * sqrt(most[1L] / most[2L])),
+        continuous_scale("linewidth", limits = c(0, most[1L]),
+            palette = function(x) pmax(0.25 * k, widest * x),
             breaks = .breaks_from_one,
             guide = guide_legend(order = 2,
                 override.aes = list(colour = "grey50"))) +
@@ -449,7 +465,7 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             plot.caption = element_text(hjust = 0),
             plot.caption.position = "plot")
     if (as.relative) {
-        p <- p + scale_colour_gradient(low = "grey80", high = "grey10",
+        p <- p + scale_colour_gradient(low = "grey70", high = "grey10",
             limits = c(0, 1), breaks = c(0, 0.5, 1)) +
             labs(colour = "share")
     }

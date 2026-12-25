@@ -31,12 +31,14 @@ circles_of <- function(p, extra = NULL) {
 
 data("Kumaraswamy2024", package = "miaTime", envir = environment())
 diet <- SummarizedExperiment(
-    colData = colData(Kumaraswamy2024)[, c("subject", "timepoint", "season",
-        "cluster", "group")])
+    colData = colData(Kumaraswamy2024)[, c("subject", "timepoint", "cluster",
+        "group")])
+# Not the season: one subject was first sampled in autumn, last in summer.
+diet$visit <- factor(diet$timepoint)
 # Six of the subjects have a single sample, which gives a warning.
 clusters <- function(..., x = diet) {
     suppressWarnings(visits(x, ..., state.col = "cluster",
-        time.col = "season", group = "subject"))
+        time.col = "visit", group = "subject"))
 }
 
 test_that("layout visits draws states at visits and moves between them", {
@@ -63,10 +65,9 @@ test_that("layout visits draws states at visits and moves between them", {
 
 test_that("layout visits counts subjects and shares of real data", {
     p <- clusters()
-    expect_identical(circles_of(p), c("autumn Cluster-B/R 31",
-        "autumn Cluster-P 39", "summer Cluster-B/R 36",
-        "summer Cluster-P 40", "winter Cluster-B/R 30",
-        "winter Cluster-P 38"))
+    expect_identical(circles_of(p), c("1 Cluster-B/R 36",
+        "1 Cluster-P 40", "2 Cluster-B/R 31", "2 Cluster-P 39",
+        "3 Cluster-B/R 30", "3 Cluster-P 38"))
     n <- layer_data(p, 3L)
     expect_equal(n$label[order(n$x)], c(76, 70, 68))
     d <- p$layers[[1L]]$data
@@ -74,17 +75,17 @@ test_that("layout visits counts subjects and shares of real data", {
         d[[col]][d$.visit == visit & d$from == paste0("Cluster-", from) &
             d$to == paste0("Cluster-", to)]
     }
-    first <- c(pick("summer", "B/R", "B/R"), pick("summer", "B/R", "P"),
-        pick("summer", "P", "B/R"), pick("summer", "P", "P"))
+    first <- c(pick("1", "B/R", "B/R"), pick("1", "B/R", "P"),
+        pick("1", "P", "B/R"), pick("1", "P", "P"))
     expect_equal(first, c(27, 5, 4, 32))
-    second <- c(pick("autumn", "B/R", "B/R"), pick("autumn", "B/R", "P"),
-        pick("autumn", "P", "B/R"), pick("autumn", "P", "P"))
+    second <- c(pick("2", "B/R", "B/R"), pick("2", "B/R", "P"),
+        pick("2", "P", "B/R"), pick("2", "P", "P"))
     expect_equal(second, c(25, 3, 5, 33))
-    # Of the 32 transitions from B/R in summer, not of the 36 subjects or
+    # Of the 32 transitions from B/R at visit 1, not of the 36 subjects or
     # of all 68 transitions
-    expect_equal(pick("summer", "B/R", "P", "value"), 5 / 32)
+    expect_equal(pick("1", "B/R", "P", "value"), 5 / 32)
     # Summed over the visits, the lines are the counts of the matrix.
-    m <- suppressWarnings(plotTransitionMatrix(diet, "cluster", "season",
+    m <- suppressWarnings(plotTransitionMatrix(diet, "cluster", "visit",
         "subject", as.relative = FALSE))$data
     expect_equal(as.vector(tapply(d$n, list(d$from, d$to), sum)),
         as.vector(tapply(m$n, list(m$from, m$to), sum)))
@@ -105,6 +106,18 @@ test_that("widths and areas are proportional to the number of subjects", {
         colData = DataFrame(id = rep(1:20, 2L),
             v = factor(rep(1:2, each = 20L)), state = rep(LETTERS[1:20], 2L)))
     expect_equal(unique(layer_data(visits(many), 2L)$size), 50 / 21)
+    # Many visits, and panels side by side, have smaller circles too: 60 mm
+    # over 20 visits, and over three visits in each of three panels.
+    long <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 40L)),
+        colData = DataFrame(id = rep(1:2, each = 20L),
+            v = factor(rep(1:20, 2L)), state = "A"))
+    expect_equal(unique(layer_data(visits(long), 2L)$size), 60 / 20)
+    wide <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 9L)),
+        colData = DataFrame(id = rep(1:3, each = 3L),
+            v = factor(rep(1:3, 3L)), state = "A",
+            arm = rep(c("x", "y", "z"), each = 3L)))
+    expect_equal(unique(layer_data(visits(wide, facet.by = "arm"), 2L)$size),
+        60 / 3 / 3)
     # Legends have whole numbers from one.
     scales <- ggplot_build(p)$plot$scales
     for (aes in c("size", "linewidth")) {
@@ -112,6 +125,25 @@ test_that("widths and areas are proportional to the number of subjects", {
         breaks <- breaks[!is.na(breaks)]
         expect_identical(min(breaks), 1)
         expect_equal(breaks, round(breaks))
+    }
+})
+
+test_that("a line of one subject can be seen beside a large one", {
+    # Of 41 subjects in A, 40 stay and one goes to B.
+    x <- SummarizedExperiment(assays = list(counts = matrix(1, 1L, 82L)),
+        colData = DataFrame(id = rep(1:41, 2L),
+            v = factor(rep(1:2, each = 41L)),
+            state = rep(c("A", "B"), c(81L, 1L))))
+    for (base in c(11, 7)) {
+        old <- theme_set(theme_grey(base))
+        p <- visits(x)
+        d <- layer_data(p, 1L)
+        theme_set(old)
+        expect_equal(p$layers[[1L]]$data$n, c(40, 1))
+        expect_equal(d$linewidth,
+            c(5 * sqrt(40 / 41), 0.25) * base / 11)
+        # Its share, 1 / 41, is not close to white.
+        expect_lt(col2rgb(d$colour[2L])["red", ], 180)
     }
 })
 
@@ -127,7 +159,7 @@ test_that("min.flow hides lines and reports how many", {
     expect_identical(circles_of(p), circles_of(all))
     share <- function(p) {
         d <- p$layers[[1L]]$data
-        d$value[d$.visit == "autumn" & d$from == d$to]
+        d$value[d$.visit == "2" & d$from == d$to]
     }
     expect_equal(sort(share(p)), sort(c(25 / 28, 33 / 38)))
     caption <- strsplit(p$labels$caption, "\n")[[1L]]
@@ -138,7 +170,9 @@ test_that("min.flow hides lines and reports how many", {
     expect_no_match(all$labels$caption, "Hidden")
     expect_no_message(p <- clusters(min.flow = 3))
     expect_match(p$labels$caption, "Hidden: 0 of 8 lines", fixed = TRUE)
-    expect_error(clusters(min.flow = 34), "'min.flow'")
+    expect_error(clusters(min.flow = 34),
+        "'min.flow' hides every line; the largest line has 33 subjects.",
+        fixed = TRUE)
     expect_error(clusters(min.flow = 0), "'min.flow'")
     expect_warning(plotTransitionMatrix(toy, "state", "t", "id",
         min.flow = 2), "used only with layout")
@@ -175,7 +209,7 @@ test_that("layout visits splits panels by facet.by", {
     diet$group <- factor(diet$group, levels = c("D", "C", "B", "A"))
     p <- clusters(facet.by = "group", x = diet)
     d <- p$layers[[1L]]$data
-    expect_equal(d$value[d$group == "D" & d$.visit == "summer" &
+    expect_equal(d$value[d$group == "D" & d$.visit == "1" &
         d$from == "Cluster-B/R" & d$to == "Cluster-P"], 2 / 8)
     expect_identical(as.character(ggplot_build(p)$layout$layout$group),
         c("D", "C", "B", "A"))
