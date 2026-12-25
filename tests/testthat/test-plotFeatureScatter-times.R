@@ -43,7 +43,7 @@ test_that("two times: arguments are checked", {
     expect_error(scatter(label = "z"), "'label'")
     # Both arguments do nothing without time.point.
     expect_error(plotFeatureScatter(toy, "mean", "cv", time.col = "t"),
-        "'time.col' needs 'time.point'")
+        "'time.col' needs 'time.point'\\.$")
     expect_error(plotFeatureScatter(toy, "mean", "cv", group = "arm"),
         "'group' needs 'time.point'.*'group.by'")
     x <- toy
@@ -156,7 +156,7 @@ test_that("two times: occupancy, variance and cv", {
     # The cv of a feature with a mean of zero does not exist.
     expect_message(p <- suppressWarnings(plotFeatureScatter(toy, "cv",
         time.point = c(1, 2), time.col = "t", group = "id")),
-        "Left out 3 features whose cv cannot be computed at both times.")
+        "Left out 3 features whose cv cannot be computed at one or both times.")
     expect_equal(p$data$.x, sqrt(2) / 2)
     expect_equal(p$data$.y, sqrt(200) / 20)
     # One subject has a mean but no variance.
@@ -180,6 +180,28 @@ test_that("two times: equal occupancies are one point sized by number", {
     expect_identical(p$labels$size, "features")
     p <- scatter(tie, x.stat = "occupancy", group = "id", size = 2)
     expect_identical(unique(points_of(p)$size), 2)
+})
+
+test_that("two times: occupancies are counted within groups", {
+    tie <- toy[c("a", "a", "a", "b", "b"), ]
+    rownames(tie) <- letters[1:5]
+    p <- scatter(tie, x.stat = "occupancy", group = "id", group.by = "arm")
+    ld <- points_of(p)
+    # u: three copies of a at (1, 1), two of b at (0, 1). v: three of a at
+    # (1, 1); b is absent at both times.
+    ld <- ld[order(ld$colour, ld$x), ]
+    expect_identical(ld$colour, c("#0072B2", "#0072B2", "#E69F00"))
+    expect_equal(ld$x, c(0, 1, 1))
+    expect_equal(ld$y, c(1, 1, 1))
+    expect_equal(unname(ld$n), c(2, 3, 3))
+    expect_equal(ld$size[2L], ld$size[3L])
+    expect_true(ld$size[1L] < ld$size[2L])
+    # Both legends: the groups, and whole numbers of features.
+    expect_identical(get_guide_data(p, "colour")$.label,
+        c("u (n = 1)", "v (n = 1)"))
+    expect_equal(as.numeric(get_guide_data(p, "size")$.label), c(2, 3))
+    q <- scatter(tie[1:4, ], x.stat = "occupancy", group = "id")
+    expect_equal(as.numeric(get_guide_data(q, "size")$.label), 1:3)
 })
 
 test_that("two times: missing values and log ratios", {
@@ -233,14 +255,61 @@ test_that("two times: statistics are within groups", {
     expect_equal(q$data$.y, p$data$.y)
 })
 
+test_that("two times: features left out in every group or in some", {
+    left_out <- function(x, x.stat = "mean", group.by = "arm") {
+        text <- character()
+        withCallingHandlers(
+            suppressWarnings(plotFeatureScatter(x, x.stat,
+                time.point = c(1, 2), time.col = "t", group = "id",
+                group.by = group.by)),
+            message = function(m) {
+                text <<- c(text, sub("\n$", "", conditionMessage(m)))
+                invokeRestart("muffleMessage")
+            })
+        grep("features", text, value = TRUE)
+    }
+    # d is zero in u and v, b and c only in v.
+    expect_identical(left_out(toy), paste("Left out 1 features whose mean",
+        "is zero at both times in every group, and 2 in some groups."))
+    expect_identical(left_out(toy[c("a", "b"), ]), paste("Left out 1",
+        "features whose mean is zero at both times in some groups."))
+    expect_identical(left_out(toy[c("a", "d"), ]), paste("Left out 1",
+        "features whose mean is zero at both times in every group."))
+    # Without groups, b and c are drawn.
+    expect_identical(left_out(toy, group.by = NULL),
+        "Left out 1 features whose mean is zero at both times.")
+    # a has no value in u, but is drawn in v.
+    na <- toy[c("a", "b"), ]
+    assay(na)["a", 1L] <- NA
+    expect_identical(left_out(na), c(
+        paste("Left out 1 features whose mean cannot be computed at one or",
+            "both times in some groups."),
+        "Left out 1 features whose mean is zero at both times in some groups."
+    ))
+})
+
 test_that("two times: samples and groups that cannot be used", {
     toy$arm <- c("u", "u", NA, "v", "v")
     call <- function(x, ...) {
         suppressWarnings(plotFeatureScatter(x, "mean", time.point = c(1, 2),
             time.col = "t", group.by = "arm", ...))
     }
-    expect_message(p <- call(toy, group = "id"), "a missing 'arm'")
+    expect_message(p <- call(toy, group = "id"),
+        "Left out 1 subjects with a missing 'arm' at the first value")
     expect_identical(p$labels$x, "mean at t 1 (n = 1)")
+    expect_identical(p$labels$y, "mean at t 2 (n = 1)")
+    # Without subjects, only the sample without a group is left out.
+    expect_message(p <- call(toy), "Removed 1 samples with a missing 'arm'")
+    expect_identical(get_guide_data(p, "colour")$.label,
+        c("u (n = 1)", "v (n = 1)"))
+    # A group missing at the second time only is taken from the first.
+    toy$arm <- c("u", NA, "v", "v", "v")
+    p <- scatter(group = "id", group.by = "arm", x = toy)
+    expect_identical(get_guide_data(p, "colour")$.label,
+        c("u (n = 1)", "v (n = 1)"))
+    toy$arm <- c(NA, "u", NA, "v", "v")
+    expect_error(suppressMessages(call(toy, group = "id")),
+        "No group of 'arm'")
     toy$arm <- c("u", "u", "v", "v", "w")
     expect_message(p <- call(toy), "Left out groups .*: w\\.")
     expect_identical(levels(p$data$.by), c("u", "v"))
@@ -260,6 +329,22 @@ test_that("two times: dates and visits give the same points", {
     q <- scatter(x, group = "id", time.col = "visit",
         time.point = c("week 1", "week 2"))
     expect_equal(q$data, p$data)
+    x$when <- as.POSIXct("2024-01-01 08:00:00", tz = "UTC") + 3600 * x$t
+    q <- scatter(x, group = "id", time.col = "when",
+        time.point = x$when[1:2])
+    expect_equal(q$data, p$data)
+    expect_identical(q$labels$y, "mean at when 2024-01-01 10:00:00 (n = 2)")
+})
+
+test_that("two times: two samples of a subject at one time", {
+    # c1 and c5 are both of s1 at the first time.
+    x <- toy
+    x$id[5L] <- "s1"
+    expect_error(scatter(x, group = "id"), "1 found, the first for 's1' at 1")
+    # Without group, each sample counts.
+    p <- scatter(x)
+    expect_equal(p$data$.x[1L], (1 + 3 + 100) / 3)
+    expect_identical(p$labels$x, "mean at t 1 (n = 3)")
 })
 
 test_that("two times: ties, names and point arguments", {

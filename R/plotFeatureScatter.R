@@ -71,18 +71,24 @@
 #' subjects at both times. With \code{group.by}, it is computed within each
 #' group, whose \code{n} is in the legend (two numbers if they differ
 #' between the times); with \code{group}, a subject has the group of its
-#' first time.
+#' first time, and subjects without a group at that time are left out.
 #'
 #' The mean and the variance have log10 axes. Features with a value of zero
-#' at one time, such as those not detected then, are in the grey margin
-#' marked 0: at the left those absent at the first time, at the bottom those
-#' absent at the second. The other statistics, and the mean of an assay with
-#' negative values such as log ratios, have linear axes without a margin.
-#' Many features can have the same occupancy, so its points are sized by
-#' their number. A message gives the number of features that are not drawn:
-#' those whose mean, variance or occupancy is zero at both times, and those
-#' whose statistic is not defined at one of them, such as the coefficient of
-#' variation of a feature that is absent.
+#' at one time are in the grey margin marked 0: at the left those with zero
+#' at the first time, at the bottom those with zero at the second. A mean of
+#' zero is a feature that was not detected; a variance of zero is a feature
+#' with the same value in all samples. The other statistics, and the mean of
+#' an assay with negative values such as log ratios, have linear axes
+#' without a margin. Many features can have the same occupancy, so its
+#' points are sized by their number.
+#'
+#' A message gives the number of features that are not drawn: those with an
+#' occupancy or, on log axes, a mean or variance of zero at both times, and
+#' those whose statistic cannot be computed at one or both times, such as
+#' the coefficient of variation of a feature that is absent. With
+#' \code{group.by}, it gives the number left out in every group and the
+#' number left out in some groups, which are drawn in the others if they
+#' have a value there.
 #'
 #' Features that are extreme at the first time move towards the mean at the
 #' second time by chance alone (regression to the mean). Abundant features
@@ -148,6 +154,13 @@
 #' plotFeatureScatter(tse, x.stat = "occupancy",
 #'     assay.type = "relabundance", time.point = c("T0", "T1"),
 #'     time.col = "visit", group = "subject_id")
+#'
+#' # The same within each type of the disease
+#' plotFeatureScatter(tse, x.stat = "occupancy",
+#'     assay.type = "relabundance", time.point = c("T0", "T1"),
+#'     time.col = "visit", group = "subject_id",
+#'     group.by = "disease_subtype") +
+#'     ggplot2::labs(colour = "Disease")
 NULL
 
 #' @rdname plotFeatureScatter
@@ -169,11 +182,12 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
             return(.feature_scatter_times(x, x.stat, assay.type, group.by,
                 label, time.point, time.col, group, ...))
         }
-        for (arg in c("time.col", "group")) {
-            if (!is.null(get(arg))) {
-                stop("'", arg, "' needs 'time.point'; study groups go in ",
-                    "'group.by'.", call. = FALSE)
-            }
+        if (!is.null(time.col)) {
+            stop("'time.col' needs 'time.point'.", call. = FALSE)
+        }
+        if (!is.null(group)) {
+            stop("'group' needs 'time.point'; study groups go in ",
+                "'group.by'.", call. = FALSE)
         }
         mat <- .get_assay(x, assay.type)
         .check_feature_stats(x, x.stat, y.stat, fit, mat)
@@ -411,7 +425,8 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
     # Log axes, unless the values can be negative.
     log <- stat == "variance" ||
         (stat == "mean" && !any(mat < 0, na.rm = TRUE))
-    points <- .drawn_features(points, stat, log, !is.null(group.by))
+    points <- .drawn_features(points, stat, log, length(sets),
+        !is.null(group.by))
     n <- vapply(sets, lengths, integer(2L))
     titles <- sprintf("%s at %s %s (n = %d)", stat, time.col,
         as.character(time.point), as.integer(rowSums(n)))
@@ -439,23 +454,31 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
 }
 
 # For each group of group.by, a list of its samples at the two times i. The
-# group of a subject (paired samples) is that of its first time. Groups
-# without samples at one of the times are left out with a message.
+# group of a subject (paired samples) is that of its first time. Subjects
+# without a group, and groups without samples at one of the times, are left
+# out with a message.
+#' @importFrom SummarizedExperiment colData
 .two_time_groups <- function(x, i, group.by, paired) {
     if (is.null(group.by)) {
         # One group, named as split() names it above.
         return(structure(list(i), names = ""))
     }
     if (paired) {
+        none <- is.na(colData(x)[[group.by]][i[[1L]]])
+        if (any(none)) {
+            message("Left out ", sum(none), " subjects with a missing '",
+                group.by, "' at the first value of 'time.point'.")
+            i <- lapply(i, function(j) j[!none])
+        }
         by <- .group_factor(x[, i[[1L]]], group.by)
         by <- list(by, by)
     } else {
         by <- .group_factor(x[, unlist(i)], group.by)
-        by <- split(by, rep(1:2, lengths(i)))
+        by <- split(by, rep(seq_along(i), lengths(i)))
     }
     groups <- levels(by[[1L]])
     sets <- lapply(groups, function(g) {
-        lapply(1:2, function(k) i[[k]][which(by[[k]] == g)])
+        lapply(seq_along(i), function(k) i[[k]][which(by[[k]] == g)])
     })
     names(sets) <- groups
     ok <- vapply(sets, function(s) all(lengths(s) > 0L), logical(1L))
@@ -471,18 +494,28 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
 }
 
 # The points that can be drawn, with a message on the number of the other
-# features.
-.drawn_features <- function(points, stat, log, grouped) {
+# features. points has one row for each feature in each of n.groups groups. A
+# feature left out in some groups only can still be in the plot, so these are
+# counted apart.
+.drawn_features <- function(points, stat, log, n.groups, grouped) {
     left.out <- function(drop, why) {
-        n <- length(unique(points$.row[drop]))
-        if (n > 0L) {
-            message("Left out ", n, " features ", why,
-                if (grouped) " in at least one group", ".")
+        times <- table(points$.row[drop])
+        every <- sum(times == n.groups)
+        some <- sum(times < n.groups)
+        if (!grouped && every > 0L) {
+            message("Left out ", every, " features ", why, ".")
+        } else if (every > 0L) {
+            message("Left out ", every, " features ", why, " in every group",
+                if (some > 0L) paste0(", and ", some, " in some groups"),
+                ".")
+        } else if (some > 0L) {
+            message("Left out ", some, " features ", why,
+                " in some groups.")
         }
         points[!drop, , drop = FALSE]
     }
     points <- left.out(!is.finite(points$.x) | !is.finite(points$.y),
-        paste0("whose ", stat, " cannot be computed at both times"))
+        paste0("whose ", stat, " cannot be computed at one or both times"))
     if (log || stat == "occupancy") {
         points <- left.out(points$.x == 0 & points$.y == 0,
             paste0("whose ", stat, " is zero at both times"))
