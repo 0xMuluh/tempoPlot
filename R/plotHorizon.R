@@ -2,8 +2,8 @@
 #'
 #' \code{plotHorizon()} draws one strip per feature. Each value is centred,
 #' cut into \code{bands} bands of equal height and the bands are overlaid,
-#' so that deviations above and below the centre show as darker reds and
-#' blues in a short strip.
+#' so that larger deviations above and below the centre show as darker reds
+#' and blues in a short strip.
 #'
 #' @param x a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 #'   object.
@@ -42,7 +42,8 @@
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that groups subjects when \code{level = "group"}. If
-#'   \code{NULL}, all subjects form one group. (Default: \code{NULL})
+#'   \code{NULL}, all subjects form one group. It is not used, with a
+#'   warning, when \code{level = "subject"}. (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Breaks a strip where consecutive
 #'   samples of a subject are further apart than this, in \code{time.col}
@@ -54,10 +55,16 @@
 #'   \code{\link[ggplot2:geom_ribbon]{geom_ribbon}}.
 #'
 #' @details
-#' The band height of a feature is its largest absolute deviation from the
-#' centre, over all subjects, divided by \code{bands}; strips of a feature
-#' are comparable across subjects, not across features. Visits are evenly
-#' spaced.
+#' The band height of a feature is the 95\% quantile of its absolute
+#' deviations from the centre, over all subjects, divided by \code{bands}.
+#' Larger deviations are cut off at the top of the darkest band, so that a
+#' single extreme sample does not flatten the strip. If the quantile is zero,
+#' because the feature deviates in few samples, the largest deviation takes
+#' its place. Strips of a feature are comparable across subjects, not across
+#' features.
+#'
+#' Between two samples the deviation follows a straight line, and each band
+#' starts where that line enters it. Visits are evenly spaced.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -73,12 +80,14 @@
 #' data("minimalgut", package = "miaTime")
 #' tse <- mia::transformAssay(minimalgut, method = "relabundance")
 #' plotHorizon(tse, time.col = "Time.hr", group = "StudyIdentifier",
-#'     assay.type = "relabundance", top = 8)
+#'     assay.type = "relabundance", top = 8) +
+#'     ggplot2::labs(x = "Time (h)")
 #'
 #' # Deviation from the first sample, averaged over the bioreactors
 #' plotHorizon(tse, time.col = "Time.hr", group = "StudyIdentifier",
 #'     assay.type = "relabundance", top = 8, centre = "baseline",
-#'     level = "group")
+#'     level = "group") +
+#'     ggplot2::labs(x = "Time (h)")
 NULL
 
 #' @rdname plotHorizon
@@ -96,6 +105,10 @@ setMethod("plotHorizon", signature = c(x = "SummarizedExperiment"),
         level <- match.arg(level)
         .check_number(bands, 1)
         bands <- as.integer(bands)
+        if (level == "subject" && !is.null(group.by)) {
+            warning("'group.by' is used only with level = \"group\".",
+                call. = FALSE)
+        }
         df <- .feature_table(x, time.col, group, assay.type, features, top,
             "raw", level, group.by)
         time <- colData(x)[[time.col]]
@@ -116,42 +129,79 @@ setMethod("plotHorizon", signature = c(x = "SummarizedExperiment"),
         df <- .horizon_bands(df, bands)
         df$.time <- .time_restore(df$.time, time)
         panel <- !is.null(if (level == "subject") group else group.by)
-        .plot_horizon(df, time.col, bands, panel, levels(time), ...)
+        .plot_horizon(df, time.col, bands, centre, panel, levels(time), ...)
     }
 )
 
 # One row per value and band: .band is +k above and -k below the centre,
-# .y the part of the deviation inside band k, in band heights (0 to 1).
+# .y the part of the deviation inside band k, in band heights (0 to 1). df
+# is sorted by .series and .time and has the .segment of .break_gaps().
+#' @importFrom stats ave quantile
 .horizon_bands <- function(df, bands) {
     height <- ave(abs(df$.value), df$.feature, FUN = function(v) {
-        m <- max(0, v, na.rm = TRUE)
-        if (is.finite(m) && m > 0) m / bands else 1
+        v <- v[is.finite(v)]
+        top <- quantile(v, 0.95, names = FALSE)
+        if (!isTRUE(top > 0)) {
+            top <- max(0, v)
+        }
+        if (top > 0) top / bands else 1
     })
-    z <- df$.value / height
+    df$.z <- df$.value / height
+    df <- .add_crossings(df, bands)
     res <- lapply(seq_len(bands), function(k) {
-        up <- pmin(pmax(z - (k - 1L), 0), 1)
-        down <- pmin(pmax(-z - (k - 1L), 0), 1)
+        up <- pmin(pmax(df$.z - (k - 1L), 0), 1)
+        down <- pmin(pmax(-df$.z - (k - 1L), 0), 1)
         rbind(cbind(df, .band = k, .y = up),
             cbind(df, .band = -k, .y = down))
     })
     do.call(rbind, res)
 }
 
+# Add rows where the straight line between consecutive samples of a segment
+# crosses the edge of a band (.z a whole number from -bands to bands), so
+# that the bands keep the shape of the line when they are cut from it.
+.add_crossings <- function(df, bands) {
+    i <- .next_in_subject(df$.series, segment = df$.segment)
+    i <- i[is.finite(df$.z[i]) & is.finite(df$.z[i + 1L])]
+    from <- df$.z[i]
+    to <- df$.z[i + 1L]
+    added <- lapply(seq(-bands, bands), function(edge) {
+        cross <- which((from < edge & to > edge) | (from > edge & to < edge))
+        j <- i[cross]
+        w <- (edge - from[cross]) / (to[cross] - from[cross])
+        rows <- df[j, , drop = FALSE]
+        for (col in c(".time", ".value")) {
+            rows[[col]] <- df[[col]][j] +
+                w * (df[[col]][j + 1L] - df[[col]][j])
+        }
+        rows$.z <- rep(edge, length(j))
+        rows
+    })
+    df <- do.call(rbind, c(list(df), added))
+    df[order(df$.series, df$.segment, df$.time), , drop = FALSE]
+}
+
 #' @importFrom ggplot2 ggplot aes .data geom_ribbon labs facet_grid vars
 #'   scale_x_continuous theme element_blank element_text
-.plot_horizon <- function(df, time.col, bands, panel, levels, ...) {
+.plot_horizon <- function(df, time.col, bands, centre, panel, levels, ...) {
+    # Groups are drawn in the order of their levels: the darker bands lie on
+    # top of the paler ones on both sides of the centre.
+    df$.layer <- factor(df$.band, c(-seq_len(bands), seq_len(bands)))
+    title <- paste0("deviation from ", centre, " (",
+        if (bands > 1L) paste0("bands of 1/", bands, " of "),
+        "the 95% quantile)")
     p <- ggplot(df, aes(x = .data$.time, ymin = 0, ymax = .data$.y,
             fill = .data$.band,
-            group = interaction(.data$.band, .data$.panel,
+            group = interaction(.data$.layer, .data$.panel,
                 .data$.segment))) +
         geom_ribbon(...) +
         # Legend from the highest band above the centre to the lowest below.
         .scale_diverging("fill", limits = c(-bands, bands),
             breaks = c(rev(seq_len(bands)), -seq_len(bands)),
-            guide = "legend") +
+            guide = .guide_names()) +
         facet_grid(rows = vars(.data$.feature),
             cols = if (panel) vars(.data$.panel), switch = "y") +
-        labs(x = time.col, y = NULL, fill = "band") +
+        labs(x = time.col, y = NULL, fill = title) +
         .theme_tempoPlot() +
         theme(axis.text.y = element_blank(),
             axis.ticks.y = element_blank(),

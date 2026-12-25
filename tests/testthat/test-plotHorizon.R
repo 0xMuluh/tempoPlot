@@ -9,8 +9,10 @@ toy <- SummarizedExperiment(
         dimnames = list(c("a", "b"), paste0("c", 1:5)))),
     colData = DataFrame(id = c("s1", "s1", "s1", "s2", "s2"),
         t = c(0, 1, 2, 0, 1)))
+# Part of band b at the samples, without the points between them.
 band <- function(df, f, s, b) {
-    df <- df[df$.feature == f & df$.panel == s & df$.band == b, ]
+    df <- df[df$.feature == f & df$.panel == s & df$.band == b &
+        df$.time %in% 0:2, ]
     df$.y[order(df$.time)]
 }
 
@@ -23,9 +25,10 @@ test_that("plotHorizon checks its arguments", {
 
 test_that("plotHorizon folds deviations into bands", {
     df <- plotHorizon(toy, "t", "id", bands = 3)$data
-    # Largest |deviation| of a is 6, so a band is 2 high.
+    # |deviations| of a are 0, 0, 0, 3, 6: the 95% quantile is 5.4, so a
+    # band is 1.8 high and the last sample is cut off.
     expect_equal(band(df, "a", "s1", "1"), c(0, 1, 0))
-    expect_equal(band(df, "a", "s1", "2"), c(0, 0.5, 0))
+    expect_equal(band(df, "a", "s1", "2"), c(0, 2 / 3, 0))
     expect_equal(band(df, "a", "s1", "-3"), c(0, 0, 1))
     # A constant series has no deviation.
     expect_true(all(band(df, "b", "s1", "1") == 0))
@@ -39,13 +42,89 @@ test_that("plotHorizon draws bands red above and blue below the centre", {
     fill <- ggplot_build(p)$plot$scales$get_scales("fill")
     expect_identical(fill$map(c(3, -3)), c("#B2182B", "#2166AC"))
     expect_identical(p$theme$legend.position, "bottom")
+    expect_identical(p$labels$fill,
+        "deviation from median (bands of 1/3 of the 95% quantile)")
+    p <- plotHorizon(toy, "t", "id", bands = 1, centre = "baseline")
+    expect_identical(p$labels$fill,
+        "deviation from baseline (the 95% quantile)")
+})
+
+test_that("plotHorizon has a legend in one row", {
+    grDevices::pdf(NULL, width = 89 / 25.4, height = 70 / 25.4)
+    on.exit(grDevices::dev.off())
+    g <- ggplotGrob(plotHorizon(toy, "t", "id", bands = 3))
+    box <- g$grobs[[which(g$layout$name == "guide-box-bottom")]]
+    keys <- box$grobs[[1L]]$layout
+    keys <- keys[grepl("^label", keys$name), ]
+    expect_equal(nrow(keys), 6L)
+    expect_length(unique(keys$t), 1L)
+})
+
+test_that("plotHorizon draws darker bands over paler ones", {
+    p <- plotHorizon(toy, "t", "id", bands = 3)
+    fill <- ggplot_build(p)$plot$scales$get_scales("fill")
+    d <- layer_data(p)
+    d <- d[d$PANEL == 1, ]
+    groups <- function(b) d$group[d$fill == fill$map(b)]
+    for (side in c(-1, 1)) {
+        expect_gt(min(groups(3 * side)), max(groups(2 * side)))
+        expect_gt(min(groups(2 * side)), max(groups(side)))
+    }
+})
+
+test_that("plotHorizon cuts the bands from the line between samples", {
+    df <- plotHorizon(toy, "t", "id", bands = 3)$data
+    df <- df[df$.feature == "a" & df$.panel == "s1", ]
+    t <- seq(0, 2, by = 0.01)
+    drawn <- function(b) {
+        d <- df[df$.band == b, ]
+        approx(d$.time, d$.y, t)$y
+    }
+    up <- drawn(1) + drawn(2) + drawn(3)
+    down <- drawn(-1) + drawn(-2) + drawn(-3)
+    # Red and blue never share a time.
+    expect_lt(max(pmin(up, down)), 1e-8)
+    # The bands add up to the deviation, cut off at three bands.
+    z <- approx(0:2, c(0, 3, -6) / 1.8, t)$y
+    expect_equal(up - down, pmax(z, -3))
+    # A band starts where the one before it is full.
+    expect_lt(max(drawn(2)[drawn(1) < 1 - 1e-8]), 1e-8)
+    expect_lt(max(drawn(-3)[drawn(-2) < 1 - 1e-8]), 1e-8)
+})
+
+test_that("plotHorizon draws no line to a missing value", {
+    assay(toy)["a", 2] <- NA
+    df <- plotHorizon(toy, "t", "id")$data
+    a <- df[df$.feature == "a" & df$.panel == "s1" & df$.band == 1, ]
+    expect_equal(a$.time, 0:2)
+    expect_equal(is.na(a$.y), c(FALSE, TRUE, FALSE))
+})
+
+test_that("plotHorizon uses the largest deviation of a rare feature", {
+    # One of 40 samples deviates, so the 95% quantile is 0.
+    rare <- SummarizedExperiment(
+        assays = list(counts = matrix(c(rep(0, 20), 6, rep(0, 19)), 1L,
+            dimnames = list("a", NULL))),
+        colData = DataFrame(t = 1:40))
+    df <- plotHorizon(rare, "t", bands = 3)$data
+    df <- df[df$.time == 21, ]
+    expect_equal(df$.y[order(df$.band)], c(0, 0, 0, 1, 1, 1))
+})
+
+test_that("plotHorizon warns when group.by is not used", {
+    toy$arm <- c("x", "x", "x", "y", "y")
+    expect_warning(plotHorizon(toy, "t", "id", group.by = "arm"),
+        "level = \"group\"")
+    expect_no_warning(plotHorizon(toy, "t", "id"))
 })
 
 test_that("plotHorizon breaks strips at skipped visits and at max.gap", {
     toy$v <- factor(c(0, 1, 3, 0, 1), levels = 0:3)
     df <- plotHorizon(toy, "v", "id")$data
     s1 <- df[df$.feature == "a" & df$.panel == "s1" & df$.band == 1, ]
-    expect_equal(s1$.segment, c(1, 1, 2))
+    expect_equal(s1$.segment[s1$.time %in% 1:4], c(1, 1, 2))
+    # Nothing is drawn between the visits 2 and 4.
+    expect_false(any(s1$.time > 2 & s1$.time < 4))
     p <- plotHorizon(toy, "t", "id", max.gap = 0.5)
     s1 <- p$data[p$data$.feature == "a" & p$data$.panel == "s1" &
         p$data$.band == 1, ]
