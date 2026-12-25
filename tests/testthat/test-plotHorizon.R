@@ -25,10 +25,10 @@ test_that("plotHorizon checks its arguments", {
 
 test_that("plotHorizon folds deviations into bands", {
     df <- plotHorizon(toy, "t", "id", bands = 3)$data
-    # |deviations| of a are 0, 0, 0, 3, 6: the 95% quantile is 5.4, so a
-    # band is 1.8 high and the last sample is cut off.
+    # The deviations of a that are not 0 are 3 and -6: the 95% quantile is
+    # 5.85, so a band is 1.95 high and the last sample is cut off.
     expect_equal(band(df, "a", "s1", "1"), c(0, 1, 0))
-    expect_equal(band(df, "a", "s1", "2"), c(0, 2 / 3, 0))
+    expect_equal(band(df, "a", "s1", "2"), c(0, 3 / 1.95 - 1, 0))
     expect_equal(band(df, "a", "s1", "-3"), c(0, 0, 1))
     # A constant series has no deviation.
     expect_true(all(band(df, "b", "s1", "1") == 0))
@@ -43,17 +43,20 @@ test_that("plotHorizon draws bands red above and blue below the centre", {
     expect_identical(fill$map(c(3, -3)), c("#B2182B", "#2166AC"))
     expect_identical(p$theme$legend.position, "bottom")
     expect_identical(p$labels$fill,
-        "deviation from median (bands of 1/3 of the 95% quantile)")
+        "deviation from median\n(bands of 1/3 of the 95% quantile)")
     p <- plotHorizon(toy, "t", "id", bands = 1, centre = "baseline")
     expect_identical(p$labels$fill,
-        "deviation from baseline (the 95% quantile)")
+        "deviation from baseline\n(one band of the 95% quantile)")
 })
 
-test_that("plotHorizon has a legend in one row", {
+test_that("plotHorizon has a legend in one row that fits 89 mm", {
     grDevices::pdf(NULL, width = 89 / 25.4, height = 70 / 25.4)
     on.exit(grDevices::dev.off())
     g <- ggplotGrob(plotHorizon(toy, "t", "id", bands = 3))
     box <- g$grobs[[which(g$layout$name == "guide-box-bottom")]]
+    width <- grid::convertWidth(sum(box$grobs[[1L]]$widths), "mm",
+        valueOnly = TRUE)
+    expect_lt(width, 89)
     keys <- box$grobs[[1L]]$layout
     keys <- keys[grepl("^label", keys$name), ]
     expect_equal(nrow(keys), 6L)
@@ -85,7 +88,7 @@ test_that("plotHorizon cuts the bands from the line between samples", {
     # Red and blue never share a time.
     expect_lt(max(pmin(up, down)), 1e-8)
     # The bands add up to the deviation, cut off at three bands.
-    z <- approx(0:2, c(0, 3, -6) / 1.8, t)$y
+    z <- approx(0:2, c(0, 3, -6) / 1.95, t)$y
     expect_equal(up - down, pmax(z, -3))
     # A band starts where the one before it is full.
     expect_lt(max(drawn(2)[drawn(1) < 1 - 1e-8]), 1e-8)
@@ -100,15 +103,40 @@ test_that("plotHorizon draws no line to a missing value", {
     expect_equal(is.na(a$.y), c(FALSE, TRUE, FALSE))
 })
 
-test_that("plotHorizon uses the largest deviation of a rare feature", {
-    # One of 40 samples deviates, so the 95% quantile is 0.
-    rare <- SummarizedExperiment(
-        assays = list(counts = matrix(c(rep(0, 20), 6, rep(0, 19)), 1L,
+# One series of feature a at times 1, 2, ...
+series <- function(values) {
+    SummarizedExperiment(
+        assays = list(counts = matrix(values, 1L,
             dimnames = list("a", NULL))),
-        colData = DataFrame(t = 1:40))
-    df <- plotHorizon(rare, "t", bands = 3)$data
-    df <- df[df$.time == 21, ]
-    expect_equal(df$.y[order(df$.band)], c(0, 0, 0, 1, 1, 1))
+        colData = DataFrame(t = seq_along(values)))
+}
+# Bands 1 to 3 above the centre at one time.
+above <- function(df, time) {
+    df <- df[df$.time == time & df$.band > 0, ]
+    df$.y[order(df$.band)]
+}
+
+test_that("plotHorizon grades the few samples of a rare feature", {
+    # 5 of 100 samples deviate. The 95% quantile of 10, 20, ..., 50 is 48,
+    # so a band is 16 high.
+    values <- rep(0, 100)
+    values[seq(10, 90, by = 20)] <- seq(10, 50, by = 10)
+    df <- plotHorizon(series(values), "t", bands = 3)$data
+    expect_equal(above(df, 10), c(10 / 16, 0, 0))
+    expect_equal(above(df, 30), c(1, 0.25, 0))
+    expect_equal(above(df, 90), c(1, 1, 1))
+    expect_equal(above(df, 50), c(1, 14 / 16, 0))
+    # A single deviation fills the bands.
+    values <- replace(rep(0, 40), 21, 6)
+    df <- plotHorizon(series(values), "t", bands = 3)$data
+    expect_equal(above(df, 21), c(1, 1, 1))
+})
+
+test_that("plotHorizon is not flattened by one extreme sample", {
+    # 28 deviations of 1 and one of 100: the 95% quantile is 1.
+    df <- plotHorizon(series(c(0, rep(1, 28), 100)), "t", bands = 3,
+        centre = "baseline")$data
+    expect_equal(above(df, 2), c(1, 1, 1))
 })
 
 test_that("plotHorizon warns when group.by is not used", {

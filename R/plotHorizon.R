@@ -56,12 +56,12 @@
 #'
 #' @details
 #' The band height of a feature is the 95% quantile of its absolute
-#' deviations from the centre, over all subjects, divided by \code{bands}.
-#' Larger deviations are cut off at the top of the darkest band, so that a
-#' single extreme sample does not flatten the strip. If the quantile is zero,
-#' because the feature deviates in few samples, the largest deviation takes
-#' its place. Strips of a feature are comparable across subjects, not across
-#' features.
+#' deviations from the centre, divided by \code{bands}. The quantile is taken
+#' over all strips of the feature, without the samples that do not deviate,
+#' so that a rare feature keeps its shades. Larger deviations are cut off at
+#' the top of the darkest band: when more than 20 samples deviate, a single
+#' extreme one does not flatten the strips. Strips of a feature are
+#' comparable with each other, not with those of other features.
 #'
 #' Between two samples the deviation follows a straight line, and each band
 #' starts where that line enters it. Visits are evenly spaced.
@@ -139,12 +139,12 @@ setMethod("plotHorizon", signature = c(x = "SummarizedExperiment"),
 #' @importFrom stats ave quantile
 .horizon_bands <- function(df, bands) {
     height <- ave(abs(df$.value), df$.feature, FUN = function(v) {
-        v <- v[is.finite(v)]
-        top <- quantile(v, 0.95, names = FALSE)
-        if (!isTRUE(top > 0)) {
-            top <- max(0, v)
+        # Zeros, common in rare features, would pull the quantile to zero.
+        v <- v[is.finite(v) & v > 0]
+        if (length(v) == 0L) {
+            return(1)
         }
-        if (top > 0) top / bands else 1
+        quantile(v, 0.95, names = FALSE) / bands
     })
     df$.z <- df$.value / height
     df <- .add_crossings(df, bands)
@@ -187,9 +187,9 @@ setMethod("plotHorizon", signature = c(x = "SummarizedExperiment"),
     # Groups are drawn in the order of their levels: the darker bands lie on
     # top of the paler ones on both sides of the centre.
     df$.layer <- factor(df$.band, c(-seq_len(bands), seq_len(bands)))
-    title <- paste0("deviation from ", centre, " (",
-        if (bands > 1L) paste0("bands of 1/", bands, " of "),
-        "the 95% quantile)")
+    title <- paste0("deviation from ", centre, "\n(",
+        if (bands > 1L) paste0("bands of 1/", bands) else "one band",
+        " of the 95% quantile)")
     p <- ggplot(df, aes(x = .data$.time, ymin = 0, ymax = .data$.y,
             fill = .data$.band,
             group = interaction(.data$.layer, .data$.panel,
