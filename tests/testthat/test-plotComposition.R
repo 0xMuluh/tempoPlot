@@ -65,13 +65,13 @@ test_that("plotComposition colours features in order and Other grey", {
     p <- plotComposition(mg, "Time_hr_num", "StudyIdentifier", top = 3)
     ld <- layer_data(p, 1L)
     fill <- as.vector(tapply(ld$fill, ld$group, unique))
-    expect_identical(fill, c(.okabe_ito[1:3], "grey50"))
+    expect_identical(fill, c(.okabe_ito[1:3], "grey75"))
     expect_identical(p$theme$legend.position, "bottom")
     # More features keep the colours, and Other stays grey.
     p <- plotComposition(mg, "Time_hr_num", "StudyIdentifier", top = 8)
     ld <- layer_data(p, 1L)
     fill <- as.vector(tapply(ld$fill, ld$group, unique))
-    expect_identical(fill, c(.palette_categorical(8), "grey50"))
+    expect_identical(fill, c(.palette_categorical(8), "grey75"))
     expect_identical(fill[1:3], .okabe_ito[1:3])
 })
 
@@ -163,4 +163,132 @@ test_that("plotComposition breaks areas at skipped visits", {
     p <- plotComposition(g, "visit", "subject", layout = "area",
         max.gap = 2)
     expect_identical(unique(p$data$.segment), 1L)
+})
+
+# Subject a at 0, 10, 10.5 and 20, b at 0 and 10, c at 3 only.
+irregular <- SummarizedExperiment(
+    assays = list(counts = matrix(c(1, 3), 2L, 7L,
+        dimnames = list(c("f1", "f2"), paste0("s", 1:7)))),
+    colData = DataFrame(id = rep(c("a", "b", "c"), c(4L, 2L, 1L)),
+        t = c(0, 10, 10.5, 20, 0, 10, 3)))
+# Left and right edges of the bars of one panel, in time order.
+bars <- function(p, panel) {
+    ld <- layer_data(p, 1L)
+    ld <- ld[ld$PANEL == panel & ld$group == 1L, ]
+    ld <- ld[order(ld$x), ]
+    list(as.numeric(ld$xmin), as.numeric(ld$xmax))
+}
+
+test_that("plotComposition bars reach halfway to their neighbours", {
+    p <- suppressWarnings(plotComposition(irregular, "t", "id"))
+    # The small gap of subject a does not narrow the other bars.
+    expect_equal(bars(p, 1L), list(c(-5, 5, 10.25, 15.25),
+        c(5, 10.25, 15.25, 24.75)))
+    expect_equal(bars(p, 2L), list(c(-5, 5), c(5, 15)))
+    # One sample: the median of the widths 10, 5.25, 5, 9.5, 10 and 10.
+    expect_equal(bars(p, 3L), list(3 - 9.75 / 2, 3 + 9.75 / 2))
+    # Each bar still stacks to one.
+    ld <- layer_data(p, 1L)
+    expect_equal(as.vector(tapply(ld$ymax, paste(ld$PANEL, ld$x), max)),
+        rep(1, 7L))
+    expect_identical(p$labels$x, "t")
+})
+
+test_that("plotComposition bars leave gaps longer than max.gap blank", {
+    p <- suppressWarnings(plotComposition(irregular, "t", "id",
+        max.gap = 4))
+    expect_equal(bars(p, 1L), list(c(-2, 8, 10.25, 18),
+        c(2, 10.25, 12.5, 22)))
+    expect_error(suppressWarnings(plotComposition(irregular, "t", "id",
+        max.gap = 0)), "'max.gap'")
+})
+
+test_that("plotComposition bars take a fixed width", {
+    p <- suppressWarnings(plotComposition(irregular, "t", "id", width = 1))
+    expect_equal(bars(p, 1L), list(c(0, 10, 10.5, 20) - 0.5,
+        c(0, 10, 10.5, 20) + 0.5))
+})
+
+test_that("plotComposition bars keep the units of dates and times", {
+    d <- irregular[, 1:3]
+    d$t <- as.Date("2026-01-01") + c(0, 2, 6)
+    p <- plotComposition(d, "t")
+    expect_equal(bars(p, 1L), list(as.numeric(d$t) - c(1, 1, 2),
+        as.numeric(d$t) + c(1, 2, 2)))
+    expect_s3_class(layer_scales(p)$x, "ScaleContinuousDate")
+    # Six hours between samples, in seconds.
+    d$t <- as.POSIXct("2026-01-01", tz = "UTC") + c(0, 6, 12) * 3600
+    p <- plotComposition(d, "t")
+    expect_equal(bars(p, 1L), list(as.numeric(d$t) - 3 * 3600,
+        as.numeric(d$t) + 3 * 3600))
+    expect_s3_class(layer_scales(p)$x, "ScaleContinuousDatetime")
+})
+
+# Two subjects per arm at two visits. s2 has no reads and s3 an unknown
+# count.
+failed <- SummarizedExperiment(
+    assays = list(counts = matrix(c(
+        1, 3, 0, 0, NA, 1, 2, 2,
+        1, 1, 3, 1, 1, 0, 0, 1), 2L,
+        dimnames = list(c("f1", "f2"), paste0("s", 1:8)))),
+    colData = DataFrame(id = rep(c("a", "b", "c", "d"), 2L),
+        visit = factor(rep(1:2, each = 4L)),
+        arm = factor(rep(c("Placebo", "Placebo", "Low", "Low"), 2L),
+            levels = c("Placebo", "Low"))))
+
+test_that("plotComposition leaves out samples without a composition", {
+    expect_message(p <- plotComposition(failed, "visit", "id"),
+        "Removed 2 samples with a total of zero or NA")
+    expect_false(anyNA(p$data$.value))
+    expect_identical(nrow(p$data), 12L)
+    # The other sample of the arm makes the mean.
+    p <- suppressMessages(plotComposition(failed, "visit", "id",
+        features = "f1", level = "group", group.by = "arm"))
+    d <- p$data[p$data$.feature == "f1", ]
+    d <- d[order(d$visit, d$arm), ]
+    expect_equal(d$.value, c(0.25, 0.5, mean(c(0.5, 0.75)),
+        mean(c(1, 0))))
+    # A total of zero is a value of an absolute abundance.
+    expect_message(p <- plotComposition(failed, "visit", "id",
+        features = "f1", as.relative = FALSE, level = "group"),
+        "Removed 1 samples")
+    d <- p$data[p$data$.feature == "f1", ]
+    expect_equal(d$.value[order(d$visit)], c(1, 5 / 4))
+    none <- failed[, 2:3]
+    none$t <- 1:2
+    expect_error(suppressMessages(plotComposition(none, "t")),
+        "No sample has a known total")
+})
+
+test_that("plotComposition stops on log ratios and unnamed rows", {
+    assay(failed, "clr") <- log(assay(failed, "counts") + 1) - 1
+    for (relative in c(TRUE, FALSE)) {
+        expect_error(plotComposition(failed, "visit", "id",
+            assay.type = "clr", as.relative = relative),
+            "non-negative abundances, not log ratios")
+    }
+    rownames(failed) <- NULL
+    expect_error(plotComposition(failed, "visit", "id"),
+        "rows without a name")
+})
+
+test_that("plotComposition keeps the group order and reports groups", {
+    p <- suppressMessages(plotComposition(failed, "visit", "id",
+        level = "group", group.by = "arm"))
+    # Panels are in level order.
+    expect_identical(levels(p$data$arm), c("Placebo", "Low"))
+    expect_length(unique(layer_data(p, 1L)$PANEL), 2L)
+    unknown <- failed
+    unknown$arm[unknown$id == "d"] <- NA
+    expect_message(p <- plotComposition(unknown, "visit", "id",
+        level = "group", group.by = "arm"),
+        "Removed 2 samples with a missing 'arm'")
+    expect_false(anyNA(p$data$arm))
+    expect_warning(suppressMessages(plotComposition(failed, "visit", "id",
+        group.by = "arm")), "'group.by' is not used")
+})
+
+test_that("plotComposition warns when group means are single samples", {
+    expect_warning(plotComposition(irregular[, 1:6], "t", "id",
+        level = "group"), "Most times have a single sample")
 })

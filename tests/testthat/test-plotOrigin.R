@@ -48,7 +48,7 @@ test_that("plotOrigin splits features by partner and reference", {
     expect_identical(p$labels$fill, "origin")
     # "new" is grey.
     ld <- layer_data(p, 1L)
-    expect_identical(unique(ld$fill[ld$group == 4L]), "grey50")
+    expect_identical(unique(ld$fill[ld$group == 4L]), "grey75")
     expect_identical(unique(ld$fill[ld$group == 1L]), "#0072B2")
 })
 
@@ -76,4 +76,35 @@ test_that("plotOrigin averages subjects by group", {
     ld <- layer_data(p, 1L)
     expect_equal(unique(as.vector(round(tapply(ld$ymax, ld$x, max), 10))),
         1)
+})
+
+test_that("plotOrigin leaves out subjects without a reference", {
+    # Subject g has its first sample after its event.
+    late <- toy
+    late$ev[late$id == "g"] <- -1
+    expect_message(df <- plotOrigin(late, "t", "id", "partner",
+        align.to = "ev")$data, "Removed 1 subjects without a sample at or")
+    expect_equal(shares(df), list(`f 1` = rep(0.25, 4),
+        `f 2` = c(0, 0, 0, 1)))
+    late$ev <- -1
+    expect_error(plotOrigin(late, "t", "id", "partner", align.to = "ev"),
+        "No linked subject has a sample at or before 'ev'")
+})
+
+test_that("plotOrigin counts missing values as absent", {
+    unknown <- toy
+    # d is new in f1; without it a, b and c are left.
+    assay(unknown, "counts")["d", "f1"] <- NA
+    df <- plotOrigin(unknown, "t", "id", "partner", align.to = "ev")$data
+    expect_equal(shares(df)$`f 1`, c(1, 1, 1, 0) / 3)
+    df <- plotOrigin(unknown, "t", "id", "partner", align.to = "ev",
+        value = "abundance")$data
+    expect_equal(shares(df)$`f 1`, c(1, 2, 3, 0) / 6)
+    expect_error(plotOrigin(toy, "t", "id", "partner", detection = 10),
+        "No sample has a present feature")
+})
+
+test_that("plotOrigin says when group.by is not used", {
+    expect_warning(plotOrigin(toy, "t", "id", "partner", group.by = "arm"),
+        "'group.by' is not used")
 })

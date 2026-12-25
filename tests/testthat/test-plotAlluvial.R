@@ -66,3 +66,16 @@ test_that("plotAlluvial orders numeric states as numbers", {
     p <- suppressWarnings(plotAlluvial(toy, "state", "v", "id"))
     expect_identical(levels(p$data$.state), c("2", "10", "missing"))
 })
+
+test_that("plotAlluvial draws Other in light grey before missing", {
+    skip_if_not_installed("ggalluvial")
+    toy$state <- c("Z", "Other", "Z", "Other", "Z", "Z", "Other")
+    p <- suppressWarnings(plotAlluvial(toy, "state", "v", "id"))
+    expect_identical(levels(p$data$.state), c("Z", "Other", "missing"))
+    fill <- ggplot_build(p)$plot$scales$get_scales("fill")
+    expect_identical(fill$map(c("Z", "Other", "missing")),
+        c(.okabe_ito[1L], "grey75", "grey50"))
+    # Four subjects: whole numbers on the axis.
+    y <- layer_scales(p)$y$get_breaks()
+    expect_equal(y[!is.na(y)], 0:4)
+})

@@ -31,21 +31,25 @@
 #'
 #' @param state.col \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that contains the state of each sample, such as a
-#'   community type, drawn as a strip of tiles. (Default: \code{NULL})
+#'   community type, drawn as a strip of tiles that reach halfway to the
+#'   neighbouring samples. States that are features of \code{x}, such as
+#'   the dominant taxon, have the colours of the composition, those not
+#'   drawn there the grey of "Other". (Default: \code{NULL})
 #'
 #' @param events \code{data.frame}. Events to draw in a strip at the
 #'   bottom, one per row, with columns \code{start}, and optionally
 #'   \code{end}, \code{label} and the \code{group} column. \code{start} and
 #'   \code{end} have the type of \code{time.col}; for visits, they are
 #'   visit levels. Events with an \code{end} are drawn as bands, the others
-#'   as vertical lines; \code{label} sets their fill or line type. Events
-#'   with a \code{group} column are drawn for their subject only.
+#'   as vertical lines, with their \code{label} beside them. Events with a
+#'   \code{group} column are drawn for their subject only.
 #'   (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Breaks lines, and areas of the
 #'   composition, where consecutive samples are further apart than this,
-#'   in \code{time.col} units. For visits, \code{NULL} breaks them at
-#'   visits without a sample; otherwise \code{NULL} never breaks them.
+#'   in \code{time.col} units, and leaves such gaps blank between bars and
+#'   states. For visits, \code{NULL} breaks them at visits without a
+#'   sample; otherwise \code{NULL} never breaks them.
 #'   (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to \code{\link{plotComposition}},
@@ -90,7 +94,8 @@
 #' # Samples without a profile have the enterotype "NA"
 #' tse <- tse[, tse$enterotype != "NA"]
 #' plotTimeline(tse, time.col = "day", group = "person_id", subject = 820,
-#'     y = "cell_count_per_gram", state.col = "enterotype", top = 6)
+#'     y = "cell_count_per_gram", state.col = "enterotype", top = 6,
+#'     max.gap = 1) & ggplot2::labs(x = "Day")
 #'
 #' # A bioreactor of a defined community: species, butyrate, the dominant
 #' # species of each sample and the perturbations of its schedule
@@ -102,12 +107,13 @@
 #'     label = c("batch", "Blautia added", "double dilution rate"))
 #' plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
 #'     subject = "Bioreactor A", y = "Butyrate", state.col = "dominant",
-#'     events = events, top = 8, layout = "area")
+#'     events = events, top = 8, layout = "area") &
+#'     ggplot2::labs(x = "Time (h)")
 NULL
 
 #' @rdname plotTimeline
 #' @importFrom SummarizedExperiment colData
-#' @importFrom ggplot2 theme element_blank
+#' @importFrom ggplot2 theme element_blank coord_cartesian unit
 #' @importFrom methods setMethod
 #' @export
 setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
@@ -136,38 +142,43 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
         }
         time <- colData(x)[[time.col]]
 
-        tracks <- c(
-            list(plotComposition(x, time.col, assay.type = assay.type,
-                max.gap = max.gap, ...)),
+        composition <- plotComposition(x, time.col, assay.type = assay.type,
+            max.gap = max.gap, ...)
+        labels <- .event_names(events, time)
+        tracks <- c(list(composition),
             lapply(y, function(v) plotTrend(x, v, time.col,
                 assay.type = assay.type, max.gap = max.gap)),
             if (!is.null(state.col)) list(.plot_state_strip(x, time.col,
-                state.col) + .scale_time(time)),
-            if (NROW(events)) list(.plot_event_strip(events, time.col) +
-                .scale_time(time)))
-        xlim <- .timeline_limits(time, events)
+                state.col, levels(composition$data$.feature), max.gap) +
+                .scale_time(time)),
+            if (NROW(events)) list(.plot_event_strip(events, labels,
+                time.col) + .scale_time(time)))
+        xlim <- coord_cartesian(
+            xlim = .time_restore(.timeline_limits(time, events), time),
+            expand = c(left = FALSE, right = FALSE))
         n <- length(tracks)
         tracks <- lapply(seq_len(n), function(i) tracks[[i]] + xlim +
             if (i < n) theme(axis.title.x = element_blank(),
                 axis.text.x = element_blank()))
-        heights <- c(3, rep(1.5, length(y)), rep(0.4, n - 1L - length(y)))
+        heights <- c(3, rep(1.5, length(y)),
+            if (!is.null(state.col)) 0.4,
+            if (NROW(events)) 0.4 * max(labels$.row, 1L))
+        # Small keys, so that the collected legends fit the height.
         patchwork::wrap_plots(tracks, ncol = 1L, heights = heights,
-            guides = "collect") & theme(legend.position = "right")
+            guides = "collect") & theme(legend.position = "right",
+            legend.key.size = unit(1.2 * .base_size(), "pt"))
     }
 )
 
-# x axis of every track: the sample times with half their spacing at both
-# ends (all visits), widened to the events.
-#' @importFrom ggplot2 coord_cartesian
+# Range of the x axis of every track, in numbers: the sample times with half
+# their spacing at both ends (all visits), widened to the events.
 .timeline_limits <- function(time, events) {
     visit <- is.factor(time)
     t <- if (visit) seq_along(levels(time)) else
         sort(unique(.time_numeric(time)))
     edges <- .tile_edges(t, visit)
-    lim <- range(edges$lower, edges$upper, .time_numeric(events$start),
+    range(edges$lower, edges$upper, .time_numeric(events$start),
         .time_numeric(events$end), na.rm = TRUE)
-    coord_cartesian(xlim = .time_restore(lim, time),
-        expand = c(left = FALSE, right = FALSE))
 }
 
 # Discrete x scale with all visits for the strips, which may hold no
@@ -177,29 +188,84 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
     if (is.factor(time)) scale_x_discrete(limits = levels(time))
 }
 
+# Strip of states. If they are features of x of which some are drawn in the
+# composition, they take its colours and need no legend; those not drawn
+# are part of "Other" there.
 #' @importFrom SummarizedExperiment colData
 #' @importFrom ggplot2 ggplot aes .data geom_tile labs
-.plot_state_strip <- function(x, time.col, state.col) {
-    df <- as.data.frame(colData(x)[, c(time.col, state.col)],
-        optional = TRUE)
-    state <- df[[state.col]]
-    df$.state <- factor(as.character(state), levels = .levels_of(state))
-    ggplot(df, aes(x = .data[[time.col]], y = state.col,
-            fill = .data$.state)) +
-        geom_tile() +
-        .scale_categorical("fill") +
+.plot_state_strip <- function(x, time.col, state.col, features, max.gap) {
+    time <- colData(x)[[time.col]]
+    state <- colData(x)[[state.col]]
+    lv <- .state_levels(state)
+    state <- as.character(state)
+    scale <- .scale_categorical("fill", grey = .state_greys())
+    if (all(lv %in% c(rownames(x), features)) &&
+            any(lv %in% setdiff(features, "Other"))) {
+        state[!is.na(state) & !state %in% features] <- "Other"
+        lv <- features
+        scale <- .scale_categorical("fill", grey = .state_greys()["Other"],
+            limits = lv, guide = "none")
+    }
+    df <- data.frame(.time = time, .state = factor(state, levels = lv))
+    tiles <- if (is.factor(time)) geom_tile(aes(x = .data$.time)) else
+        geom_tile(aes(x = .data$.mid, width = .data$.width),
+            data = cbind(df, .bar_edges(time, max.gap = max.gap)))
+    ggplot(df, aes(x = .data$.time, y = state.col, fill = .data$.state)) +
+        tiles + scale +
         labs(x = time.col, y = NULL, fill = state.col) +
         .theme_tempoPlot()
 }
 
-#' @importFrom ggplot2 ggplot labs scale_y_continuous
-.plot_event_strip <- function(events, time.col) {
-    ggplot() +
-        .events_layer(events, "bands") +
-        .events_layer(events, "markers") +
+# Strip of events: grey bands and lines, and the labels of .event_names().
+#' @importFrom ggplot2 ggplot aes .data geom_text labs scale_y_continuous
+#'   theme element_blank
+.plot_event_strip <- function(events, labels, time.col) {
+    grey <- events[setdiff(names(events), "label")]
+    p <- ggplot() +
+        .events_layer(grey, "bands") +
+        .events_layer(grey, "markers") +
+        if (!is.null(labels)) geom_text(aes(x = .data$.x, y = .data$.y,
+            label = .data$label, hjust = .data$.hjust), data = labels,
+            size = .text_size())
+    p +
         scale_y_continuous(limits = c(0, 1), breaks = 0.5,
             labels = "events") +
-        .scale_categorical("fill") +
         labs(x = time.col, y = NULL) +
-        .theme_tempoPlot()
+        .theme_tempoPlot() +
+        theme(panel.grid.major.y = element_blank())
+}
+
+# The labelled events with the place of their label: from the start of an
+# event in the left half of the axis, up to the end of one in the right
+# half, and in the first row from the top (.row) where it meets no other.
+# NULL without labels. A letter takes about 2% of the axis at the usual
+# sizes: 7 pt text on 89 mm, 11 pt on 183 mm.
+.event_names <- function(events, time) {
+    if (!"label" %in% names(events) || all(is.na(events$label))) {
+        return(NULL)
+    }
+    ev <- events[!is.na(events$label), , drop = FALSE]
+    end <- ev$start
+    if ("end" %in% names(ev)) {
+        end[!is.na(ev$end)] <- ev$end[!is.na(ev$end)]
+    }
+    lim <- .timeline_limits(time, events)
+    start <- .time_numeric(ev$start)
+    right <- start > mean(lim)
+    width <- 0.02 * diff(lim) * nchar(ev$label, "width")
+    from <- ifelse(right, .time_numeric(end) - width, start)
+    # The end of the last label of each row so far.
+    last <- numeric()
+    row <- integer(nrow(ev))
+    for (i in order(from)) {
+        free <- which(last < from[i])
+        row[i] <- if (length(free)) free[1L] else length(last) + 1L
+        last[row[i]] <- from[i] + width[i]
+    }
+    ev$.x <- .x_position(ev$start)
+    ev$.x[right] <- .x_position(end)[right]
+    ev$.y <- 1 - (row - 0.5) / max(row)
+    ev$.hjust <- ifelse(right, 1.05, -0.05)
+    ev$.row <- row
+    ev
 }

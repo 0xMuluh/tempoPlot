@@ -44,18 +44,31 @@
 #'   group at each time (\code{"group"}). (Default: \code{"subject"})
 #'
 #' @param group.by \code{Character scalar}. Specifies the column from
-#'   \code{colData(x)} that groups subjects when \code{level = "group"}. If
+#'   \code{colData(x)} that groups subjects when \code{level = "group"}; it
+#'   is not used, with a warning, when \code{level = "subject"}. If
 #'   \code{NULL}, all subjects form one group. (Default: \code{NULL})
 #'
 #' @param max.gap \code{Numeric scalar}. Breaks areas and streams where
 #'   consecutive times of a panel are further apart than this, in
-#'   \code{time.col} units. For visits, \code{NULL} breaks them at visits
-#'   without a sample; otherwise \code{NULL} never breaks them. A time
-#'   between two breaks draws no area; bars show it. (Default: \code{NULL})
+#'   \code{time.col} units, and leaves such gaps blank between bars. For
+#'   visits, \code{NULL} breaks them at visits without a sample; otherwise
+#'   \code{NULL} never breaks them. A time between two breaks draws no
+#'   area; bars show it. (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_bar]{geom_col}} or
 #'   \code{\link[ggplot2:geom_ribbon]{geom_ribbon}}.
+#'
+#' @details
+#' At numeric, \code{Date} and \code{POSIXct} times, a bar reaches halfway
+#' to the neighbouring samples of its panel, at most \code{max.gap / 2}
+#' from its own time, so its width shows the spacing of the samples. With
+#' \code{width}, passed to \code{geom_col()}, all bars have that width and
+#' are centred on their times.
+#'
+#' Samples whose total is \code{NA}, or zero with
+#' \code{as.relative = TRUE}, have no composition and are left out with a
+#' message.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -67,7 +80,8 @@
 #' data("minimalgut", package = "miaTime")
 #' tse <- minimalgut
 #' plotComposition(tse, time.col = "Time_hr_num",
-#'     group = "StudyIdentifier", top = 8, layout = "area")
+#'     group = "StudyIdentifier", top = 8, layout = "area") +
+#'     ggplot2::labs(x = "Time (h)", fill = "Species")
 #'
 #' # Biomass of each species, relative abundance times optical density,
 #' # as a stream
@@ -78,7 +92,8 @@
 #'     tse$OpticalDensity)
 #' plotComposition(tse, time.col = "Time_hr_num",
 #'     group = "StudyIdentifier", assay.type = "biomass", top = 8,
-#'     as.relative = FALSE, layout = "stream")
+#'     as.relative = FALSE, layout = "stream") +
+#'     ggplot2::labs(x = "Time (h)", y = "Biomass", fill = "Species")
 #'
 #' # Phyla of five subjects over their visits
 #' data("hitchip1006", package = "miaTime")
@@ -88,16 +103,26 @@
 #' tse <- tse[, tse$subject %in% names(which(table(tse$subject) == 5))]
 #' tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 #' tse <- mia::agglomerateByRank(tse, rank = "Phylum")
-#' plotComposition(tse, time.col = "visit", group = "subject")
+#' plotComposition(tse, time.col = "visit", group = "subject") +
+#'     ggplot2::labs(x = "Visit", fill = "Phylum")
 #'
 #' # Mean phylum composition by sex at each visit
 #' plotComposition(tse, time.col = "visit", group = "subject",
-#'     level = "group", group.by = "sex")
+#'     level = "group", group.by = "sex") +
+#'     ggplot2::labs(x = "Visit", fill = "Phylum")
+#'
+#' # Bars at the sampling times: irregular samples have bars of different
+#' # widths, and days without a sample stay blank
+#' data("temporalMicrobiome20", package = "miaTime")
+#' tse <- temporalMicrobiome20
+#' tse <- tse[, tse$person_id %in% c("800", "820")]
+#' plotComposition(tse, time.col = "day", group = "person_id",
+#'     max.gap = 1) +
+#'     ggplot2::labs(x = "Day", fill = "Genus")
 NULL
 
 #' @rdname plotComposition
 #' @importFrom SummarizedExperiment colData
-#' @importFrom stats aggregate
 #' @importFrom methods setMethod
 #' @export
 setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
@@ -111,6 +136,8 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
         .check_longitudinal(x, time.col, group)
         .check_column(x, group.by)
         .check_flag(as.relative)
+        .check_composition_level(level, group.by)
+        x <- .drop_without_total(x, assay.type, as.relative)
         mat <- .get_assay(x, assay.type)
         if (as.relative) {
             mat <- prop.table(mat, 2L)
@@ -125,17 +152,58 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
         df$.value <- as.vector(mat)
         panel <- group
         if (level == "group") {
-            df <- aggregate(df[".value"], df[c(time.col, group.by,
-                ".feature")], mean)
+            df <- .mean_composition(df, x, time.col, group, group.by)
             panel <- group.by
         }
         if (layout != "bar") {
             df <- .stack_composition(df, time.col, panel, layout, max.gap)
         }
         ylab <- if (as.relative) "Relative abundance" else assay.type
-        .plot_composition(df, time.col, panel, layout, ylab, ...)
+        .plot_composition(df, time.col, panel, layout, max.gap, ylab, ...)
     }
 )
+
+# Warn when group.by is given for single subjects, where it does nothing.
+.check_composition_level <- function(level, group.by) {
+    if (level == "subject" && !is.null(group.by)) {
+        warning("'group.by' is not used with level = \"subject\"; use ",
+            "level = \"group\" to draw the mean of each group.",
+            call. = FALSE)
+    }
+}
+
+# x without the samples that have no composition: those with a total of NA
+# or, for proportions, of zero. A total of zero is a value of an absolute
+# abundance.
+.drop_without_total <- function(x, assay.type, as.relative) {
+    mat <- .get_assay(x, assay.type)
+    .check_row_names(character(), rownames(mat))
+    .check_nonnegative(mat, "plotComposition()")
+    x <- .drop_empty_samples(if (as.relative) mat else mat * 0 + 1, x)
+    if (ncol(x) == 0L) {
+        stop("No sample has a known total", if (as.relative) " above zero",
+            ".", call. = FALSE)
+    }
+    x
+}
+
+# Mean .value of each feature over the samples of each group.by group at
+# each time. df has one row per sample of x and feature. Samples without a
+# group are left out.
+#' @importFrom SummarizedExperiment colData
+#' @importFrom stats aggregate
+.mean_composition <- function(df, x, time.col, group, group.by) {
+    by <- rep("", ncol(x))
+    if (!is.null(group.by)) {
+        by <- .group_factor(x, group.by)
+        df[[group.by]] <- rep(by, each = nrow(df) / ncol(x))
+    }
+    if (!is.null(group)) {
+        known <- !is.na(by)
+        .single_sample_means(colData(x)[[time.col]][known], by[known])
+    }
+    aggregate(df[".value"], df[c(time.col, group.by, ".feature")], mean)
+}
 
 # Rows of the selected features, in selection order, and a last row
 # "Other" with the sum of the rest. A row already named "Other" is never
@@ -173,15 +241,52 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
     df
 }
 
-# grey names the level drawn in the neutral grey.
+# Centre (.mid, in the class of time) and width (.width) of the bar of each
+# row: halfway to the neighbouring times of its panel, at most max.gap / 2
+# from its own time. The bar of a panel with a single time has the median
+# width of the bars of the others.
+.bar_edges <- function(time, panel = NULL, max.gap = NULL) {
+    .check_number(max.gap, 0, open = TRUE, null = TRUE)
+    half <- (max.gap %||% Inf) / 2
+    t <- .time_numeric(time)
+    rows <- split(seq_along(t), if (is.null(panel)) rep("", length(t)) else
+        as.character(panel))
+    times <- lapply(rows, function(i) sort(unique(t[i])))
+    widths <- unlist(lapply(times[lengths(times) > 1L], function(v) {
+        e <- .tile_edges(v)
+        e$upper - e$lower
+    }))
+    lower <- upper <- t
+    for (p in seq_along(rows)) {
+        i <- rows[[p]]
+        v <- times[[p]]
+        e <- .tile_edges(v, width = widths)
+        j <- match(t[i], v)
+        lower[i] <- pmax(e$lower, v - half)[j]
+        upper[i] <- pmin(e$upper, v + half)[j]
+    }
+    # Widths of POSIXct times are in seconds.
+    unit <- if (inherits(time, "POSIXct")) 3600 else 1
+    data.frame(.mid = .time_restore((lower + upper) / 2, time),
+        .width = (upper - lower) * unit)
+}
+
+# grey gives the colour of the level that is the remainder.
 #' @importFrom ggplot2 ggplot aes .data geom_col geom_ribbon facet_wrap
 #'   vars labs scale_x_discrete theme element_blank
-.plot_composition <- function(df, time.col, panel, layout, ylab,
-        grey = "Other", ...) {
+.plot_composition <- function(df, time.col, panel, layout, max.gap, ylab,
+        grey = .state_greys()["Other"], ...) {
     if (layout == "bar") {
         p <- ggplot(df, aes(x = .data[[time.col]], y = .data$.value,
-                fill = .data$.feature)) +
-            geom_col(...)
+            fill = .data$.feature))
+        if (is.factor(df[[time.col]]) || "width" %in% ...names()) {
+            p <- p + geom_col(...)
+        } else {
+            edges <- .bar_edges(df[[time.col]],
+                if (!is.null(panel)) df[[panel]], max.gap)
+            p <- p + geom_col(aes(x = .data$.mid, width = .data$.width),
+                data = cbind(df, edges), ...)
+        }
     } else {
         p <- ggplot(df, aes(x = .data[[time.col]], ymin = .data$.ymin,
                 ymax = .data$.ymax, fill = .data$.feature,

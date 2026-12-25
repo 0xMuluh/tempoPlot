@@ -14,7 +14,7 @@
 #' @param group \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that identifies subjects.
 #'
-#' @param group.by \code{Character scalar}. Specifies the column from
+#' @param facet.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)}, constant within subjects, that splits the subjects
 #'   into panels. (Default: \code{NULL})
 #'
@@ -33,8 +33,10 @@
 #'
 #' @details
 #' Shares are of the samples with a state: samples without one are left
-#' out. Each sample counts once, whatever the time to the next sample, so
-#' subjects should be sampled at regular times. The heatmap follows the
+#' out, and states that a subject was never in are blank in the heatmap.
+#' The state \code{"Other"} comes last. Each sample counts once, whatever
+#' the time to the next sample, so subjects should be sampled at regular
+#' times. The heatmap follows the
 #' community state type frequencies of Gajer et al. (2012), clustered into
 #' community classes, and the bars those of DiGiulio et al. (2015), split
 #' by pregnancy outcome.
@@ -59,14 +61,18 @@
 #' data("temporalMicrobiome20", package = "miaTime")
 #' tse <- temporalMicrobiome20
 #' tse$enterotype[tse$enterotype == "NA"] <- NA
-#' plotStates(tse, state.col = "enterotype", group = "person_id")
+#' plotStates(tse, state.col = "enterotype", group = "person_id") +
+#'     ggplot2::labs(x = "Enterotype", y = "Person",
+#'         fill = "Share of samples")
 #'
 #' # Dominant genus of the subjects with at least five samples, by sex
 #' data("hitchip1006", package = "miaTime")
 #' tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
 #' tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 5))]
 #' plotStates(tse, state.col = "dominant", group = "subject",
-#'     group.by = "sex", layout = "bar", order.by = "cluster")
+#'     facet.by = "sex", layout = "bar", order.by = "cluster") +
+#'     ggplot2::labs(x = "Share of samples", y = "Subject",
+#'         fill = "Dominant genus")
 NULL
 
 #' @rdname plotStates
@@ -74,40 +80,55 @@ NULL
 #' @importFrom methods setMethod
 #' @export
 setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
-    function(x, state.col, group, group.by = NULL,
+    function(x, state.col, group, facet.by = NULL,
             layout = c("heatmap", "bar"),
             order.by = c("dominant", "cluster"), ...) {
         layout <- match.arg(layout)
         order.by <- match.arg(order.by)
         .require_column(x, state.col)
         .require_column(x, group)
-        .check_column(x, group.by)
 
         state <- colData(x)[[state.col]]
         keep <- !is.na(state)
+        if (!is.null(facet.by)) {
+            by <- .group_factor(x, facet.by, "facet.by")
+            keep <- keep & !is.na(by)
+        }
         if (!any(keep)) {
             stop("No sample has a state.", call. = FALSE)
         }
         subject <- as.character(colData(x)[[group]])[keep]
         share <- prop.table(table(subject, factor(as.character(state[keep]),
-            levels = .levels_of(state))), 1L)
+            levels = .state_levels(state[keep]))), 1L)
         df <- as.data.frame(share)
         names(df) <- c(".subject", ".state", ".share")
         # The first subject at the top.
         df$.subject <- factor(df$.subject,
             levels = rev(.order_subjects(share, order.by)))
-        if (!is.null(group.by)) {
-            by <- as.character(colData(x)[[group.by]])[keep]
-            pairs <- unique(data.frame(subject, by))
+        if (!is.null(facet.by)) {
+            pairs <- unique(data.frame(subject, by = by[keep]))
             if (anyDuplicated(pairs$subject)) {
-                stop("'group.by' must be constant within subjects.",
+                stop("'facet.by' must be constant within subjects.",
                     call. = FALSE)
             }
             df$.by <- pairs$by[match(df$.subject, pairs$subject)]
         }
-        .plot_states(df, state.col, group, group.by, layout, ...)
+        .plot_states(df, state.col, group, facet.by, layout, ...)
     }
 )
+
+# Levels of a state column in the order of .levels_of(), with "Other", the
+# rest of the taxa, last.
+.state_levels <- function(x) {
+    lv <- .levels_of(x)
+    c(setdiff(lv, "Other"), intersect(lv, "Other"))
+}
+
+# The greys of levels that are not a category of their own: a light one for
+# the remainder and the grey of missing values.
+.state_greys <- function() {
+    c(Other = "grey75", missing = .na_colour)
+}
 
 # Rows of the subject by state share matrix, in the order of order.by.
 #' @importFrom stats dist hclust
@@ -123,24 +144,31 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
 }
 
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_col labs facet_grid
-#'   vars theme element_text scale_x_continuous
-.plot_states <- function(df, state.col, group, group.by, layout, ...) {
+#'   vars theme element_text element_blank scale_x_continuous position_stack
+#' @importFrom utils modifyList
+.plot_states <- function(df, state.col, group, facet.by, layout, ...) {
     if (layout == "heatmap") {
+        # Shares of zero stay blank.
         p <- ggplot(df, aes(x = .data$.state, y = .data$.subject)) +
-            geom_tile(aes(fill = .data$.share), ...) +
-            .scale_sequential("fill") +
+            geom_tile(aes(fill = .data$.share),
+                data = df[df$.share > 0, , drop = FALSE], ...) +
+            .scale_sequential("fill", limits = c(0, NA)) +
             labs(x = state.col, fill = "share") + .theme_tempoPlot() +
-            theme(axis.text.x = element_text(angle = 45, hjust = 1))
+            theme(axis.text.x = element_text(angle = 45, hjust = 1),
+                panel.grid.major = element_blank())
     } else {
-        p <- ggplot(df, aes(x = .data$.share, y = .data$.subject)) +
-            geom_col(aes(fill = .data$.state), ...) +
-            .scale_categorical("fill") +
+        # The first state on the left, as in the legend.
+        bars <- do.call(geom_col, modifyList(
+            list(mapping = aes(fill = .data$.state),
+                position = position_stack(reverse = TRUE)), list(...)))
+        p <- ggplot(df, aes(x = .data$.share, y = .data$.subject)) + bars +
+            .scale_categorical("fill", grey = .state_greys()) +
             scale_x_continuous(expand = c(0, 0)) +
             labs(x = "share of samples", fill = state.col) +
             .theme_tempoPlot()
     }
     p <- p + labs(y = group)
-    if (!is.null(group.by)) {
+    if (!is.null(facet.by)) {
         p <- p + facet_grid(rows = vars(.data$.by), scales = "free_y",
             space = "free_y")
     }
