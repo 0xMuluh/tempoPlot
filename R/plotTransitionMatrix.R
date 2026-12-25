@@ -48,10 +48,15 @@
 #' Rows are the state before a transition and columns the state after it;
 #' the diagonal holds the samples that stayed in their state. Samples with a
 #' missing state break the chain: no transition is counted to or from them.
+#' With \code{as.relative = TRUE}, the names of the rows give the number of
+#' transitions from each state (n), in the order of the panels with
+#' \code{facet.by}.
 #'
 #' In the graph, as in the state diagrams of Gajer et al. (2012,
 #' doi:10.1126/scitranslmed.3003605, Fig. 5), the width of an arrow is the
-#' share (or count) of transitions from one state to another. The size of a
+#' share (or count) of transitions from one state to another. An arrow
+#' starts and ends at the edge of the states it joins, and the two arrows
+#' between a pair of states bend to opposite sides. The size of a
 #' state is the number of transitions from it, and its fill the share that
 #' stayed in it.
 #'
@@ -65,15 +70,18 @@
 #' data("hitchip1006", package = "miaTime")
 #' tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
 #' plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
-#'     group = "subject")
+#'     group = "subject") +
+#'     ggplot2::labs(x = "dominant genus after", y = "dominant genus before")
 #'
 #' # Counts by sex
 #' plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
-#'     group = "subject", as.relative = FALSE, facet.by = "sex")
+#'     group = "subject", as.relative = FALSE, facet.by = "sex") +
+#'     ggplot2::labs(x = "dominant genus after", y = "dominant genus before")
 #'
 #' # The same transitions as a graph
 #' plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
-#'     group = "subject", layout = "graph")
+#'     group = "subject", layout = "graph") +
+#'     ggplot2::labs(title = "Dominant genus")
 NULL
 
 #' @rdname plotTransitionMatrix
@@ -100,6 +108,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         cols <- unique(c(time.col, group, state.col, facet.by))
         df <- as.data.frame(colData(x)[, cols, drop = FALSE],
             optional = TRUE)
+        df$.by <- if (is.null(facet.by)) "" else
+            .group_factor(x, facet.by, "facet.by")
         df <- .order_time(df, time.col, group)
         df <- .break_gaps(df, time.col, group, max.gap)
         df <- .count_transitions(df, state.col, group, facet.by, as.relative)
@@ -113,24 +123,23 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 )
 
 # Count transitions between consecutive samples of each subject, within a
-# gap segment from .break_gaps(). Returns one row per from-to pair (and
-# facet.by level), all pairs included, with columns from, to, n and value
+# gap segment from .break_gaps(). Column .by of df is the panel. Returns one
+# row per from-to pair (and panel), with columns from, to, n and value
 # (count or share of the from row).
 .count_transitions <- function(df, state.col, group, facet.by,
         as.relative) {
     state <- df[[state.col]]
     lv <- if (is.factor(state)) levels(state) else .levels_of(state)
     i <- .next_in_subject(df[[group]], segment = df$.segment)
-    i <- i[!is.na(state[i]) & !is.na(state[i + 1L])]
+    i <- i[!is.na(state[i]) & !is.na(state[i + 1L]) & !is.na(df$.by[i + 1L])]
     if (length(i) == 0L) {
         stop("No subject has two consecutive samples with a state.",
             call. = FALSE)
     }
-    by <- if (is.null(facet.by)) "" else as.character(df[[facet.by]][i + 1L])
     tr <- data.frame(
         from = factor(as.character(state[i]), levels = lv),
         to = factor(as.character(state[i + 1L]), levels = lv),
-        by = factor(by))
+        by = factor(df$.by[i + 1L]))
     tab <- as.data.frame(table(tr), responseName = "n")
     tab$value <- tab$n
     if (as.relative) {
@@ -144,7 +153,7 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 }
 
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_text labs
-#'   facet_wrap vars scale_y_discrete theme element_text
+#'   facet_wrap vars scale_y_discrete theme element_text waiver
 .plot_transition_matrix <- function(df, state.col, facet.by, as.relative,
         ...) {
     label <- if (as.relative) sprintf("%.2f", df$value) else df$n
@@ -152,13 +161,28 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     # White labels on the dark lower half of the sequential scale.
     light <- df$value >= mean(range(df$value, na.rm = TRUE))
     df$.text <- ifelse(light %in% TRUE, "black", "white")
+    before <- paste(state.col, "before")
+    rows <- waiver()
+    if (as.relative) {
+        # The transitions each row of shares is based on, panel by panel.
+        by <- if (is.null(facet.by)) rep("", nrow(df)) else df[[facet.by]]
+        n <- tapply(df$n, list(df$from, by), sum)
+        rows <- paste0(rownames(n), " (n = ",
+            apply(n, 1L, paste, collapse = ", "), ")")
+        names(rows) <- rownames(n)
+        if (!is.null(facet.by)) {
+            before <- paste0(before, " (n: ",
+                paste(colnames(n), collapse = ", "), ")")
+        }
+    }
     p <- ggplot(df, aes(x = .data$to, y = .data$from)) +
         geom_tile(aes(fill = .data$value), ...) +
         geom_text(aes(label = .data$.label, colour = I(.data$.text)),
-            size = 3) +
-        scale_y_discrete(limits = rev) +
-        .scale_sequential("fill") +
-        labs(x = paste(state.col, "after"), y = paste(state.col, "before"),
+            size = .text_size()) +
+        scale_y_discrete(limits = rev, labels = rows) +
+        .scale_sequential("fill",
+            breaks = if (as.relative) waiver() else .whole_breaks) +
+        labs(x = paste(state.col, "after"), y = before,
             fill = if (as.relative) "share" else "count") +
         .theme_tempoPlot() +
         theme(axis.text.x = element_text(angle = 45, hjust = 1))
@@ -173,52 +197,49 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # value; each state sized by the transitions from it and filled by the
 # share that stayed. The legends stand at the right, which leaves the
 # height to the circle; the scales leave room for the names around it.
-#' @importFrom ggplot2 ggplot aes .data geom_curve geom_point geom_text
-#'   labs facet_wrap vars theme element_blank arrow unit coord_equal
-#'   scale_linewidth_continuous scale_size_area scale_x_continuous
-#'   scale_y_continuous expansion
+# Lines and states grow with the text.
+#' @importFrom ggplot2 ggplot aes .data geom_point labs facet_wrap vars theme
+#'   element_blank arrow unit coord_equal scale_linewidth_continuous
+#'   scale_size_area scale_x_continuous scale_y_continuous expansion
+#'   expand_limits waiver
 #' @importFrom utils modifyList
 .plot_transition_graph <- function(df, state.col, facet.by, as.relative,
         ...) {
     lv <- levels(df$from)
+    k <- .base_size() / 11
     angle <- pi / 2 - 2 * pi * (seq_along(lv) - 1L) / length(lv)
     by <- if (is.null(facet.by)) "" else df[[facet.by]]
     df$.out <- ave(df$n, df$from, by, FUN = sum)
+    # Radius (mm) of each state, by the area scale of the points below; a
+    # state without transitions from it has no point.
+    size <- 10 * k * sqrt(df$.out / max(df$.out))
+    df$.gap <- ifelse(df$.out > 0, .node_radius(size, 0.5), 0)
     i <- as.integer(df$from)
     j <- as.integer(df$to)
     df$.x <- cos(angle[i])
     df$.y <- sin(angle[i])
+    df$.xend <- cos(angle[j])
+    df$.yend <- sin(angle[j])
+    df$.gap_end <- df$.gap[match(paste(j, by), paste(i, by))]
     nodes <- df[i == j & df$.out > 0, , drop = FALSE]
     nodes$.stay <- nodes$n / nodes$.out
     edges <- df[i != j & df$n > 0, , drop = FALSE]
-    # Arrows start and end short of the states they join.
-    dx <- cos(angle[j[i != j & df$n > 0]]) - edges$.x
-    dy <- sin(angle[j[i != j & df$n > 0]]) - edges$.y
-    gap <- 0.15 / sqrt(dx^2 + dy^2)
-    edges$.xend <- edges$.x + dx * (1 - gap)
-    edges$.yend <- edges$.y + dy * (1 - gap)
-    edges$.x <- edges$.x + dx * gap
-    edges$.y <- edges$.y + dy * gap
-    # Names outside the circle, aligned away from it.
-    side <- round(cos(angle), 1L)
-    labels <- data.frame(.label = vapply(strwrap(lv, 18L, simplify = FALSE),
-            paste, character(1L), collapse = "\n"), .x = 1.2 * cos(angle),
-        .y = 1.2 * sin(angle), .h = (1 - sign(side)) / 2,
-        .v = ifelse(side == 0, (1 - sign(sin(angle))) / 2, 0.5))
     p <- ggplot() +
-        do.call(geom_curve, modifyList(list(aes(x = .data$.x,
+        do.call(.geom_arrow, modifyList(list(mapping = aes(x = .data$.x,
                 y = .data$.y, xend = .data$.xend, yend = .data$.yend,
-                linewidth = .data$value), data = edges, curvature = 0.2,
-            colour = "grey40", arrow = arrow(length = unit(0.2, "cm"),
+                linewidth = .data$value, gap = .data$.gap,
+                gap_end = .data$.gap_end), data = edges,
+            colour = "grey40", arrow = arrow(length = unit(0.2 * k, "cm"),
                 type = "closed")), list(...))) +
         geom_point(aes(x = .data$.x, y = .data$.y, size = .data$.out,
-            fill = .data$.stay), data = nodes, shape = 21,
+            fill = .data$.stay), data = nodes, shape = 21, stroke = 0.5,
             colour = "grey20") +
-        geom_text(aes(x = .data$.x, y = .data$.y, label = .data$.label,
-            hjust = .data$.h, vjust = .data$.v), data = labels,
-            size = .text_size()) +
-        scale_linewidth_continuous(range = c(0.3, 2)) +
-        scale_size_area(max_size = 10 / 11 * .base_size(), n.breaks = 3) +
+        .state_names(lv, angle, vapply(split(df$.gap, df$from), max, 1)) +
+        expand_limits(x = c(1.2 * cos(angle), -1, 1),
+            y = c(1.2 * sin(angle), -1, 1)) +
+        scale_linewidth_continuous(range = c(0.3, 2) * k,
+            breaks = if (as.relative) waiver() else .whole_breaks) +
+        scale_size_area(max_size = 10 * k, breaks = .few_breaks) +
         .scale_sequential("fill", limits = c(0, 1)) +
         scale_x_continuous(expand = expansion(mult = 0.6)) +
         scale_y_continuous(expand = expansion(mult = 0.25)) +
@@ -236,3 +257,96 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     }
     p
 }
+
+# Names of the states lv at angle on the circle, outside their points of
+# the given radius (mm) and aligned away from the circle.
+#' @importFrom ggplot2 aes .data layer
+.state_names <- function(lv, angle, radius) {
+    side <- sign(round(cos(angle), 1L))
+    up <- sin(angle)
+    labels <- data.frame(.label = vapply(strwrap(lv, 18L, simplify = FALSE),
+            paste, character(1L), collapse = "\n"),
+        .x = cos(angle), .y = sin(angle), .h = (1 - side) / 2,
+        .v = ifelse(side == 0, (1 - sign(up)) / 2, 0.5),
+        .dx = side * (radius + 1), .dy = up * (radius + 1))
+    layer(geom = .GeomNodeName, stat = "identity", position = "identity",
+        data = labels, mapping = aes(x = .data$.x, y = .data$.y,
+            label = .data$.label, hjust = .data$.h, vjust = .data$.v,
+            dx = .data$.dx, dy = .data$.dy),
+        params = list(size = .text_size()))
+}
+
+# Up to four whole-number breaks, for the legend of the largest marks.
+.few_breaks <- function(limits) {
+    breaks <- .whole_breaks(limits)
+    if (length(breaks) > 3L) breaks[c(TRUE, FALSE)] else breaks
+}
+
+# Radius (mm) of a point of the size and stroke of geom_point(), with its
+# outline: R draws the circles 1, 19 and 21 with a radius of 0.375 times
+# the font size.
+#' @importFrom ggplot2 .pt .stroke
+.node_radius <- function(size, stroke) {
+    lwd <- stroke * .stroke / 2
+    0.375 * (size + lwd / .pt) + lwd / .stroke / 2
+}
+
+# Stroke of a point whose outline is as wide as a line of this linewidth.
+#' @importFrom ggplot2 .pt .stroke
+.line_stroke <- function(linewidth) {
+    linewidth * .pt * 2 / .stroke
+}
+
+# Curved arrows between the centres of nodes that start and end at the edge
+# of the nodes, at any size of the figure: gap and gap_end are the radii of
+# the two nodes in mm. The ends are turned towards the side to which the
+# curve bends, so that it points at the centre of the node and the two
+# arrows of a pair stay apart. The axes must have equal scales. At the tip
+# the line reaches half its width further.
+#' @importFrom ggplot2 ggproto ggproto_parent GeomCurve unit .pt .stroke
+#' @importFrom stats complete.cases
+.GeomArrow <- ggproto("GeomArrow", GeomCurve,
+    optional_aes = c("gap", "gap_end"),
+    draw_panel = function(self, data, panel_params, coord,
+            curvature = 0.2, angle = 90, ncp = 5, arrow = NULL,
+            arrow.fill = NULL, lineend = "butt", na.rm = FALSE) {
+        grob <- ggproto_parent(GeomCurve, self)$draw_panel(data,
+            panel_params, coord, curvature = curvature, angle = angle,
+            ncp = ncp, arrow = arrow, arrow.fill = arrow.fill,
+            lineend = lineend, na.rm = na.rm)
+        # The rows that are drawn
+        data <- data[complete.cases(data[c("x", "y", "xend", "yend",
+            "linetype", "linewidth")]), , drop = FALSE]
+        along <- atan2(data$yend - data$y, data$xend - data$x)
+        turn <- 2 * atan(curvature)
+        start <- data$gap + 0.4
+        end <- data$gap_end + 0.4 + data$linewidth * .pt / .stroke / 2
+        grob$x1 <- grob$x1 + unit(start * cos(along - turn), "mm")
+        grob$y1 <- grob$y1 + unit(start * sin(along - turn), "mm")
+        grob$x2 <- grob$x2 - unit(end * cos(along + turn), "mm")
+        grob$y2 <- grob$y2 - unit(end * sin(along + turn), "mm")
+        grob
+    }
+)
+
+#' @importFrom ggplot2 layer
+.geom_arrow <- function(mapping, data, ..., show.legend = NA) {
+    layer(geom = .GeomArrow, stat = "identity", position = "identity",
+        data = data, mapping = mapping, show.legend = show.legend,
+        params = list(...))
+}
+
+# Text moved by dx and dy mm.
+#' @importFrom ggplot2 ggproto ggproto_parent GeomText unit
+.GeomNodeName <- ggproto("GeomNodeName", GeomText,
+    optional_aes = c("dx", "dy"),
+    draw_panel = function(self, data, panel_params, coord, parse = FALSE,
+            na.rm = FALSE, check_overlap = FALSE, size.unit = "mm") {
+        grob <- ggproto_parent(GeomText, self)$draw_panel(data,
+            panel_params, coord, parse = parse, na.rm = na.rm,
+            check_overlap = check_overlap, size.unit = size.unit)
+        grob$x <- grob$x + unit(data$dx, "mm")
+        grob$y <- grob$y + unit(data$dy, "mm")
+        grob
+    }
+)

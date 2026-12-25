@@ -20,13 +20,15 @@
 #'
 #' @param diff \code{Logical scalar}. With a \code{split.by} of two levels,
 #'   draws one network that marks the edges only in the first level
-#'   (lost), only in the second (gained) or in both (kept).
+#'   (lost), only in the second (gained), in both (kept) or in both with
+#'   weights of opposite sign (sign changed).
 #'   (Default: \code{FALSE})
 #'
 #' @param directed \code{Logical scalar}. Whether edges point from
 #'   \code{from} to \code{to}, such as transitions between states. Directed
-#'   edges are drawn as arrows, and \code{diff} tells a-b from b-a;
-#'   otherwise they are the same edge. (Default: \code{FALSE})
+#'   edges are drawn as curved arrows, one for each direction, and
+#'   \code{diff} tells a-b from b-a; otherwise they are the same edge.
+#'   (Default: \code{FALSE})
 #'
 #' @param layout \code{Character scalar}. Draws nodes joined by edges
 #'   (\code{"graph"}) or a matrix of tiles, \code{from} in rows and
@@ -41,16 +43,18 @@
 #'   \code{p.col}. (Default: \code{0.05})
 #'
 #' @param ... additional arguments passed to
-#'   \code{\link[ggplot2:geom_segment]{geom_segment}}, or
-#'   \code{\link[ggplot2:geom_tile]{geom_tile}} for the matrix.
+#'   \code{\link[ggplot2:geom_segment]{geom_segment}}, to
+#'   \code{\link[ggplot2:geom_segment]{geom_curve}} for directed edges, or
+#'   to \code{\link[ggplot2:geom_tile]{geom_tile}} for the matrix.
 #'
 #' @details
 #' Requires igraph for the layout (Kamada-Kawai, which gives the same
-#' positions on every run). Edges are coloured by the sign of
-#' \code{weight} and their width follows its absolute value. Self-loops
-#' (\code{from} equal to \code{to}), such as staying in a state, are drawn
-#' as rings around their node. With \code{diff}, an edge whose weight
-#' changes sign is kept. Node names are drawn for up to 40 nodes.
+#' positions on every run). The width of an edge follows the absolute value
+#' of \code{weight}. Edges are blue below zero and red above, as in the
+#' matrix, or all grey when no weight is negative. Self-loops (\code{from}
+#' equal to \code{to}), such as staying in a state, are drawn as rings
+#' around their node, as wide as an edge of the same weight. Node names are
+#' drawn for up to 40 nodes.
 #'
 #' The matrix shows interaction strengths, such as those of a generalised
 #' Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
@@ -81,13 +85,15 @@
 #'         sex = s)
 #' }))
 #' S4Vectors::metadata(tse)$correlations <- edges
-#' plotNetwork(tse, edges = "correlations", split.by = "sex")
+#' plotNetwork(tse, edges = "correlations", split.by = "sex") +
+#'     ggplot2::labs(colour = "correlation", linewidth = "|correlation|")
 #'
 #' # Edges gained and lost from women to men
 #' plotNetwork(tse, edges = "correlations", split.by = "sex", diff = TRUE)
 #'
-#' # All correlations as a matrix, with FDR q-values below 0.05 marked
-#' pairs <- t(combn(top, 2))
+#' # All correlations of ten genera as a matrix, with FDR q-values below
+#' # 0.05 marked
+#' pairs <- t(combn(top[1:10], 2))
 #' edges <- do.call(rbind, lapply(c("female", "male"), function(s) {
 #'     m <- SummarizedExperiment::assay(tse, "clr")[, tse$sex == s]
 #'     test <- apply(pairs, 1, function(p) cor.test(m[p[1], ], m[p[2], ]))
@@ -98,7 +104,8 @@
 #' edges$q <- p.adjust(edges$p, method = "fdr")
 #' S4Vectors::metadata(tse)$all <- edges
 #' plotNetwork(tse, edges = "all", split.by = "sex", layout = "matrix",
-#'     p.col = "q")
+#'     p.col = "q") +
+#'     ggplot2::labs(fill = "correlation")
 #'
 #' # Moves between the dominant genera of consecutive samples
 #' tse <- mia::addDominant(hitchip1006, name = "dominant")
@@ -110,7 +117,8 @@
 #'     to = cd$dominant[-1][same], weight = 1)
 #' moves <- aggregate(weight ~ from + to, data = moves, FUN = sum)
 #' S4Vectors::metadata(tse)$moves <- moves
-#' plotNetwork(tse, edges = "moves", directed = TRUE)
+#' plotNetwork(tse, edges = "moves", directed = TRUE) +
+#'     ggplot2::labs(linewidth = "transitions")
 NULL
 
 #' @rdname plotNetwork
@@ -160,11 +168,6 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
             .y = pos$.y[match(df$from, nodes)],
             .xend = pos$.x[match(df$to, nodes)],
             .yend = pos$.y[match(df$to, nodes)])
-        if (directed) {
-            # Arrows stop short of the target node.
-            df$.xend <- df$.x + 0.9 * (df$.xend - df$.x)
-            df$.yend <- df$.y + 0.9 * (df$.yend - df$.y)
-        }
         .plot_network(df, pos, split.by, diff, directed, ...)
     }
 )
@@ -201,66 +204,141 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     df
 }
 
-# One table of the edges of two levels: lost, gained or kept. Undirected
-# edges a-b and b-a are the same edge.
+# One table of the edges of two levels: lost, gained, kept or, if there are
+# any, with weights of opposite sign. Undirected edges a-b and b-a are the
+# same edge.
 .edge_diff <- function(df, directed) {
     lv <- levels(df$.split)
     key <- if (directed) paste(df$from, df$to, sep = "\r") else
         paste(pmin(df$from, df$to), pmax(df$from, df$to), sep = "\r")
-    in1 <- key %in% key[df$.split == lv[1L]]
-    in2 <- key %in% key[df$.split == lv[2L]]
-    df$.change <- ifelse(in1 & in2, "kept", ifelse(in1, paste("only",
-        lv[1L]), paste("only", lv[2L])))
-    df$.change <- factor(df$.change, levels = c(paste("only", lv[1L]),
-        paste("only", lv[2L]), "kept"))
+    i1 <- which(df$.split == lv[1L])
+    i2 <- which(df$.split == lv[2L])
+    in1 <- key %in% key[i1]
+    in2 <- key %in% key[i2]
+    # The sign of each edge in the two levels; NA where it is absent.
+    neg1 <- df$weight[i1][match(key, key[i1])] < 0
+    neg2 <- df$weight[i2][match(key, key[i2])] < 0
+    turned <- (neg1 != neg2) %in% TRUE
+    only <- paste("only", lv)
+    df$.change <- ifelse(turned, "sign changed", ifelse(in1 & in2, "kept",
+        ifelse(in1, only[1L], only[2L])))
+    df$.change <- factor(df$.change, levels = c(only, "kept",
+        if (any(turned)) "sign changed"))
     df[!duplicated(key), , drop = FALSE]
 }
 
+# Edges between the nodes at pos. Directed edges are the arrows of the
+# transition graph, which need axes of equal scale. Lines, nodes and rings
+# grow with the text.
 #' @importFrom ggrepel geom_text_repel
 #' @importFrom ggplot2 ggplot aes .data geom_segment geom_point
-#'   labs facet_wrap vars theme element_blank
-#'   scale_linewidth_continuous scale_x_continuous scale_y_continuous
-#'   expansion arrow unit
+#'   labs facet_wrap vars theme element_blank coord_equal
+#'   scale_colour_manual scale_linewidth_continuous scale_x_continuous
+#'   scale_y_continuous expansion arrow unit waiver
 #' @importFrom utils modifyList
 .plot_network <- function(df, pos, split.by, diff, directed, ...) {
-    colour <- if (diff) ".change" else ".sign"
+    k <- .base_size() / 11
+    signs <- !diff && any(df$weight < 0, na.rm = TRUE)
     df$.sign <- factor(ifelse(df$weight < 0, "negative", "positive"),
         levels = c("negative", "positive"))
+    df$.colour <- if (diff) df$.change else df$.sign
+    w <- abs(df$weight)
+    range <- c(0.3, 1.5) * k
     loop <- df$from == df$to
-    edge <- aes(x = .data$.x, y = .data$.y, xend = .data$.xend,
-        yend = .data$.yend, colour = .data[[colour]],
-        linewidth = if (!diff) abs(.data$weight))
-    p <- ggplot() +
-        do.call(geom_segment, modifyList(list(edge,
-            data = df[!loop, , drop = FALSE], arrow = if (directed)
-                arrow(length = unit(0.2, "cm"), type = "closed")),
-            list(...)))
-    if (any(loop)) {
-        # Self-loops as rings around their node.
-        p <- p + geom_point(aes(x = .data$.x, y = .data$.y,
-                colour = .data[[colour]]), data = df[loop, , drop = FALSE],
-            shape = 1, size = 5, stroke = 1)
+    # The ring of a self-loop is as wide as an edge of the same weight.
+    df$.stroke <- .line_stroke(if (diff) 0.5 * k else
+        .edge_width(w, range))
+    ring <- 5 * k
+    pos$.radius <- .node_radius(2.5 * k, 0.5)
+    for (i in which(loop)) {
+        j <- match(df$from[i], pos$.node)
+        pos$.radius[j] <- max(pos$.radius[j],
+            .node_radius(ring, df$.stroke[i]), na.rm = TRUE)
     }
-    p <- p + .scale_categorical("colour", drop = FALSE) +
-        scale_linewidth_continuous(range = c(0.3, 1.5)) +
-        labs(colour = if (diff) split.by else "weight",
-            linewidth = "|weight|")
+    df$.gap <- pos$.radius[match(df$from, pos$.node)]
+    df$.gap_end <- pos$.radius[match(df$to, pos$.node)]
+
+    p <- ggplot() + .edge_layer(df[!loop, , drop = FALSE], diff || signs,
+        !diff, directed, k, ...)
+    if (any(loop)) {
+        mapping <- aes(x = .data$.x, y = .data$.y, stroke = .data$.stroke,
+            colour = .data$.colour)
+        rings <- list(data = df[loop, , drop = FALSE], shape = 1,
+            size = ring, show.legend = all(loop))
+        if (!(diff || signs)) {
+            mapping <- mapping[c("x", "y", "stroke")]
+            rings$colour <- "grey40"
+        }
+        p <- p + do.call(geom_point, c(list(mapping = mapping), rings))
+    }
+    if (diff) {
+        p <- p + .scale_categorical("colour", drop = FALSE) +
+            labs(colour = split.by)
+    } else {
+        # A legend of whole numbers for counts, such as transitions.
+        whole <- all(w == round(w), na.rm = TRUE)
+        p <- p + scale_linewidth_continuous(range = range,
+                limits = range(w, na.rm = TRUE),
+                breaks = if (whole) .whole_breaks else waiver()) +
+            labs(linewidth = if (signs) "|weight|" else "weight")
+    }
+    if (signs) {
+        # The ends of the scale of the matrix.
+        ends <- .scale_diverging("colour")$palette(c(0, 1))
+        p <- p + scale_colour_manual(values = c(negative = ends[1L],
+                positive = ends[2L]), na.value = .na_colour,
+                guide = .guide_names()) +
+            labs(colour = "weight")
+    }
     if (!diff && !is.null(split.by)) {
         p <- p + facet_wrap(vars(.data$.split))
     }
     p <- p + geom_point(aes(x = .data$.x, y = .data$.y), data = pos,
-        size = 2.5, colour = "grey20")
+        size = 2.5 * k, stroke = 0.5, colour = "grey20")
     if (nrow(pos) <= 40L) {
         p <- p + geom_text_repel(aes(x = .data$.x, y = .data$.y,
-            label = .data$.node), data = pos, size = 2.8,
-            max.overlaps = Inf)
+            label = .data$.node), data = pos, size = .text_size(),
+            max.overlaps = Inf, bg.colour = "white", bg.r = 0.15,
+            segment.colour = "grey50",
+            point.size = if (any(loop)) ring else 2.5 * k)
     }
     # Room for node names at the edges of the panels.
     p + scale_x_continuous(expand = expansion(mult = 0.2)) +
         scale_y_continuous(expand = expansion(mult = 0.1)) +
+        (if (directed) coord_equal()) +
         .theme_tempoPlot() +
         theme(axis.title = element_blank(), axis.text = element_blank(),
             axis.ticks = element_blank(), panel.grid = element_blank())
+}
+
+# Layer of the edges in df: straight or, if directed, curved arrows;
+# coloured by the column .colour or grey; weighted edges by their width.
+.edge_layer <- function(df, coloured, weighted, directed, k, ...) {
+    mapping <- aes(x = .data$.x, y = .data$.y, xend = .data$.xend,
+        yend = .data$.yend, colour = .data$.colour,
+        linewidth = abs(.data$weight), gap = .data$.gap,
+        gap_end = .data$.gap_end)
+    mapping <- mapping[c("x", "y", "xend", "yend", if (coloured) "colour",
+        if (weighted) "linewidth", if (directed) c("gap", "gap_end"))]
+    args <- list(mapping = mapping, data = df)
+    if (!coloured) {
+        args$colour <- "grey40"
+    }
+    if (directed) {
+        args$arrow <- arrow(length = unit(0.2 * k, "cm"), type = "closed")
+    }
+    do.call(if (directed) .geom_arrow else geom_segment,
+        modifyList(args, list(...)))
+}
+
+# Line widths of the values w on a linear scale over range, as
+# scale_linewidth_continuous() draws them.
+.edge_width <- function(w, range) {
+    r <- range(w, na.rm = TRUE)
+    if (r[1L] == r[2L]) {
+        return(rep(mean(range), length(w)))
+    }
+    range[1L] + (w - r[1L]) / (r[2L] - r[1L]) * (range[2L] - range[1L])
 }
 
 # Tiles of the edges, from in rows and to in columns, nodes sorted by name.
@@ -268,7 +346,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
 # orientations collapses to one tile each.
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_point labs
 #'   facet_wrap vars scale_x_discrete scale_y_discrete coord_equal theme
-#'   element_text
+#'   element_text element_blank
 .plot_edge_matrix <- function(df, split.by, diff, directed, p.col,
         threshold, ...) {
     if (!is.null(p.col) && !(.is_one_name(p.col) && p.col %in% names(df) &&
@@ -296,12 +374,15 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
         scale_x_discrete(limits = nodes) +
         scale_y_discrete(limits = rev(nodes)) +
         coord_equal() +
-        labs(x = "to", y = "from", fill = if (diff) split.by else "weight") +
+        # An undirected pair has no from and to.
+        labs(x = if (directed) "to", y = if (directed) "from",
+            fill = if (diff) split.by else "weight") +
         .theme_tempoPlot() +
-        theme(axis.text.x = element_text(angle = 45, hjust = 1))
+        theme(axis.text.x = element_text(angle = 90, hjust = 1,
+            vjust = 0.5), panel.grid = element_blank())
     if (!is.null(p.col)) {
         p <- p + geom_point(data = df[which(df[[p.col]] < threshold), ,
-                drop = FALSE], size = 1) +
+                drop = FALSE], size = .base_size() / 11) +
             labs(caption = paste("Dots:", p.col, "<", threshold))
     }
     if (!diff && !is.null(split.by)) {

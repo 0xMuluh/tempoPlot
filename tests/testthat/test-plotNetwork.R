@@ -8,6 +8,28 @@ S4Vectors::metadata(toy)$e <- data.frame(
     from = c("a", "b", "a", "a"), to = c("b", "c", "b", "c"),
     weight = c(0.8, -0.5, 0.7, 0.9), t = c("t1", "t1", "t2", "t2"))
 
+# Ends of the arrows (layer 1) of the first panel and the centres of the
+# nodes they join, in mm, when the panel is width mm wide.
+arrows_mm <- function(p, width) {
+    panel <- ggplot_build(p)$layout$panel_params[[1L]]
+    x <- panel$x.range
+    y <- panel$y.range
+    scale <- width / diff(x)
+    grob <- layer_grob(p, 1L)[[1L]]
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    grid::pushViewport(grid::viewport(width = grid::unit(width, "mm"),
+        height = grid::unit(scale * diff(y), "mm")))
+    d <- layer_data(p, 1L)
+    data.frame(linewidth = d$linewidth,
+        x1 = grid::convertX(grob$x1, "mm", valueOnly = TRUE),
+        y1 = grid::convertY(grob$y1, "mm", valueOnly = TRUE),
+        x2 = grid::convertX(grob$x2, "mm", valueOnly = TRUE),
+        y2 = grid::convertY(grob$y2, "mm", valueOnly = TRUE),
+        from.x = (d$x - x[1L]) * scale, from.y = (d$y - y[1L]) * scale,
+        to.x = (d$xend - x[1L]) * scale, to.y = (d$yend - y[1L]) * scale)
+}
+
 test_that("plotNetwork checks its arguments", {
     skip_if_not_installed("igraph")
     expect_error(plotNetwork(toy, "none"), "'edges'")
@@ -22,12 +44,10 @@ test_that("plotNetwork draws edges from metadata in panels", {
     expect_identical(nrow(df), 4L)
     expect_identical(as.character(df$.sign), c("positive", "negative",
         "positive", "positive"))
-    # Negative blue and positive orange, also when all edges are positive.
+    # Negative blue and positive red, the ends of the scale of the matrix.
     expect_identical(layer_data(p)$colour,
-        c("#E69F00", "#0072B2", "#E69F00", "#E69F00"))
-    pos <- toy
-    S4Vectors::metadata(pos)$e$weight <- 1
-    expect_true(all(layer_data(plotNetwork(pos, "e"))$colour == "#E69F00"))
+        c("#B2182B", "#2166AC", "#B2182B", "#B2182B"))
+    expect_identical(p$labels$linewidth, "|weight|")
     # The same node sits at the same place in every panel.
     a <- df[df$from == "a", ]
     expect_identical(length(unique(a$.x)), 1L)
@@ -150,4 +170,96 @@ test_that("plotNetwork matrix fills gained, lost and kept edges", {
             `a c` = "only t2"))
     expect_null(p$facet$params$facets)
     expect_identical(p$labels$fill, "t")
+})
+
+test_that("plotNetwork draws weights without a sign in grey", {
+    skip_if_not_installed("igraph")
+    S4Vectors::metadata(toy)$m <- data.frame(from = c("a", "a", "b", "c"),
+        to = c("a", "b", "a", "c"), weight = c(5, 2, 1, 3))
+    p <- plotNetwork(toy, "m", directed = TRUE)
+    expect_true(all(layer_data(p, 1L)$colour == "grey40"))
+    expect_true(all(layer_data(p, 2L)$colour == "grey40"))
+    expect_null(p$scales$get_scales("colour"))
+    expect_identical(p$labels$linewidth, "weight")
+    # Rings are as wide as edges of their weight; 5 is the largest and 1
+    # the smallest weight. The outline of a point is stroke * .stroke / 2.
+    width <- layer_data(p, 1L)$linewidth
+    ring <- layer_data(p, 2L)$stroke * .stroke / 2 / .pt
+    expect_equal(width, c(0.6, 0.3))
+    expect_equal(ring, c(1.5, 0.9))
+    # Counts have whole numbers in the legend.
+    breaks <- ggplot_build(p)$plot$scales$get_scales("linewidth")
+    breaks <- breaks$get_breaks()
+    breaks <- breaks[!is.na(breaks)]
+    expect_equal(breaks, round(breaks))
+    # With a negative weight anywhere, all edges show their sign.
+    S4Vectors::metadata(toy)$m$weight[1L] <- -5
+    p <- plotNetwork(toy, "m", directed = TRUE)
+    expect_identical(layer_data(p, 2L)$colour, c("#2166AC", "#B2182B"))
+    expect_true(all(layer_data(p, 1L)$colour == "#B2182B"))
+})
+
+test_that("directed edges end at the edge of their nodes", {
+    skip_if_not_installed("igraph")
+    S4Vectors::metadata(toy)$m <- data.frame(from = c("a", "a", "b", "b"),
+        to = c("a", "b", "a", "c"), weight = c(5, 2, 1, 1))
+    p <- plotNetwork(toy, "m", directed = TRUE)
+    expect_identical(p$coordinates$ratio, 1)
+    ring <- layer_data(p, 2L)
+    # The radius of the ring of a, and of the points of b and c.
+    r <- c(a = 0.375 * ring$size + 0.5 * ring$stroke,
+        b = 0.375 * 2.5 + 0.25, c = 0.375 * 2.5 + 0.25)
+    to <- p$layers[[1L]]$data$to
+    for (width in c(40, 120)) {
+        a <- arrows_mm(p, width)
+        half <- a$linewidth * .pt / 96 * 25.4 / 2
+        tip <- sqrt((a$x2 - a$to.x)^2 + (a$y2 - a$to.y)^2) - half
+        expect_equal(tip, unname(r[to]) + 0.4, tolerance = 0.01)
+        # a to b and b to a are two lines.
+        expect_gt(sqrt((a$x1[1L] - a$x2[2L])^2 +
+            (a$y1[1L] - a$y2[2L])^2), 1)
+    }
+})
+
+test_that("plotNetwork marks edges that change sign", {
+    skip_if_not_installed("igraph")
+    # b-a has the opposite sign in t2, c-b the same.
+    S4Vectors::metadata(toy)$s <- data.frame(
+        from = c("a", "b", "a", "b", "c"), to = c("b", "c", "c", "a", "b"),
+        weight = c(0.8, -0.5, 0.7, -0.6, -0.9),
+        t = c("t1", "t1", "t1", "t2", "t2"))
+    p <- plotNetwork(toy, "s", split.by = "t", diff = TRUE)
+    df <- p$layers[[1L]]$data
+    ch <- setNames(as.character(df$.change), paste(df$from, df$to))
+    expect_identical(ch, c(`a b` = "sign changed", `b c` = "kept",
+        `a c` = "only t1"))
+    expect_identical(levels(df$.change), c("only t1", "only t2", "kept",
+        "sign changed"))
+    # The matrix has the same levels; without a change there are three.
+    p <- plotNetwork(toy, "s", split.by = "t", diff = TRUE,
+        layout = "matrix")
+    expect_identical(as.character(p$data$.change[p$data$from == "b" &
+        p$data$to == "a"]), "sign changed")
+    p <- plotNetwork(toy, "e", split.by = "t", diff = TRUE)
+    expect_identical(levels(p$layers[[1L]]$data$.change), c("only t1",
+        "only t2", "kept"))
+})
+
+test_that("plotNetwork matrix has upright names and no grid", {
+    p <- plotNetwork(toy, "e", split.by = "t", layout = "matrix")
+    expect_null(p$labels$x)
+    expect_null(p$labels$y)
+    expect_identical(p$theme$axis.text.x$angle, 90)
+    expect_s3_class(p$theme$panel.grid, "element_blank")
+    p <- plotNetwork(toy, "e", split.by = "t", layout = "matrix",
+        directed = TRUE)
+    expect_identical(c(p$labels$x, p$labels$y), c("to", "from"))
+})
+
+test_that("node names have a white halo", {
+    skip_if_not_installed("igraph")
+    p <- plotNetwork(toy, "e")
+    names <- p$layers[[3L]]
+    expect_identical(names$aes_params$bg.colour, "white")
+    expect_identical(names$aes_params$bg.r, 0.15)
 })
