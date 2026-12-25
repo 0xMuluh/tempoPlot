@@ -71,11 +71,15 @@ test_that("plotDirection has whole numbers on the radius", {
         "PC"))$y$get_breaks()^2
     # One move per sector.
     expect_equal(breaks(toy), c(0, 1))
-    # s1 moves east three times.
-    east <- toy[, c(1, 2, 3, 3)]
-    east$t <- 0:3
-    reducedDim(east, "PC") <- cbind(0:3, 0)
-    expect_equal(breaks(east), 0:3)
+    # s1 moves east n times; the breaks are evenly spaced squares.
+    east <- function(n) {
+        x <- toy[, rep(1L, n + 1L)]
+        x$t <- 0:n
+        reducedDim(x, "PC") <- cbind(0:n, 0)
+        x
+    }
+    expect_equal(breaks(east(5)), c(0, 1, 4))
+    expect_equal(breaks(east(9)), c(0, 1, 4, 9))
 })
 
 test_that("plotDirection skips moves across visits without a sample", {

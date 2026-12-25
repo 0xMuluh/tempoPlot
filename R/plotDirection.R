@@ -104,7 +104,7 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
 
 #' @importFrom ggplot2 ggplot aes .data geom_histogram coord_radial labs
 #'   guides guide_axis_theta
-#'   scale_x_continuous scale_y_sqrt facet_wrap vars
+#'   scale_x_continuous scale_y_sqrt facet_wrap vars theme unit
 #' @importFrom utils modifyList
 .plot_direction <- function(df, labels, bins, facet.by, ...) {
     # Sectors are centred on their directions: the first spans east.
@@ -117,10 +117,10 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
             colour = "white"), list(...))) +
         scale_x_continuous(limits = c(-w / 2, 360 - w / 2),
             breaks = c(0, 90, 180, 270), labels = labels) +
-        # The limits are squares of square roots, so 3 may arrive as
-        # 2.9999999.
+        # Squares of whole numbers, such as 0, 1, 4 and 9, are evenly
+        # spaced on this scale. A root of 3 may arrive as 2.9999999.
         scale_y_sqrt(breaks = function(limits)
-            .whole_breaks(round(limits, 6))) +
+            .whole_breaks(round(sqrt(limits), 6))^2) +
         # Counterclockwise from east; labels along the circle stay inside
         # the panel.
         coord_radial(start = pi / 2 + w / 2 * pi / 180, expand = FALSE,
@@ -130,5 +130,7 @@ setMethod("plotDirection", signature = c(x = "SummarizedExperiment"),
     if (!is.null(facet.by)) {
         p <- p + facet_wrap(vars(.data[[facet.by]]))
     }
-    p + .theme_tempoPlot()
+    # Without ticks, the directions have room inside a small panel.
+    p + .theme_tempoPlot() +
+        theme(axis.ticks.length.theta = unit(0, "pt"))
 }
