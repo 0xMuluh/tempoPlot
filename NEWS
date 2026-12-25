@@ -1,3 +1,27 @@
+Changes in version 0.99.83 (2026-12-25)
++ plotCalendar changed: dark tiles hold many samples, tiles are one week
+  wide, empty weekdays are shown, and breaks are on Mondays
++ plotTiles changed: raw values without negative numbers have square-root
+  colours, and clusters with larger means are on top
++ plotSwimmer changed: ties are ordered by the longest follow-up, and the
+  plot of a MultiAssayExperiment has the look of the package
++ plotSwimmer and plotStats changed: only overlapping row labels are left
+  out
++ plotLagHeatmap changed: the axis title names both directions of the lag,
+  every lag is labelled, and the caption gives the pairs per cell
++ plotTBI changed: points are half transparent and titles name the time
+  column; detection sets when a feature is present; method = "bray" stops
+  on negative values
++ plotGaps changed: the histogram has a bin edge at zero, and the axis of
+  steps between visits has whole numbers
++ plotTurnover changed: the axis of counts has whole numbers, and the
+  level order of group.by is kept
++ plotTiles and plotTurnover warn when group.by is not used
++ plotVolcano changed: both keys are always shown, and labels follow the
+  text size of the theme
++ plotIndividuality and plotIntervals changed: legend keys look like the
+  marks
+
 Changes in version 0.99.82 (2026-12-25)
 + plotTransitionMatrix, layout = "graph", changed: arrows end at the edge
   of the states at every figure size, and the two arrows between a pair of
