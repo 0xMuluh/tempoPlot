@@ -297,8 +297,10 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     p <- p + geom_point(aes(x = .data$.x, y = .data$.y), data = pos,
         size = 2.5 * k, stroke = 0.5, colour = "grey20")
     if (nrow(pos) <= 40L) {
+        # Names keep off the nodes and the heads of the arrows at them.
+        pos$.space <- (pos$.radius + if (directed) 2.5 * k else 0) / 0.375
         p <- p + geom_text_repel(aes(x = .data$.x, y = .data$.y,
-            label = .data$.node, point.size = .data$.radius / 0.375),
+            label = .data$.node, point.size = .data$.space),
             data = pos, size = .text_size(),
             max.overlaps = Inf, max.iter = 1e5, box.padding = 0.15,
             bg.colour = "white", bg.r = 0.15,
@@ -308,7 +310,8 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     # height sets the size, which leaves width.
     p + scale_x_continuous(expand = expansion(
             mult = if (directed) 0.3 else 0.2)) +
-        scale_y_continuous(expand = expansion(mult = 0.1)) +
+        scale_y_continuous(expand = expansion(
+            mult = if (directed) 0.15 else 0.1)) +
         (if (directed) coord_equal()) +
         .theme_tempoPlot() +
         theme(axis.title = element_blank(), axis.text = element_blank(),

@@ -133,7 +133,8 @@ plotNetwork(tse, edges = "all", split.by = "sex", layout = "matrix",
     p.col = "q") +
     ggplot2::labs(fill = "correlation")
 
-# Moves between the dominant genera of consecutive samples
+# Moves between the dominant genera of consecutive samples, those seen
+# at least twice
 tse <- mia::addDominant(hitchip1006, name = "dominant")
 cd <- as.data.frame(SummarizedExperiment::colData(tse))
 cd <- cd[order(cd$subject, cd$time), ]
@@ -142,7 +143,7 @@ same <- cd$subject[-1] == cd$subject[-n]
 moves <- data.frame(from = cd$dominant[-n][same],
     to = cd$dominant[-1][same], weight = 1)
 moves <- aggregate(weight ~ from + to, data = moves, FUN = sum)
-S4Vectors::metadata(tse)$moves <- moves
+S4Vectors::metadata(tse)$moves <- moves[moves$weight > 1, ]
 plotNetwork(tse, edges = "moves", directed = TRUE) +
     ggplot2::labs(linewidth = "transitions")
 }

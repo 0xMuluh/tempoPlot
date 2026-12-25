@@ -263,4 +263,9 @@ test_that("node names have a white halo", {
     names <- p$layers[[3L]]
     expect_identical(names$aes_params$bg.colour, "white")
     expect_identical(names$aes_params$bg.r, 0.15)
+    # Names of directed graphs leave 2.5 mm for the heads of the arrows;
+    # a point of size 1 has a radius of 0.375 mm.
+    space <- layer_data(p, 3L)$point.size
+    p <- plotNetwork(toy, "e", directed = TRUE)
+    expect_equal(layer_data(p, 3L)$point.size - space, rep(2.5 / 0.375, 3L))
 })
