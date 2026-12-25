@@ -19,7 +19,8 @@
 #'   \code{colData(x)} that identifies subjects.
 #'
 #' @param colour.by \code{Character scalar}. Specifies the column from
-#'   \code{colData(x)} that colours the points. (Default: \code{NULL})
+#'   \code{colData(x)} that colours the points, or fills the tiles with
+#'   \code{layout = "tile"}, which requires it. (Default: \code{NULL})
 #'
 #' @param order.by \code{Character scalar}. Orders subjects by their first
 #'   sampling time (\code{"first"}) or by number of samples, most first
@@ -46,11 +47,20 @@
 #'   subject in the \code{group} column are drawn on the row of that
 #'   subject; the others span all subjects. \code{label} sets the fill of
 #'   bands and markers on a row and the line type of markers that span all
-#'   subjects.
+#'   subjects. With \code{layout = "tile"}, events are black: bands become
+#'   boxes, and \code{label} sets the line type of boxes and lines and the
+#'   shape of markers on a row.
 #'   (Default: \code{NULL})
 #'
+#' @param layout \code{Character scalar}. Draws a lane that joins the
+#'   samples of each subject (\code{"lane"}) or fills the row of each
+#'   subject with one tile per sample, coloured by \code{colour.by}
+#'   (\code{"tile"}). Not available for a \code{MultiAssayExperiment}.
+#'   (Default: \code{"lane"})
+#'
 #' @param ... additional arguments passed to
-#'   \code{\link[ggplot2:geom_point]{geom_point}}.
+#'   \code{\link[ggplot2:geom_point]{geom_point}}, which draws the samples
+#'   in both layouts.
 #'
 #' @details
 #' Numeric and \code{Date} times are drawn on a continuous axis. Visits are
@@ -62,6 +72,19 @@
 #' For numeric and \code{Date} times, a gap longer than \code{max.gap} is
 #' missing; \code{missing = "show"} and \code{"drop"} then require
 #' \code{max.gap}.
+#'
+#' With \code{layout = "tile"}, a tile reaches halfway to the neighbouring
+#' samples of its subject, at most \code{max.gap / 2} from its own time, so
+#' longer gaps stay blank in the middle. The row of a subject starts at its
+#' first sample and ends at its last one. A subject with a single sample
+#' gets a tile of the median width, centred on its time. A visit fills its
+#' own place on the axis, and a visit without a sample stays blank, whatever
+#' \code{max.gap} is. The small dots are the samples. Samples without a value
+#' of \code{colour.by} are grey.
+#'
+#' Between two samples, a tile shows the value of the nearest one, not a
+#' measurement: the place where the colour changes is not the time of the
+#' change. Each row is one subject, so the plot has no summary over subjects.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -93,6 +116,11 @@
 #'     events = events) +
 #'     ggplot2::labs(x = "Time (h)", y = NULL)
 #'
+#' # Butyrate over the same schedule, each tile coloured by its sample
+#' plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
+#'     colour.by = "Butyrate", events = events, layout = "tile") +
+#'     ggplot2::labs(x = "Time (h)", y = NULL)
+#'
 #' # Which samples have species counts, short-chain fatty acids and
 #' # optical density
 #' cd <- SummarizedExperiment::colData(tse)
@@ -107,6 +135,16 @@
 #'     colData = cd)
 #' plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
 #'     ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
+#'
+#' # Enterotype of 20 women on each day. With max.gap = 1, days without a
+#' # sample stay blank. Samples without a profile have the enterotype "NA"
+#' # and are drawn grey
+#' data("temporalMicrobiome20", package = "miaTime")
+#' tse <- temporalMicrobiome20[, !is.na(temporalMicrobiome20$day)]
+#' tse$enterotype[tse$enterotype == "NA"] <- NA
+#' plotSwimmer(tse, time.col = "day", group = "person_id",
+#'     colour.by = "enterotype", max.gap = 1, layout = "tile") +
+#'     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
 NULL
 
 #' @rdname plotSwimmer
@@ -116,12 +154,17 @@ NULL
 setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     function(x, time.col, group, colour.by = NULL,
             order.by = c("first", "n"), max.gap = NULL,
-            missing = c("break", "show", "drop"), events = NULL, ...) {
+            missing = c("break", "show", "drop"), events = NULL,
+            layout = c("lane", "tile"), ...) {
         order.by <- match.arg(order.by)
         missing <- match.arg(missing)
+        layout <- match.arg(layout)
         .require_column(x, group)
         visit <- .check_longitudinal(x, time.col, group) == "visit"
         .check_column(x, colour.by)
+        if (layout == "tile" && is.null(colour.by)) {
+            stop("layout = 'tile' requires 'colour.by'.", call. = FALSE)
+        }
         if (!visit && missing != "break" && is.null(max.gap)) {
             stop("missing = '", missing, "' requires 'max.gap' for ",
                 "numeric and Date times.", call. = FALSE)
@@ -156,8 +199,12 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         rows <- .swimmer_rows(tnum[first], tnum[last], runs$lengths,
             order.by)
         df[[group]] <- factor(df[[group]], levels = rev(runs$values[rows]))
+        if (layout == "tile") {
+            df <- cbind(df, .swimmer_tiles(df[[time.col]], df[[group]],
+                max.gap))
+        }
         .plot_swimmer(df, time.col, group, colour.by, missing,
-            if (missing == "show") missed, events, ...)
+            if (missing == "show") missed, events, layout, ...)
     }
 )
 
@@ -196,14 +243,45 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     res
 }
 
+# Centre (.mid, in the class of time) and width (.width) of the tile of each
+# sample. Visits fill their place on the axis. Other tiles are the bars of
+# plotComposition(), cut at the first and last sample of the subject, so that
+# a row is as long as its lane; the only tile of a subject is not cut.
+#' @importFrom stats ave
+.swimmer_tiles <- function(time, subject, max.gap = NULL) {
+    if (is.factor(time)) {
+        return(data.frame(.mid = time, .width = rep(1, length(time))))
+    }
+    edges <- .bar_edges(time, subject, max.gap)
+    # Widths of POSIXct times are in seconds.
+    unit <- if (inherits(time, "POSIXct")) 3600 else 1
+    mid <- .time_numeric(edges$.mid)
+    half <- edges$.width / unit / 2
+    t <- .time_numeric(time)
+    first <- ave(t, as.character(subject), FUN = min)
+    last <- ave(t, as.character(subject), FUN = max)
+    cut <- first < last
+    lower <- ifelse(cut, pmax(mid - half, first), mid - half)
+    upper <- ifelse(cut, pmin(mid + half, last), mid + half)
+    data.frame(.mid = .time_restore((lower + upper) / 2, time),
+        .width = (upper - lower) * unit)
+}
+
 #' @importFrom ggplot2 ggplot aes .data geom_line geom_point geom_segment
-#'   labs scale_x_discrete scale_y_discrete guide_axis
+#'   geom_tile labs scale_x_discrete scale_y_discrete guide_axis theme
 .plot_swimmer <- function(df, time.col, group, colour.by = NULL,
-        missing = "break", missed = NULL, events = NULL, ...) {
+        missing = "break", missed = NULL, events = NULL, layout = "lane",
+        ...) {
     rows <- levels(df[[group]])
+    tile <- layout == "tile"
+    # Under tiles, bands are plain grey: the fill belongs to colour.by.
+    behind <- if (tile) events[setdiff(names(events), "label")] else events
     p <- ggplot(df, aes(x = .data[[time.col]], y = .data[[group]])) +
-        .events_layer(events, "bands", group, rows) +
-        geom_line(aes(group = interaction(.data[[group]], .data$.segment)))
+        .events_layer(behind, "bands", group, rows)
+    if (!tile) {
+        p <- p + geom_line(aes(group = interaction(.data[[group]],
+            .data$.segment)))
+    }
     if (missing == "show") {
         gaps <- .gap_lines(df, time.col, group)
         if (nrow(gaps)) {
@@ -212,22 +290,116 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
                 data = gaps, linetype = "dashed")
         }
     }
-    p <- p +
+    p <- p + if (tile) {
+        # Tiles cover the dashed lines except in the blank gaps.
+        list(geom_tile(aes(x = .data$.mid, width = .data$.width,
+            fill = .data[[colour.by]]), height = 0.7),
+            .sample_dots(...))
+    } else {
         geom_point(aes(colour = if (!is.null(colour.by)) .data[[colour.by]]),
             ...)
+    }
     if (!is.null(missed) && nrow(missed)) {
         missed[[group]] <- factor(missed[[group]], levels = rows)
         p <- p + geom_point(data = missed, shape = 1, colour = "grey50")
     }
-    p <- p + .events_layer(events, "markers", group, rows) +
-        labs(x = time.col, y = group, colour = colour.by)
+    p <- p + if (tile) {
+        list(.events_on_tiles(events, group, rows), labs(fill = colour.by))
+    } else {
+        list(.events_layer(events, "markers", group, rows),
+            labs(colour = colour.by))
+    }
+    p <- p + labs(x = time.col, y = group)
     if (is.factor(df[[time.col]])) {
         p <- p + scale_x_discrete(drop = FALSE)
     }
-    # Event fills are categorical whatever colour.by is.
-    p + scale_y_discrete(guide = guide_axis(check.overlap = TRUE)) +
-        .scale_by(df, colour.by, "colour") +
-        .scale_categorical("fill") + .theme_tempoPlot()
+    p <- p + scale_y_discrete(guide = guide_axis(check.overlap = TRUE)) +
+        .scale_by(df, colour.by, if (tile) "fill" else "colour")
+    if (!tile) {
+        # Event fills are categorical whatever colour.by is.
+        p <- p + .scale_categorical("fill")
+    }
+    p + .theme_tempoPlot() + if (tile && "label" %in% names(events)) {
+        # Side by side, the two legends are wider than a narrow plot.
+        theme(legend.box = "vertical")
+    }
+}
+
+# Sampling times on tiles: black dots with a white edge, visible on every
+# fill. Arguments in ... replace these settings.
+#' @importFrom ggplot2 geom_point
+#' @importFrom utils modifyList
+.sample_dots <- function(...) {
+    args <- list(...)
+    names(args)[names(args) == "color"] <- "colour"
+    do.call(geom_point, modifyList(list(shape = 21, size = 1, stroke = 0.3,
+        fill = "black", colour = "white"), args))
+}
+
+# Events in black on a white edge, visible on every fill: boxes for bands,
+# lines or markers for single times. label sets the line type and the shape,
+# in one legend. Returns a list of layers and scales.
+#' @importFrom ggplot2 aes .data geom_point geom_rect geom_vline labs
+#'   scale_linetype_discrete scale_shape_manual
+.events_on_tiles <- function(events, group, rows) {
+    # The events that are drawn, with their positions.
+    drawn <- lapply(c(bands = "bands", markers = "markers"), function(what) {
+        layer <- .events_layer(events, what, group, rows)
+        if (length(layer)) layer[[1L]]$data
+    })
+    bands <- drawn$bands
+    markers <- drawn$markers
+    labels <- sort(unique(c(bands[["label"]], markers[["label"]])))
+    labelled <- length(labels) > 0L
+    on.rows <- ".y" %in% names(markers)
+    res <- list()
+    if (!is.null(bands)) {
+        box <- function(mapping, ...) {
+            geom_rect(mapping, data = bands, inherit.aes = FALSE, fill = NA,
+                ...)
+        }
+        res <- list(
+            box(aes(xmin = .data$.start, xmax = .data$.end,
+                ymin = .data$.ymin, ymax = .data$.ymax), colour = "white",
+                linewidth = 1.2),
+            box(aes(xmin = .data$.start, xmax = .data$.end,
+                ymin = .data$.ymin, ymax = .data$.ymax,
+                linetype = if (labelled) .data$label), colour = "black",
+                linewidth = 0.5))
+    }
+    if (on.rows) {
+        mark <- function(...) {
+            geom_point(aes(x = .data$.start, y = .data$.y,
+                shape = if (labelled) .data$label), data = markers,
+                inherit.aes = FALSE, size = 2, ...)
+        }
+        fixed <- if (!labelled) list(shape = 25)
+        res <- c(res, list(
+            do.call(mark, c(list(colour = "white", fill = "white",
+                stroke = 1.5, show.legend = FALSE), fixed)),
+            do.call(mark, c(list(colour = "black", fill = "black",
+                stroke = 0.5), fixed))))
+    } else if (!is.null(markers)) {
+        res <- c(res, list(
+            geom_vline(aes(xintercept = .data$.start), data = markers,
+                colour = "white", linewidth = 1.2),
+            geom_vline(aes(xintercept = .data$.start,
+                linetype = if (labelled) .data$label), data = markers,
+                colour = "black", linewidth = 0.5)))
+    }
+    # The same limits give both scales one common legend.
+    if (labelled && (!is.null(bands) || !on.rows)) {
+        res <- c(res, list(labs(linetype = "event"),
+            scale_linetype_discrete(limits = labels, na.value = "solid",
+                guide = .guide_names())))
+    }
+    if (labelled && on.rows) {
+        res <- c(res, list(labs(shape = "event"),
+            scale_shape_manual(limits = labels, na.value = 25,
+                values = c(25, 23, 22, 24, 8, 4, 3, 7, 9, 10, 12, 13, 14, 11),
+                guide = .guide_names())))
+    }
+    res
 }
 
 #' @rdname plotSwimmer
@@ -239,7 +411,7 @@ setMethod("plotSwimmer", signature = c(x = "MultiAssayExperiment"),
     function(x, time.col, group, order.by = c("first", "n"), ...) {
         order.by <- match.arg(order.by)
         own <- intersect(names(list(...)),
-            c("colour.by", "max.gap", "missing", "events"))
+            c("colour.by", "max.gap", "missing", "events", "layout"))
         if (length(own)) {
             stop("'", own[1L], "' is not available for a ",
                 "MultiAssayExperiment.", call. = FALSE)

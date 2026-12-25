@@ -1,0 +1,217 @@
+library(SummarizedExperiment)
+library(ggplot2)
+
+# Three subjects with uneven times, in mixed order. a and b start at 0 and b
+# has the longer follow-up, so the rows are c, a, b from bottom to top.
+toy <- SummarizedExperiment(
+    assays = list(counts = matrix(1, 1L, 6L)),
+    colData = DataFrame(
+        id = c("b", "a", "c", "a", "b", "a"),
+        t = c(10, 6, 4, 0, 0, 2),
+        state = c("B", NA, "A", "A", "A", "B"),
+        score = c(1, 2, NA, 4, 5, 6),
+        arm = c("y", "x", "y", "x", "y", "x")))
+
+# c has a single sample, which plotSwimmer() warns about.
+swim <- function(x, time.col, ..., colour.by = "state", layout = "tile") {
+    suppressWarnings(plotSwimmer(x, time.col, "id", colour.by = colour.by,
+        layout = layout, ...))
+}
+
+geoms <- function(p) {
+    unname(vapply(p$layers, function(l) class(l$geom)[1L], character(1)))
+}
+
+# Tiles from the bottom row up, by time.
+tiles <- function(p) {
+    ld <- layer_data(p, which(geoms(p) == "GeomTile"))
+    ld[order(as.numeric(ld$y), ld$xmin), ]
+}
+
+test_that("tiles reach halfway to the neighbouring samples", {
+    p <- swim(toy, "t")
+    ld <- tiles(p)
+    expect_identical(levels(p$data$id), c("c", "a", "b"))
+    expect_equal(as.numeric(ld$y), c(1, 2, 2, 2, 3, 3))
+    # Rows start at the first and end at the last sample. The bars of a and b
+    # are 2, 3, 4, 10 and 10 wide before that, so c gets the median, 4.
+    expect_equal(ld$xmin, c(2, 0, 1, 4, 0, 5))
+    expect_equal(ld$xmax, c(6, 1, 4, 6, 5, 10))
+    expect_equal(as.numeric(ld$ymax - ld$ymin), rep(0.7, 6L))
+})
+
+test_that("gaps longer than max.gap stay blank between tiles", {
+    ld <- tiles(swim(toy, "t", max.gap = 3))
+    expect_equal(ld$xmin, c(2.5, 0, 1, 4.5, 0, 8.5))
+    expect_equal(ld$xmax, c(5.5, 1, 3.5, 6, 1.5, 10))
+    # A gap as long as max.gap is not blank.
+    ld <- tiles(swim(toy, "t", max.gap = 4))
+    expect_equal(ld$xmax[3L], ld$xmin[4L])
+    expect_error(swim(toy, "t", max.gap = 0), "'max.gap'")
+})
+
+test_that("dots mark the sampling times on the tiles", {
+    p <- swim(toy, "t")
+    expect_identical(geoms(p), c("GeomTile", "GeomPoint"))
+    ld <- layer_data(p, 2L)
+    expect_equal(sort(ld$x), c(0, 0, 2, 4, 6, 10))
+    expect_identical(unique(ld$fill), "black")
+    expect_identical(unique(ld$colour), "white")
+    # Arguments in ... replace the settings of the dots.
+    ld <- layer_data(swim(toy, "t", size = 3, color = "red"), 2L)
+    expect_identical(unique(ld$size), 3)
+    expect_identical(unique(ld$colour), "red")
+    expect_identical(unique(ld$shape), 21)
+})
+
+test_that("tiles are filled by a discrete or a numeric column", {
+    p <- swim(toy, "t")
+    # c: A; a: A, B, NA; b: A, B
+    expect_identical(tiles(p)$fill, c(.okabe_ito[c(1, 1, 2)], "grey50",
+        .okabe_ito[1:2]))
+    expect_identical(p$labels$fill, "state")
+    expect_null(p$scales$get_scales("colour"))
+
+    p <- swim(toy, "t", colour.by = "score")
+    expect_s3_class(p$scales$get_scales("fill"), "ScaleContinuous")
+    fill <- tiles(p)$fill
+    expect_identical(which(fill == "grey50"), 1L)
+    expect_length(unique(fill), 6L)
+
+    # Factor levels keep their order, also those not in use.
+    toy$state <- factor(toy$state, levels = c("C", "B", "A"))
+    expect_identical(tiles(swim(toy, "t"))$fill[1:3],
+        .okabe_ito[c(2, 2, 1)])
+})
+
+test_that("tiles work with Date and POSIXct times", {
+    day <- as.Date("2024-01-01")
+    toy$date <- day + toy$t
+    p <- swim(toy, "date", max.gap = 3)
+    expect_s3_class(layer_scales(p)$x, "ScaleContinuousDate")
+    expect_equal(tiles(p)$xmin - as.numeric(day), c(2.5, 0, 1, 4.5, 0, 8.5))
+    # max.gap is in hours, positions are in seconds.
+    start <- as.POSIXct("2024-01-01", tz = "UTC")
+    toy$hour <- start + toy$t * 3600
+    p <- swim(toy, "hour", max.gap = 3)
+    expect_s3_class(layer_scales(p)$x, "ScaleContinuousDatetime")
+    expect_equal((tiles(p)$xmax - as.numeric(start)) / 3600,
+        c(5.5, 1, 3.5, 6, 1.5, 10))
+})
+
+test_that("a single time gives tiles one unit wide", {
+    one <- toy[, toy$t == 0]
+    ld <- tiles(swim(one, "t"))
+    expect_equal(ld$xmin, c(-0.5, -0.5))
+    expect_equal(ld$xmax, c(0.5, 0.5))
+    # One subject.
+    ld <- tiles(swim(toy[, toy$id == "a"], "t"))
+    expect_equal(ld$xmax, c(1, 4, 6))
+})
+
+# a misses v3; b leaves after v3.
+visits <- SummarizedExperiment(
+    assays = list(counts = matrix(1, 1L, 6L)),
+    colData = DataFrame(id = rep(c("a", "b"), each = 3L),
+        visit = factor(paste0("v", c(1, 2, 4, 1, 2, 3))),
+        state = c("A", "A", "B", "B", "B", "A")))
+
+test_that("visits fill their place and missed visits stay blank", {
+    for (gap in list(NULL, 5)) {
+        ld <- tiles(swim(visits, "visit", max.gap = gap))
+        a <- as.numeric(ld$y) == 2
+        expect_equal(as.numeric(ld$xmin[a]), c(0.5, 1.5, 3.5))
+        expect_equal(as.numeric(ld$xmax[a]), c(1.5, 2.5, 4.5))
+        expect_equal(as.numeric(ld$xmax[!a]), c(1.5, 2.5, 3.5))
+    }
+})
+
+test_that("missing samples are shown in the blank gaps", {
+    p <- swim(visits, "visit", missing = "show")
+    # The dashed line lies under the tiles.
+    expect_identical(geoms(p),
+        c("GeomSegment", "GeomTile", "GeomPoint", "GeomPoint"))
+    gap <- layer_data(p, 1L)
+    expect_equal(as.numeric(c(gap$x, gap$xend)), c(2, 4))
+    missed <- layer_data(p, 4L)
+    expect_equal(as.numeric(missed$x), c(3, 4))
+    expect_equal(as.numeric(missed$y), c(2, 1))
+
+    gap <- layer_data(swim(toy, "t", missing = "show", max.gap = 3), 1L)
+    expect_equal(sort(as.numeric(gap$x)), c(0, 2))
+    expect_equal(sort(as.numeric(gap$xend)), c(6, 10))
+
+    expect_message(p <- swim(toy, "t", missing = "drop", max.gap = 5),
+        "Removed 1 subjects")
+    # Without b, the median width is that of the bars of a, 3.
+    expect_equal(tiles(p)$xmax, c(5.5, 1, 4, 6))
+})
+
+test_that("events stay visible on tiles", {
+    events <- data.frame(id = c("b", "a"), start = c(1, 3), end = c(5, NA),
+        label = c("drug", "visit"))
+    p <- swim(toy, "t", events = events)
+    # A grey band under the tiles, then a box and a marker over the dots,
+    # each on a white edge.
+    expect_identical(geoms(p), c("GeomRect", "GeomTile", "GeomPoint",
+        "GeomRect", "GeomRect", "GeomPoint", "GeomPoint"))
+    expect_identical(layer_data(p, 1L)$fill, "grey50")
+    box <- layer_data(p, 5L)
+    expect_equal(as.numeric(box[c("xmin", "xmax", "ymin", "ymax")]),
+        c(1, 5, 2.6, 3.4))
+    expect_true(is.na(box$fill))
+    expect_identical(c(layer_data(p, 4L)$colour, box$colour),
+        c("white", "black"))
+    marker <- layer_data(p, 7L)
+    expect_equal(as.numeric(c(marker$x, marker$y)), c(3, 2.3))
+    # The fill still belongs to colour.by, and the events have one legend.
+    expect_identical(tiles(p)$fill, tiles(swim(toy, "t"))$fill)
+    guides <- ggplot_build(p)$plot$guides$params
+    expect_setequal(vapply(guides, function(g) g$title, character(1)),
+        c("state", "event"))
+
+    # Events of all subjects, with a numeric fill and without labels.
+    p <- swim(toy, "t", colour.by = "score", events = events[2:3])
+    expect_identical(geoms(p)[4:7],
+        c("GeomRect", "GeomRect", "GeomVline", "GeomVline"))
+    expect_equal(layer_data(p, 5L)$ymax, Inf)
+    expect_equal(layer_data(p, 7L)$xintercept, 3)
+    expect_null(p$scales$get_scales("linetype"))
+
+    # Two events have two line types or two shapes.
+    events$end <- NULL
+    p <- swim(toy, "t", events = events)
+    expect_length(unique(layer_data(p, 4L)$shape), 2L)
+    p <- swim(toy, "t", events = events[-1L])
+    expect_length(unique(layer_data(p, 4L)$linetype), 2L)
+    # An event without a label is still drawn.
+    events$label[1L] <- NA
+    p <- swim(toy, "t", events = events[-1L])
+    expect_identical(as.character(layer_data(p, 4L)$linetype),
+        c("solid", "solid"))
+    events$label <- NA
+    expect_identical(unique(layer_data(swim(toy, "t", events = events),
+        4L)$shape), 25)
+})
+
+test_that("tiles can be split into panels", {
+    p <- swim(toy, "t") + facet_wrap(vars(arm))
+    expect_equal(as.vector(table(tiles(p)$PANEL)), c(3, 3))
+})
+
+test_that("layout is checked and lanes stay the default", {
+    expect_error(plotSwimmer(toy, "t", "id", layout = "tile"),
+        "layout = 'tile' requires 'colour.by'")
+    expect_error(swim(toy, "t", layout = "bar"), "should be one of")
+    lane <- suppressWarnings(plotSwimmer(toy, "t", "id",
+        colour.by = "state"))
+    expect_identical(geoms(lane), c("GeomLine", "GeomPoint"))
+    expect_identical(lane$labels$colour, "state")
+
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        list(e = SummarizedExperiment(matrix(1, 1L, 2L,
+            dimnames = list("f", c("p1", "p2"))))),
+        colData = DataFrame(id = "s", t = 1:2, row.names = c("p1", "p2")))
+    expect_error(plotSwimmer(mae, "t", "id", layout = "tile"),
+        "'layout' is not available")
+})
