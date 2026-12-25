@@ -218,7 +218,8 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
             df <- cbind(df, .swimmer_tiles(df[[time.col]], df[[group]],
                 max.gap))
         }
-        .plot_swimmer(df, time.col, group, colour.by, missing,
+        # Named, so that colour in ... does not match colour.by.
+        .plot_swimmer(df, time.col, group, colour.by = colour.by, missing,
             if (missing == "show") missed, events, layout, ...)
     }
 )
@@ -335,15 +336,23 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         p <- p + scale_x_discrete(drop = FALSE)
     }
     p <- p + scale_y_discrete(guide = guide_axis(check.overlap = TRUE)) +
-        .scale_by(df, colour.by, if (tile) "fill" else "colour")
-    if (!tile) {
-        # Event fills are categorical whatever colour.by is.
-        p <- p + .scale_categorical("fill")
-    }
+        if (tile) .scale_tiles(df, colour.by) else
+            # Event fills are categorical whatever colour.by is.
+            list(.scale_by(df, colour.by, "colour"),
+                .scale_categorical("fill"))
     p + .theme_tempoPlot() + if (tile && "label" %in% names(events)) {
         # Side by side, the two legends are wider than a narrow plot.
         theme(legend.box = "vertical", legend.spacing.y = unit(0, "pt"))
     }
+}
+
+# Fill scale of the tiles, whose legend comes before that of the events.
+#' @importFrom ggplot2 guide_colourbar
+.scale_tiles <- function(df, colour.by) {
+    v <- df[[colour.by]]
+    bar <- is.numeric(v) || inherits(v, c("Date", "POSIXct", "difftime"))
+    .scale_by(df, colour.by, "fill", guide = if (bar)
+        guide_colourbar(order = 1) else .guide_names(order = 1))
 }
 
 # Events in black on a white edge, visible on every fill: boxes for bands,
@@ -397,18 +406,17 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
                 linetype = if (labelled) .data$label), data = markers,
                 colour = "black", linewidth = 0.4)))
     }
-    # The same limits give both scales one common legend. It comes after that
-    # of colour.by, whose order of 0 counts as 99.
+    # The same limits give both scales one common legend.
     if (labelled && (!is.null(bands) || !on.rows)) {
         res <- c(res, list(labs(linetype = "event"),
             scale_linetype_discrete(limits = labels, na.value = "solid",
-                guide = .guide_names(order = 100))))
+                guide = .guide_names())))
     }
     if (labelled && on.rows) {
         res <- c(res, list(labs(shape = "event"),
             scale_shape_manual(limits = labels, na.value = 25,
                 values = c(25, 23, 22, 24, 8, 4, 3, 7, 9, 10, 12, 13, 14, 11),
-                guide = .guide_names(order = 100))))
+                guide = .guide_names())))
     }
     res
 }

@@ -81,6 +81,10 @@ test_that("tiles are filled by a discrete or a numeric column", {
     fill <- tiles(p)$fill
     expect_identical(which(fill == "grey50"), 1L)
     expect_length(unique(fill), 6L)
+    # Dates have a colour bar as well.
+    toy$day <- as.Date("2024-01-01") + toy$score
+    p <- swim(toy, "t", colour.by = "day")
+    expect_identical(tiles(p)$fill, fill)
 
     # Factor levels keep their order, also those not in use.
     toy$state <- factor(toy$state, levels = c("C", "B", "A"))
@@ -172,9 +176,14 @@ test_that("events stay visible on tiles", {
     expect_equal(as.numeric(c(marker$x, marker$y)), c(3, 2.3))
     # The fill still belongs to colour.by, and the events have one legend.
     expect_identical(tiles(p)$fill, tiles(swim(toy, "t"))$fill)
-    guides <- ggplot_build(p)$plot$guides$params
-    expect_setequal(vapply(guides, function(g) g$title, character(1)),
-        c("state", "event"))
+    # The legend of colour.by is the first.
+    legends <- function(p) {
+        unname(vapply(ggplot_build(p)$plot$guides$params,
+            function(g) g$title, character(1)))
+    }
+    expect_identical(legends(p), c("state", "event"))
+    expect_identical(legends(swim(toy, "t", colour.by = "score",
+        events = events[-1L])), c("score", "event"))
 
     # Events of all subjects, with a numeric fill and without labels.
     p <- swim(toy, "t", colour.by = "score", events = events[2:3])
@@ -218,6 +227,8 @@ test_that("layout is checked and lanes stay the default", {
         colour.by = "state"))
     expect_identical(geoms(lane), c("GeomLine", "GeomPoint"))
     expect_identical(lane$labels$colour, "state")
+    lane <- swim(toy, "t", layout = "lane", colour = "red")
+    expect_identical(unique(layer_data(lane, 2L)$colour), "red")
 
     mae <- MultiAssayExperiment::MultiAssayExperiment(
         list(e = SummarizedExperiment(matrix(1, 1L, 2L,
