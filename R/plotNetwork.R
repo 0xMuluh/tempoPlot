@@ -328,7 +328,7 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
             size = .text_size(), seed = 1,
             max.overlaps = Inf, max.iter = 1e5, box.padding = 0.15,
             bg.colour = "white", bg.r = 0.15,
-            segment.colour = "grey50",
+            segment.colour = "grey50", segment.size = 0.3 * k,
             min.segment.length = unit(1.5 * k, "mm"))
     }
     # Room for node names at the edges of the panels.
@@ -387,13 +387,13 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     width <- diff(room$x)
     ratio <- width / diff(room$y)
     names$.size <- .repel_size(pos$.radius, ratio)
-    lines <- lapply(pos$.node, strwrap, width = 24L)
+    lines <- lapply(pos$.node, strwrap, width = 23L)
     names$.label <- vapply(lines, paste, character(1L), collapse = "\n")
     # A name at the side starts further away by about half its width.
     half <- 0.0045 * vapply(lines, function(l) max(nchar(l), 0L), 1)
-    side <- .free_side(pos$.node, df, curvature)
-    names$.dx <- width * (0.05 * cos(side) + half * sign(round(cos(side), 1)))
-    names$.dy <- width * 0.05 * sin(side)
+    start <- .name_starts(pos, df, curvature, 0.04 * width, half * width)
+    names$.dx <- start[, 1L]
+    names$.dy <- start[, 2L]
     if (nrow(df) > 40L) {
         return(names)
     }
@@ -416,22 +416,42 @@ setMethod("plotNetwork", signature = c(x = "SummarizedExperiment"),
     mm / (14.4 / .pt / 13 * ratio)
 }
 
-# Direction from each node in which its name has the most room between the
-# arrows of df: below or above the node if no arrow is within 60 degrees,
-# else the side or corner furthest from an arrow. Arrows leave and arrive
-# turned as in .GeomArrow.
-.free_side <- function(nodes, df, curvature) {
+# Moves (x, y) of the names from the nodes at pos to a side with room between
+# the arrows of df: one without an arrow within 60 degrees or, if there is
+# none, the one furthest from an arrow. The nodes with the least room are
+# first; of several sides, a name takes the one furthest from the other nodes
+# and the names before it. gap is the distance from the node and half that
+# from the middle of a name to its side.
+.name_starts <- function(pos, df, curvature, gap, half) {
+    # Arrows leave and arrive turned as in .GeomArrow.
     along <- atan2(df$.yend - df$.y, df$.xend - df$.x)
     turn <- 2 * atan(curvature)
     at <- c(df$from, df$to)
     angle <- c(along - turn, along + turn + pi)
     side <- c(-2, 2, 0, 4, 1, 3, -1, -3) * pi / 4
-    vapply(nodes, function(node) {
-        free <- vapply(side, function(s) {
+    free <- do.call(rbind, lapply(pos$.node, function(node) {
+        vapply(side, function(s) {
             min(pi / 3, acos(cos(s - angle[at == node])))
         }, numeric(1L))
-        side[which.max(free)]
-    }, numeric(1L), USE.NAMES = FALSE)
+    }))
+    move <- matrix(0, nrow(pos), 2L)
+    x <- pos$.x
+    y <- pos$.y
+    for (i in order(apply(free, 1L, max))) {
+        best <- side[free[i, ] > max(free[i, ]) - 1e-8]
+        dx <- gap * cos(best) + half[i] * sign(round(cos(best), 1L))
+        dy <- gap * sin(best)
+        # Names are wider than high.
+        space <- vapply(seq_along(best), function(j) {
+            min(pmax(abs(pos$.x[i] + dx[j] - x[-i]),
+                2.5 * abs(pos$.y[i] + dy[j] - y[-i])))
+        }, numeric(1L))
+        j <- which.max(space)
+        move[i, ] <- c(dx[j], dy[j])
+        x <- c(x, pos$.x[i] + dx[j])
+        y <- c(y, pos$.y[i] + dy[j])
+    }
+    move
 }
 
 # Points along the curved arrows of df, at most step apart.

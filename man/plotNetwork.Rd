@@ -87,7 +87,8 @@ equal to \code{to}), such as staying in a state, are drawn as rings
 around their node, as wide as an edge of the same weight. Node names are
 drawn for up to 40 nodes. Where there is room, they keep off the nodes
 and, with up to 40 directed edges, off the arrows; a grey line joins a
-name that is moved away to its node.
+name that is moved away to its node. A directed network is turned so that
+it is widest from left to right, and its long names have several lines.
 
 The matrix shows interaction strengths, such as those of a generalised
 Lotka-Volterra model (Bucci et al. 2016, Fig. 4a,
