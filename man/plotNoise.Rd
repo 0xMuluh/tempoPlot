@@ -74,9 +74,11 @@ slope towards white noise.
 Short series do not determine the slope: a feature with fewer than ten
 non-missing samples in a subject, or with the same value in all of
 them, has no colour there and is left out with a message, and series
-of fewer than 50 samples give a warning. The spectrum of a random walk
-has a slope of -2 at low frequencies only and flattens towards half the
-sampling rate, so random walks are often classed pink instead of brown.
+of fewer than 50 samples give a warning: of white-noise series of ten
+samples, about one in ten is classed brown or black. The spectrum of a
+random walk has a slope of -2 at low frequencies only and flattens
+towards half the sampling rate, so random walks are often classed pink
+instead of brown.
 
 White noise is drawn light grey. The plot data hold the slope, colour
 and number of samples of each feature.

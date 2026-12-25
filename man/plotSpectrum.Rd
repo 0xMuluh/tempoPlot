@@ -46,7 +46,9 @@ retrieve \code{y} from when \code{y} is a feature name.
 \item{fit}{\code{Character scalar}. Draws no fit (\code{"none"}) or a
 straight line on log-log axes (\code{"power"}) for each subject; the
 subtitle gives its slope, or the median and range of the slopes of
-more than six subjects. (Default: \code{"none"})}
+more than six subjects. With a fit the spectra are drawn pale, with
+\code{alpha = 0.3} unless \code{alpha} is given.
+(Default: \code{"none"})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -63,10 +65,11 @@ rhythms.
 \details{
 Frequencies are in cycles per \code{time.col} unit (per day for
 \code{Date}, per hour for \code{POSIXct} times), from one cycle over
-the series to half the median sampling rate. A linear trend is removed
-first, and the first and last tenth of the samples are tapered with a
-cosine bell, as \code{\link[stats:spectrum]{spectrum}} does by default;
-the taper reduces the leakage of power from low to high frequencies.
+the series to just below half the median sampling rate. A linear trend
+is removed first, and the first and last tenth of the samples are
+tapered with a cosine bell, as
+\code{\link[stats:spectrum]{spectrum}} does by default; the taper
+reduces the leakage of power from low to high frequencies.
 Series of fewer than ten samples are not tapered. The power is
 normalised by the variance of the series. The periodogram allows
 uneven sampling; for even sampling it equals the classical
@@ -79,8 +82,8 @@ noise (Faust et al. 2018, doi:10.1186/s40168-018-0496-2).
 \code{\link{plotNoise}} classifies the features of each subject by
 this slope.
 
-The colour legend is shown for up to six subjects; with more, the
-colours cannot identify subjects and the legend is dropped.
+The colour legend is shown for up to six subjects; with more it is
+dropped, which leaves its space to the panel.
 }
 \examples{
 # Acetate in three bioreactors fasted once a day: two peaks on either
@@ -106,6 +109,15 @@ tse <- mia::transformAssay(tse, method = "relabundance")
 plotSpectrum(tse, y = mia::getTop(tse, top = 1), time.col = "Time.hr",
     group = "Vessel", assay.type = "relabundance", fit = "power") +
     ggplot2::labs(x = "frequency (cycles per hour)", colour = "vessel")
+
+# Microbial load of 20 women sampled about daily for six weeks: with
+# more than six subjects the subtitle summarises the slopes
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20[, !is.na(temporalMicrobiome20$day)]
+plotSpectrum(tse, y = "cell_count_per_gram", time.col = "day",
+    group = "person_id", fit = "power") +
+    ggplot2::labs(x = "frequency (cycles per day)",
+        y = "power of the cell count")
 }
 \references{
 Lomb NR (1976). Least-squares frequency analysis of unequally spaced
