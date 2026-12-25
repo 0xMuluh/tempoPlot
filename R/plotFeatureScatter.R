@@ -76,11 +76,13 @@
 #' The mean and the variance have log10 axes. Features with a value of zero
 #' at one time, such as those not detected then, are in the grey margin
 #' marked 0: at the left those absent at the first time, at the bottom those
-#' absent at the second. A message gives the number of features that are
-#' zero at both times, which are not drawn. The other statistics, and the
-#' mean of an assay with negative values such as log ratios, have linear axes
-#' without a margin. The coefficient of variation is not defined for a
-#' feature that is absent at one time; a message gives the number left out.
+#' absent at the second. The other statistics, and the mean of an assay with
+#' negative values such as log ratios, have linear axes without a margin.
+#' Many features can have the same occupancy, so its points are sized by
+#' their number. A message gives the number of features that are not drawn:
+#' those whose mean, variance or occupancy is zero at both times, and those
+#' whose statistic is not defined at one of them, such as the coefficient of
+#' variation of a feature that is absent.
 #'
 #' Features that are extreme at the first time move towards the mean at the
 #' second time by chance alone (regression to the mean). Abundant features
@@ -136,12 +138,16 @@
 #' plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
 #'     time.point = c("T0", "T1"), time.col = "visit", group = "subject_id")
 #'
-#' # Share of the subjects with each species, by type of the disease
-#' plotFeatureScatter(tse, x.stat = "occupancy",
-#'     assay.type = "relabundance", group.by = "disease_subtype",
-#'     time.point = c("T0", "T1"), time.col = "visit",
-#'     group = "subject_id") +
+#' # The same within each type of the disease
+#' plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
+#'     time.point = c("T0", "T1"), time.col = "visit", group = "subject_id",
+#'     group.by = "disease_subtype") +
 #'     ggplot2::labs(colour = "Disease")
+#'
+#' # Share of the subjects with each species
+#' plotFeatureScatter(tse, x.stat = "occupancy",
+#'     assay.type = "relabundance", time.point = c("T0", "T1"),
+#'     time.col = "visit", group = "subject_id")
 NULL
 
 #' @rdname plotFeatureScatter
@@ -477,9 +483,9 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
     }
     points <- left.out(!is.finite(points$.x) | !is.finite(points$.y),
         paste0("whose ", stat, " cannot be computed at both times"))
-    if (log) {
+    if (log || stat == "occupancy") {
         points <- left.out(points$.x == 0 & points$.y == 0,
-            paste0("with a ", stat, " of zero at both times"))
+            paste0("whose ", stat, " is zero at both times"))
     }
     if (NROW(points) == 0L) {
         stop("No feature has a ", stat, " to draw at both values of ",
@@ -526,7 +532,7 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
 # the second time (.y); n is the number of samples per time (rows) and group
 # (columns); titles are the axis titles.
 #' @importFrom ggplot2 ggplot aes .data annotate geom_abline geom_point labs
-#'   coord_equal scale_x_log10 scale_y_log10 waiver
+#'   coord_equal scale_size scale_x_log10 scale_y_log10 waiver
 #' @importFrom utils modifyList
 .plot_feature_scatter_times <- function(points, stat, log, titles, n,
         group.by, label, ...) {
@@ -550,10 +556,18 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
             xmax = c(axis$edge, lim[2L]), ymin = lim[c(1L, 1L)],
             ymax = c(lim[2L], axis$edge), fill = "grey90")
     }
+    # Shares of few subjects are often equal: one point for each place, sized
+    # by its number of features.
+    defaults <- c(list(alpha = 0.5), if (stat == "occupancy")
+        list(stat = "sum"))
     p <- p + geom_abline(slope = 1, intercept = 0, linetype = "dashed",
             colour = "grey40") +
-        do.call(geom_point, modifyList(list(alpha = 0.5), list(...))) +
+        do.call(geom_point, modifyList(defaults, list(...))) +
         .feature_labels(points, label)
+    if (stat == "occupancy") {
+        p <- p + scale_size(range = c(0.4, 1.6) * .text_size(),
+            breaks = .whole_breaks) + labs(size = "features")
+    }
     if (log) {
         p <- p + scale_x_log10(breaks = axis$breaks, labels = axis$labels) +
             scale_y_log10(breaks = axis$breaks, labels = axis$labels)

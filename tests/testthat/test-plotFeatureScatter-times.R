@@ -31,7 +31,8 @@ test_that("two times: arguments are checked", {
     expect_error(scatter(x.stat = "median"), "'x.stat' must be one of mean")
     scored <- toy
     rowData(scored)$score <- 1:4
-    expect_error(scatter(scored, x.stat = "score"), "'x.stat' must be one of mean")
+    expect_error(scatter(scored, x.stat = "score"),
+        "'x.stat' must be one of mean")
     expect_error(scatter(y.stat = "variance"), "leave out 'y.stat'")
     expect_error(scatter(fit = "power"), "'fit' must be \"none\"")
     expect_error(scatter(time.col = NULL), "'time.col'")
@@ -66,13 +67,13 @@ test_that("two times: group keeps the subjects sampled at both", {
         "Left out 1 of 3 subjects")
     expect_message(suppressWarnings(plotFeatureScatter(toy, "mean",
         time.point = c(1, 2), time.col = "t", group = "id")),
-        "Left out 1 features with a mean of zero at both times.")
+        "Left out 1 features whose mean is zero at both times.")
     # The order of time.point decides the axes, not the time.
     q <- scatter(group = "id", time.point = c(2, 1))
     expect_equal(q$data$.x, p$data$.y)
     expect_equal(q$data$.y, p$data$.x)
     # Samples at other times change nothing.
-    more <- cbind(toy, toy[, 1:2])
+    more <- toy[, c(1:5, 1:2)]
     colnames(more) <- paste0("c", 1:7)
     more$t[6:7] <- 3:4
     expect_equal(scatter(more, group = "id")$data, p$data)
@@ -142,10 +143,11 @@ test_that("two times: breaks of log axes", {
 
 test_that("two times: occupancy, variance and cv", {
     p <- scatter(x.stat = "occupancy", group = "id")
-    # Shares of two subjects; the feature absent at both times is drawn.
-    expect_equal(p$data$.x, c(1, 0, 0.5, 0))
-    expect_equal(p$data$.y, c(1, 0.5, 0, 0))
-    expect_equal(points_of(p)$x, p$data$.x)
+    # Shares of two subjects; d is absent at both times.
+    expect_identical(p$data$.feature, c("a", "b", "c"))
+    expect_equal(p$data$.x, c(1, 0, 0.5))
+    expect_equal(p$data$.y, c(1, 0.5, 0))
+    expect_setequal(points_of(p)$x, p$data$.x)
     expect_equal(axis_of(p)$continuous_range, c(-0.05, 1.05))
     p <- scatter(x.stat = "variance", group = "id")
     expect_equal(p$data$.x, c(2, 0, 32))
@@ -164,6 +166,20 @@ test_that("two times: occupancy, variance and cv", {
     expect_equal(p$data$.y, c(10, 4, 0))
     expect_error(scatter(one, x.stat = "variance", group = "id"),
         "No feature has a variance")
+})
+
+test_that("two times: equal occupancies are one point sized by number", {
+    tie <- toy[c("a", "a", "a", "b"), ]
+    rownames(tie) <- letters[1:4]
+    p <- scatter(tie, x.stat = "occupancy", group = "id")
+    ld <- points_of(p)
+    ld <- ld[order(ld$x), ]
+    expect_equal(ld$x, c(0, 1))
+    expect_equal(ld$n, c(1, 3))
+    expect_true(ld$size[1L] < ld$size[2L])
+    expect_identical(p$labels$size, "features")
+    p <- scatter(tie, x.stat = "occupancy", group = "id", size = 2)
+    expect_identical(unique(points_of(p)$size), 2)
 })
 
 test_that("two times: missing values and log ratios", {
