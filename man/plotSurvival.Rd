@@ -19,6 +19,9 @@ plotSurvival(x, ...)
   detection = 0,
   state.col = NULL,
   event.col = NULL,
+  end = NULL,
+  tolerance = 0,
+  risk.table = FALSE,
   ...
 )
 
@@ -39,12 +42,11 @@ object.}
 \code{colData(x)} that identifies subjects.}
 
 \item{event}{\code{Character scalar}. The event: the last sample of a
-subject is before the latest sampling time in \code{x}
-(\code{"dropout"}); \code{feature} is present after being absent at
-the first sample (\code{"arrival"}) or absent after being present
-(\code{"loss"}); \code{state.col} differs from the first sample
-(\code{"state.exit"}); or \code{event.col} is \code{TRUE}
-(\code{"outcome"}). (Default: \code{"dropout"})}
+subject is before \code{end} (\code{"dropout"}); \code{feature} is
+present after being absent at the first sample (\code{"arrival"}) or
+absent after being present (\code{"loss"}); \code{state.col} differs
+from the first sample (\code{"state.exit"}); or \code{event.col} is
+\code{TRUE} (\code{"outcome"}). (Default: \code{"dropout"})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the subjects into curves, taken from
@@ -65,9 +67,23 @@ its value in \code{assay.type} is above \code{detection}.
 \code{colData(x)} with the state of each sample, for
 \code{event = "state.exit"}. (Default: \code{NULL})}
 
-\item{event.col}{\code{Character scalar}. Specifies the logical column
-from \code{colData(x)} that marks the samples where the outcome has
-occurred, for \code{event = "outcome"}. (Default: \code{NULL})}
+\item{event.col}{\code{Character scalar}. Specifies the column from
+\code{colData(x)}, logical or of 0 and 1, that marks the samples where
+the outcome has occurred, for \code{event = "outcome"}.
+(Default: \code{NULL})}
+
+\item{end}{The planned end of sampling, for \code{event = "dropout"}: one
+time of the type of \code{time.col}, or the name of a column from
+\code{colData(x)} with such a time for each subject. If \code{NULL},
+the latest time in \code{x}. (Default: \code{NULL})}
+
+\item{tolerance}{\code{Numeric scalar}. For \code{event = "dropout"}, how
+long before \code{end} the last sample of a subject may be without
+counting as dropout, in \code{time.col} units. (Default: \code{0})}
+
+\item{risk.table}{\code{Logical scalar}. Should the number of subjects at
+risk be written below the curves, at the breaks of the time axis?
+(Default: \code{FALSE})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -88,21 +104,33 @@ is the 95\\% confidence interval of the Kaplan-Meier estimate. Events
 are only seen at sampling times, so the event time is the first sample
 at which the event is observed, an upper bound of the true time.
 
-A subject drops out when its last sample precedes the last sampling
-time of the study, the latest time in \code{x}. A subject that joins
-late and is sampled until the end is not a dropout. For
-\code{"arrival"} and \code{"loss"}, only subjects without and with the
-feature at their first sample are at risk. Times are in \code{time.col}
-units: days for \code{Date}, hours for \code{POSIXct} times and visit
-steps for visits.
+A subject drops out when its last sample is more than \code{tolerance}
+before \code{end}. A subject that joins late and is sampled until the end
+is not a dropout. Without \code{end}, the latest time in \code{x} is the
+end for every subject. This suits visits; with dates or other continuous
+times, few subjects have a sample at exactly that time and nearly all
+others count as dropouts, so a message gives their number.
+
+For \code{"arrival"} and \code{"loss"}, only subjects without and with
+the feature at their first sample are at risk. The number at risk at a
+time counts the subjects whose event or last sample is not before it.
+Times are in \code{time.col} units: days for \code{Date}, hours for
+\code{POSIXct} times and visit steps for visits.
 }
 \examples{
-# Time until the dominant genus changes, by sex
+# Time until the dominant genus changes, by sex, with the subjects at risk
 data("hitchip1006", package = "miaTime")
 tse <- mia::addDominant(hitchip1006, name = "dominant")
 tse <- tse[, tse$subject \%in\% names(which(table(tse$subject) >= 2))]
 plotSurvival(tse, time.col = "time", group = "subject",
-    event = "state.exit", state.col = "dominant", group.by = "sex")
+    event = "state.exit", state.col = "dominant", group.by = "sex",
+    risk.table = TRUE) +
+    ggplot2::labs(x = "Time from the first sample")
+
+# Dropout from a study of five visits
+tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
+plotSurvival(tse, time.col = "visit", group = "subject") +
+    ggplot2::labs(x = "Visits after the first")
 }
 \references{
 Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete
