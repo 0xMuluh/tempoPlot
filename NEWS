@@ -1,3 +1,13 @@
+Changes in version 0.99.76 (2026-12-25)
++ plotHorizon default figures changed: darker bands lie on top below the
+  centre too, bands follow the line between samples, so that red and blue
+  no longer overlap, and the legend is in one row with a title that names
+  the centre
++ plotHorizon changed: the band height comes from the 95% quantile of the
+  deviations that are not zero, instead of the largest deviation; larger
+  ones are cut off at the darkest band
++ plotHorizon warns when group.by is given without level = "group"
+
 Changes in version 0.99.75 (2026-12-25)
 + plotSurvival: end and tolerance set when a subject counts as a dropout;
   without end, a message gives the number of dropouts for continuous
