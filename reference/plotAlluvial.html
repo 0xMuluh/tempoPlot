@@ -9,7 +9,7 @@ point as stacked strata and the subjects moving between states as flows."></head
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.79</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.80</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -116,7 +116,8 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Requires the ggalluvial package. Subjects that follow the same states
-through all time points form one flow.</p>
+through all time points form one flow. The state <code>"Other"</code> comes
+after the named states and before <code>"missing"</code>; both are grey.</p>
     </div>
 
     <div class="section level2">
@@ -129,7 +130,8 @@ through all time points form one flow.</p>
 <span class="r-in"><span>    <span class="va">tse</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">subject</span><span class="op">)</span> <span class="op">&gt;=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">visit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">visit</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotAlluvial</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"dominant"</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Sample"</span>, y <span class="op">=</span> <span class="st">"Subjects"</span>, fill <span class="op">=</span> <span class="st">"Dominant genus"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotAlluvial-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

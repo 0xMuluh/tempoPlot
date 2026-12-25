@@ -85,8 +85,9 @@ plotOrigin(x, ..., experiment = 1L)
   time of an event for each linked subject, such as the transplant, in
   the units of `time.col`. The samples of a subject at or before its
   event are its own reference, and time is drawn relative to the event.
-  If `NULL`, subjects have no reference, and features are from the
-  partner or new. Not available for visits. (Default: `NULL`)
+  Subjects without such a sample are left out with a message. If `NULL`,
+  subjects have no reference, and features are from the partner or new.
+  Not available for visits. (Default: `NULL`)
 
 - layout:
 
@@ -102,15 +103,19 @@ plotOrigin(x, ..., experiment = 1L)
 - group.by:
 
   `Character scalar`. Specifies the column from `colData(x)` that groups
-  subjects when `level = "group"`. If `NULL`, all subjects form one
-  group. (Default: `NULL`)
+  subjects when `level = "group"`; it is not used, with a warning, when
+  `level = "subject"`. If `NULL`, all subjects form one group. (Default:
+  `NULL`)
 
 - max.gap:
 
   `Numeric scalar`. Breaks areas where consecutive times of a panel are
-  further apart than this, in `time.col` units. For visits, `NULL`
-  breaks them at visits without a sample; otherwise `NULL` never breaks
-  them. (Default: `NULL`)
+  further apart than this, in `time.col` units, and leaves such gaps
+  blank between bars, which reach halfway to the neighbouring samples as
+  in
+  [`plotComposition`](https://0xmuluh.github.io/tempoPlot/reference/plotComposition.md).
+  For visits, `NULL` breaks areas at visits without a sample; otherwise
+  `NULL` never breaks them. (Default: `NULL`)
 
 - experiment:
 
@@ -128,8 +133,11 @@ A feature of a sample is from the partner when it is present in any
 sample of the partner, and from the subject (`"own"`) when it is present
 in any reference sample of the subject; `"both"` when both hold, and
 `"new"` when neither does. All samples of the partner count, whatever
-their time; subset `x` to restrict them. Samples without present
-features are left out.
+their time; subset `x` to restrict them. Missing values count as absent.
+Samples without present features are left out.
+
+The shares depend on `detection`: at a value that nearly all features
+exceed, any two subjects share nearly all of them.
 
 Strain sharing is computed from strain profiles upstream; with a strain
 assay, the plot shows the origin of strains, as in Aggarwala et al.
@@ -159,15 +167,19 @@ half <- seq_len(length(subjects) %/% 2)
 partner <- setNames(subjects[half], subjects[-half][half])
 tse$partner <- unname(partner[as.character(tse$subject)])
 
-# Mean shares of features from the partner at each visit, by sex
+# Mean shares of features from the partner at each visit, by sex. A
+# genus is present above a signal of 10, since most signals are above 0
 plotOrigin(tse, time.col = "visit", group = "subject",
-    partner.col = "partner", level = "group", group.by = "sex")
+    partner.col = "partner", detection = 10, level = "group",
+    group.by = "sex") +
+    ggplot2::labs(x = "Visit", fill = "Origin")
 
 
 # Each subject's first visit as its reference, as areas
 tse$visit.number <- as.integer(tse$visit)
 tse$first <- 1L
 plotOrigin(tse, time.col = "visit.number", group = "subject",
-    partner.col = "partner", align.to = "first", layout = "area",
-    level = "group", group.by = "sex")
+    partner.col = "partner", detection = 10, align.to = "first",
+    layout = "area", level = "group", group.by = "sex") +
+    ggplot2::labs(x = "Visits since the first", fill = "Origin")
 ```

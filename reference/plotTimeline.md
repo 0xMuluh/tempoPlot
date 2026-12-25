@@ -76,7 +76,10 @@ plotTimeline(x, ..., experiment = 1L)
 
   `Character scalar`. Specifies the column from `colData(x)` that
   contains the state of each sample, such as a community type, drawn as
-  a strip of tiles. (Default: `NULL`)
+  a strip of tiles that reach halfway to the neighbouring samples.
+  States that are features of `x`, such as the dominant taxon, have the
+  colours of the composition, those not drawn there the grey of "Other".
+  (Default: `NULL`)
 
 - events:
 
@@ -84,16 +87,16 @@ plotTimeline(x, ..., experiment = 1L)
   with columns `start`, and optionally `end`, `label` and the `group`
   column. `start` and `end` have the type of `time.col`; for visits,
   they are visit levels. Events with an `end` are drawn as bands, the
-  others as vertical lines; `label` sets their fill or line type. Events
-  with a `group` column are drawn for their subject only. (Default:
-  `NULL`)
+  others as vertical lines, with their `label` beside them. Events with
+  a `group` column are drawn for their subject only. (Default: `NULL`)
 
 - max.gap:
 
   `Numeric scalar`. Breaks lines, and areas of the composition, where
-  consecutive samples are further apart than this, in `time.col` units.
-  For visits, `NULL` breaks them at visits without a sample; otherwise
-  `NULL` never breaks them. (Default: `NULL`)
+  consecutive samples are further apart than this, in `time.col` units,
+  and leaves such gaps blank between bars and states. For visits, `NULL`
+  breaks them at visits without a sample; otherwise `NULL` never breaks
+  them. (Default: `NULL`)
 
 - experiment:
 
@@ -141,8 +144,13 @@ data("temporalMicrobiome20", package = "miaTime")
 tse <- temporalMicrobiome20
 # Samples without a profile have the enterotype "NA"
 tse <- tse[, tse$enterotype != "NA"]
-plotTimeline(tse, time.col = "day", group = "person_id", subject = 820,
-    y = "cell_count_per_gram", state.col = "enterotype", top = 6)
+p <- plotTimeline(tse, time.col = "day", group = "person_id",
+    subject = 820, y = "cell_count_per_gram", state.col = "enterotype",
+    top = 6, max.gap = 1)
+p[[1]] <- p[[1]] + ggplot2::labs(fill = "Genus")
+p[[2]] <- p[[2]] + ggplot2::labs(y = "Cells per gram")
+p[[3]] <- p[[3]] + ggplot2::labs(fill = "Enterotype")
+p & ggplot2::labs(x = "Day")
 
 
 # A bioreactor of a defined community: species, butyrate, the dominant
@@ -153,7 +161,9 @@ events <- data.frame(
     start = c(0, 152, 432),
     end = c(24, NA, 436),
     label = c("batch", "Blautia added", "double dilution rate"))
-plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
+p <- plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
     subject = "Bioreactor A", y = "Butyrate", state.col = "dominant",
     events = events, top = 8, layout = "area")
+p[[1]] <- p[[1]] + ggplot2::labs(fill = "Species")
+p & ggplot2::labs(x = "Time (h)")
 ```

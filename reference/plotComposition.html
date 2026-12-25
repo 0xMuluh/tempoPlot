@@ -11,7 +11,7 @@ subjects."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.79</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.80</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -136,16 +136,18 @@ group at each time (<code>"group"</code>). (Default: <code>"subject"</code>)</p>
 
 <dt id="arg-group-by">group.by<a class="anchor" aria-label="anchor" href="#arg-group-by"></a></dt>
 <dd><p><code>Character scalar</code>. Specifies the column from
-<code>colData(x)</code> that groups subjects when <code>level = "group"</code>. If
+<code>colData(x)</code> that groups subjects when <code>level = "group"</code>; it
+is not used, with a warning, when <code>level = "subject"</code>. If
 <code>NULL</code>, all subjects form one group. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-max-gap">max.gap<a class="anchor" aria-label="anchor" href="#arg-max-gap"></a></dt>
 <dd><p><code>Numeric scalar</code>. Breaks areas and streams where
 consecutive times of a panel are further apart than this, in
-<code>time.col</code> units. For visits, <code>NULL</code> breaks them at visits
-without a sample; otherwise <code>NULL</code> never breaks them. A time
-between two breaks draws no area; bars show it. (Default: <code>NULL</code>)</p></dd>
+<code>time.col</code> units, and leaves such gaps blank between bars. For
+visits, <code>NULL</code> breaks them at visits without a sample; otherwise
+<code>NULL</code> never breaks them. A time between two breaks draws no
+area; bars show it. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
@@ -158,6 +160,17 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>ggplot</code> object.</p>
     </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>At numeric, <code>Date</code> and <code>POSIXct</code> times, a bar reaches halfway
+to the neighbouring samples of its panel, at most <code>max.gap / 2</code>
+from its own time, so its width shows the spacing of the samples. With
+<code>width</code>, passed to <code>geom_col()</code>, all bars have that width and
+are centred on their times.</p>
+<p>Samples whose total is <code>NA</code>, or zero with
+<code>as.relative = TRUE</code>, have no composition and are left out with a
+message.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
@@ -165,7 +178,8 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"minimalgut"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">minimalgut</span></span></span>
 <span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>,</span></span>
-<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, top <span class="op">=</span> <span class="fl">8</span>, layout <span class="op">=</span> <span class="st">"area"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, top <span class="op">=</span> <span class="fl">8</span>, layout <span class="op">=</span> <span class="st">"area"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotComposition-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Biomass of each species, relative abundance times optical density,</span></span></span>
@@ -177,7 +191,8 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
 <span class="r-in"><span>    <span class="va">tse</span><span class="op">$</span><span class="va">OpticalDensity</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>,</span></span>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, assay.type <span class="op">=</span> <span class="st">"biomass"</span>, top <span class="op">=</span> <span class="fl">8</span>,</span></span>
-<span class="r-in"><span>    as.relative <span class="op">=</span> <span class="cn">FALSE</span>, layout <span class="op">=</span> <span class="st">"stream"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    as.relative <span class="op">=</span> <span class="cn">FALSE</span>, layout <span class="op">=</span> <span class="st">"stream"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Biomass"</span>, fill <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotComposition-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Phyla of five subjects over their visits</span></span></span>
@@ -188,13 +203,26 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">subject</span><span class="op">)</span> <span class="op">==</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">visit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/ave.html" class="external-link">ave</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">time</span>, <span class="va">tse</span><span class="op">$</span><span class="va">subject</span>, FUN <span class="op">=</span> <span class="va">rank</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/agglomerate-methods.html" class="external-link">agglomerateByRank</a></span><span class="op">(</span><span class="va">tse</span>, rank <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, fill <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotComposition-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Mean phylum composition by sex at each visit</span></span></span>
 <span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>,</span></span>
-<span class="r-in"><span>    level <span class="op">=</span> <span class="st">"group"</span>, group.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    level <span class="op">=</span> <span class="st">"group"</span>, group.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, fill <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotComposition-4.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Bars at the sampling times: with max.gap = 1, each bar covers its own</span></span></span>
+<span class="r-in"><span><span class="co"># day, and days without a sample stay blank</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"temporalMicrobiome20"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">temporalMicrobiome20</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">person_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"800"</span>, <span class="st">"820"</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"day"</span>, group <span class="op">=</span> <span class="st">"person_id"</span>,</span></span>
+<span class="r-in"><span>    max.gap <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, fill <span class="op">=</span> <span class="st">"Genus"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Removed 43 samples with a total of zero or NA.</span>
+<span class="r-plt img"><img src="plotComposition-5.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
