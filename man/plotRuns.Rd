@@ -102,7 +102,7 @@ longest run are not drawn.
 Runs of a state give the durations of its episodes, as the dysbiotic
 episodes and the intervals between them of Lloyd-Price et al. (2019).
 
-The runs of one subject are not independent, so the 95\\% confidence band
+The runs of one subject are not independent, so the 95\% confidence band
 uses the robust variance of \code{\link[survival]{survfit}} clustered by
 subject; no band is drawn for a curve with fewer than five subjects. The
 strips give the number of runs in each panel.

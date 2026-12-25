@@ -100,7 +100,7 @@ feature, leaving the first state, or a clinical outcome.
 \details{
 Follow-up starts at the first sample of each subject. A subject without
 the event is censored at its last sample, marked with a cross. The band
-is the 95\\% confidence interval of the Kaplan-Meier estimate. Events
+is the 95\% confidence interval of the Kaplan-Meier estimate. Events
 are only seen at sampling times, so the event time is the first sample
 at which the event is observed, an upper bound of the true time.
 
@@ -127,7 +127,7 @@ plotSurvival(tse, time.col = "time", group = "subject",
     risk.table = TRUE) +
     ggplot2::labs(x = "Time from the first sample")
 
-# Dropout from a study of five visits
+# Dropout by visit: the last of the five visits is the end of sampling
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotSurvival(tse, time.col = "visit", group = "subject") +
     ggplot2::labs(x = "Visits after the first")
