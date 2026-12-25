@@ -163,7 +163,7 @@ plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
 # profile, whose enterotype is "NA", stay blank
 data("temporalMicrobiome20", package = "miaTime")
 tse <- temporalMicrobiome20
-tse <- tse[, tse$enterotype != "NA"]
+tse <- tse[, !is.na(tse$day) & tse$enterotype != "NA"]
 plotSwimmer(tse, time.col = "day", group = "person_id",
     colour.by = "enterotype", max.gap = 1, layout = "tile") +
     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
