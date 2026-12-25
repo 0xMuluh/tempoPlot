@@ -74,13 +74,13 @@
 #' tse <- tse[, tse$subject %in% names(which(table(tse$subject) >= 3))]
 #' plotSwimmer(tse, time.col = "time", group = "subject",
 #'     colour.by = "bmi_group") +
-#'     ggplot2::labs(x = "Time from the first sample", y = "Subject",
+#'     ggplot2::labs(x = "Time from the first sample (months)", y = "Subject",
 #'         colour = "BMI group")
 #'
-#' # Mark gaps longer than a year
+#' # Mark gaps longer than a month
 #' plotSwimmer(tse, time.col = "time", group = "subject", max.gap = 1,
 #'     missing = "show") +
-#'     ggplot2::labs(x = "Time from the first sample", y = "Subject")
+#'     ggplot2::labs(x = "Time from the first sample (months)", y = "Subject")
 #'
 #' # Perturbations of three bioreactors run on the same schedule
 #' data("minimalgut", package = "miaTime")

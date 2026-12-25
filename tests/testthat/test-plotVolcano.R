@@ -76,3 +76,13 @@ test_that("plotVolcano draws both keys when nothing is significant", {
     expect_equal(keys(plotVolcano(res, "lfc", "q")), 2)
     expect_equal(keys(plotVolcano(res, "lfc", "q", threshold = 1e-6)), 2)
 })
+
+test_that("plotVolcano labels follow the text size of the theme", {
+    old <- theme_set(theme_bw(7))
+    on.exit(theme_set(old))
+    size <- function() unique(layer_data(plotVolcano(res, "lfc", "q"),
+        4L)$size)
+    expect_equal(size(), 7 * 0.8 / .pt)
+    theme_set(theme_grey())
+    expect_equal(size(), 11 * 0.8 / .pt)
+})
