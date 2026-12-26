@@ -75,8 +75,8 @@ bands and markers on a row and the line type of markers that span all
 subjects. With \code{layout = "tile"}, \code{label} sets the line type
 of bands and lines and the shape of markers on a row. Events without a
 label (\code{NA} or \code{""}) are called \code{"no label"} in the
-legend if others have one.
-(Default: \code{NULL})}
+legend if others have one. If no event has a label, there is no legend
+for the events. (Default: \code{NULL})}
 
 \item{layout}{\code{Character scalar}. Draws a lane that joins the
 samples of each subject (\code{"lane"}) or fills the row of each
