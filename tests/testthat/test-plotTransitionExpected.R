@@ -77,7 +77,7 @@ test_that("a ratio of 0, of 1 and no ratio look different", {
     expect_identical(nrow(zero), 1L)
     expect_identical(cell(zero, "A", "C"), 0)
     expect_identical(layer_data(p, 2L)$fill, "white")
-    expect_identical(layer_data(p, 2L)$colour, "#0072B2")
+    expect_identical(unclass(layer_data(p, 2L)$colour), "#0072B2")
     expect_identical(nrow(tiles), 15L)
     # No transition starts in C, and none starts or ends in D.
     none <- tiles$from %in% c("C", "D") | tiles$to == "D"
@@ -141,6 +141,36 @@ test_that("each panel has its own totals", {
         fixed = TRUE)
     expect_match(p$labels$caption, "20 transitions of 20 subjects in all",
         fixed = TRUE)
+})
+
+test_that("cells with less than one expected transition are pale", {
+    # Rows A 8, B 2; columns A 7, B 3; 10 in all. Expected: A to A 5.6, A to
+    # B 2.4, B to A 1.4, B to B 0.6.
+    x <- pairs(rep(c("AA", "AB", "BB"), c(7L, 1L, 2L)), c("A", "B"))
+    p <- expected(x)
+    tiles <- layer_data(p, 1L)
+    # A to A, A to B and B to B; states are at 1 and 2 from the left, and
+    # from the bottom B is at 1.
+    alpha <- function(from, to) as.numeric(tiles$alpha[
+        tiles$x == to & tiles$y == from])
+    expect_equal(alpha(2, 1), 1)
+    expect_equal(alpha(2, 2), 1)
+    expect_equal(alpha(1, 2), 0.35)
+    # Its ratio is the largest, but the numbers are not white.
+    expect_equal(cell(p$data, "B", "B"), 2 / 0.6)
+    expect_identical(cell(p$data, "B", "B", ".text"), "grey40")
+    # The 0 from B to A, with 1.4 expected, keeps the blue edge.
+    expect_identical(unclass(layer_data(p, 2L)$colour), "#0072B2")
+    expect_match(p$labels$caption, "Pale with grey numbers: less than 1",
+        fixed = TRUE)
+    # One expected is not less than one: A to A, A to B, B to A, B to B.
+    even <- expected(pairs(c("AA", "AB", "BA", "BB"), c("A", "B")))
+    expect_equal(even$data$.expected, rep(1, 4L))
+    expect_true(all(layer_data(even, 1L)$alpha == 1))
+    expect_no_match(even$labels$caption, "Pale")
+    # A 0 with less than one expected has a pale edge: B to B, 1 / 3.
+    p <- expected(pairs(c("AA", "AB", "BA"), c("A", "B")))
+    expect_identical(unclass(layer_data(p, 2L)$colour), "#A6CEE4")
 })
 
 test_that("one panel and samples without a panel are handled", {

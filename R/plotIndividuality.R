@@ -95,9 +95,10 @@
 #' their pairs, the most stable at the top, in each panel, as in Flores et
 #' al. (2014, doi:10.1186/s13059-014-0531-y, Fig. 2). The number of samples
 #' of each subject is in brackets. Subjects without two samples to compare
-#' are left out with a message. The order depends on the sampling: a subject
-#' followed for longer, or with longer steps between samples, can look more
-#' variable. Names that would overlap are left out.
+#' are left out; a message and the caption give their number. The order
+#' depends on the sampling: a subject followed for longer, or with longer
+#' steps between samples, can look more variable. Names that would overlap are
+#' left out.
 #'
 #' In both of these plots, a row with fewer than five pairs has a point for
 #' each pair, not a box or violin. The points are half transparent, so that
@@ -345,11 +346,15 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
     df$.panel <- if (is.null(facet.by)) 1L else
         match(df[[facet.by]], unique(df[[facet.by]]))
     numbers <- if (!is.null(state)) .pair_numbers(df, subject, facet.by)
+    caption <- if (!is.null(time.col))
+        "Pairs within subjects: consecutive samples only"
     if (is.null(state)) {
         none <- setdiff(subject[!is.na(subject)], subject[df$.i])
         if (length(none) > 0L) {
             message("Removed ", length(none), " subjects without two ",
                 "samples to compare.")
+            caption <- c(caption, .not_shown(length(none),
+                "without two samples to compare"))
         }
         df <- .subject_rows(df, subject)
         labels <- function(b) df$.label[match(b, df$.row)]
@@ -363,8 +368,8 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
     # A box or violin needs five pairs.
     df$.few <- ave(df$.i, df$.row, df$.panel, FUN = length) < 5
     .pair_boxes(df, layout, numbers, facet.by, labels, ...) +
-        labs(x = dissimilarity, y = title, caption = if (!is.null(time.col))
-            "Pairs within subjects: consecutive samples only")
+        labs(x = dissimilarity, y = title, caption = if (!is.null(caption))
+            paste(caption, collapse = "\n"))
 }
 
 # Kind of each pair in df, whose within-subject pairs are split by state,

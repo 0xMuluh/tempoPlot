@@ -98,10 +98,12 @@ day 29 for another, they do not meet in a tile: first make a factor of
 visits with one sample per subject and visit, such as with
 \code{\link[base:cut]{cut()}}. When subjects miss visits, the means are
 over different subjects, so a small difference between two tiles can come
-from who was sampled. The colours run from the smallest to the largest
-mean, so read the numbers of the legend before calling two tiles
-different. The mean does not show how much the subjects differ, and it is
-not a test; draw them with \code{level = "subject"}.
+from who was sampled. The colours of the means start at 0, the
+dissimilarity of two equal samples, so means that are close together look
+alike. To spread them, add a scale with other limits, such as
+\code{ggplot2::scale_fill_viridis_c(limits = c(0.2, 0.4))}. The mean does
+not show how much the subjects differ, and it is not a test; draw them with
+\code{level = "subject"}.
 }
 \examples{
 # Three bioreactors under the same perturbations

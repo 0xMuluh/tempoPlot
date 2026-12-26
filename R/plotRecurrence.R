@@ -67,10 +67,12 @@
 #' visits with one sample per subject and visit, such as with
 #' \code{\link[base:cut]{cut()}}. When subjects miss visits, the means are
 #' over different subjects, so a small difference between two tiles can come
-#' from who was sampled. The colours run from the smallest to the largest
-#' mean, so read the numbers of the legend before calling two tiles
-#' different. The mean does not show how much the subjects differ, and it is
-#' not a test; draw them with \code{level = "subject"}.
+#' from who was sampled. The colours of the means start at 0, the
+#' dissimilarity of two equal samples, so means that are close together look
+#' alike. To spread them, add a scale with other limits, such as
+#' \code{ggplot2::scale_fill_viridis_c(limits = c(0.2, 0.4))}. The mean does
+#' not show how much the subjects differ, and it is not a test; draw them with
+#' \code{level = "subject"}.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -177,12 +179,12 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
 #'   scale_x_continuous scale_y_continuous theme
 #' @importFrom utils modifyList
 .plot_recurrence <- function(df, dissimilarity, time.col, group, threshold,
-        levels, ...) {
+        levels, ..., limits = NULL) {
     p <- ggplot(df, aes(xmin = .data$xmin, xmax = .data$xmax,
         ymin = .data$ymin, ymax = .data$ymax))
     if (is.null(threshold)) {
         p <- p + geom_rect(aes(fill = .data$dissimilarity), ...) +
-            .scale_sequential("fill") +
+            .scale_sequential("fill", limits = limits) +
             labs(fill = dissimilarity)
     } else {
         df$recurrent <- df$dissimilarity <= threshold
@@ -229,11 +231,11 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
     df[times] <- lapply(df[times], .time_restore, time)
     written <- nlevels(time) %in% seq_len(10L)
     p <- .plot_recurrence(df, paste("mean", dissimilarity), time.col, NULL,
-        threshold, levels(time), ...)
+        threshold, levels(time), ..., limits = .from_zero)
     if (written) {
         # White on the dark colours, which are those of low values.
         dark <- pairs$dissimilarity <=
-            (threshold %||% mean(range(pairs$dissimilarity)))
+            (threshold %||% mean(.from_zero(pairs$dissimilarity)))
         p <- p + geom_text(aes(x = .data$x, y = .data$y, label = .data$n),
             data = pairs, inherit.aes = FALSE, size = .text_size(),
             colour = ifelse(dark, "white", "black"))
@@ -251,10 +253,15 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
         theme(panel.grid = element_blank(),
             plot.caption = element_text(hjust = 0),
             plot.caption.position = "plot",
-            # Means are often close together, so their labels are long. A
-            # wider bar keeps them apart.
+            # Means are often close together. A wider bar helps to tell their
+            # colours apart.
             legend.key.width = if (is.null(threshold))
                 unit(3.2 * .base_size(), "pt"))
+}
+
+# Limits of a colour scale that starts at 0, or below if x has such values.
+.from_zero <- function(x) {
+    range(0, x)
 }
 
 # For each pair of times x and y of the subjects, the mean dissimilarity

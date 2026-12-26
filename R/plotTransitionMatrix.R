@@ -81,11 +81,12 @@
 #' number and, in brackets, the expected one. If none was observed although
 #' some were expected, the ratio is 0, which has no place on a log scale;
 #' the cell is white with a blue edge. White is not the middle of the scale
-#' here: these ratios are the lowest of all, below the darkest blue. A 0
-#' means little where less than one transition was expected. If the row or
-#' the column has no transitions at all, there is no ratio, and the cell is
-#' dark grey without a number. With \code{facet.by}, the title of a panel
-#' gives its number of transitions (n). Hou et al. (2022,
+#' here: these ratios are the lowest of all, below the darkest blue. Where
+#' less than one transition was expected, a single one makes the ratio large
+#' and a 0 means little, so these cells are pale and their numbers grey. If
+#' the row or the column has no transitions at all, there is no ratio, and the
+#' cell is dark grey without a number. With \code{facet.by}, the title of a
+#' panel gives its number of transitions (n). Hou et al. (2022,
 #' doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed and expected
 #' frequencies of staying in a state, but expect the square of the share of
 #' the state before.
@@ -355,7 +356,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # The transition table df with fill the observed over the expected number of
 # transitions, on a log2 scale centred on a ratio of 1. A ratio of 0, often
 # of a small expected number, gets no colour of the scale but an edge; a
-# missing ratio has the colour of missing values. The legend stands at the
+# missing ratio has the colour of missing values. Cells with less than one
+# expected transition are pale, with grey numbers. The legend stands at the
 # right, which leaves the height to the two lines of text in each cell, and
 # long names are broken, those of the columns only if there is room.
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_text labs
@@ -372,6 +374,7 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     df$.expected <- from * to / ave(n, by, FUN = sum)
     some <- df$.expected > 0
     zero <- some & df$n == 0
+    weak <- some & df$.expected < 1
     df$value <- ifelse(some, n / df$.expected, NA_real_)
     .warn_fixed_ratios(df, by, facet.by)
 
@@ -381,7 +384,11 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     df$.label <- ifelse(some, paste0(df$n, "\n(",
         .expected_label(df$.expected), ")"), "")
     dark <- abs(df$.log) > 0.8 * end
-    df$.text <- ifelse(dark %in% TRUE, "white", "black")
+    df$.text <- ifelse(weak, "grey40", ifelse(dark %in% TRUE, "white",
+        "black"))
+    df$.alpha <- ifelse(weak, 0.35, 1)
+    # The same paleness on white, as alpha does not change edges.
+    df$.edge <- ifelse(weak, "#A6CEE4", .okabe_ito[[1L]])
     panels <- !is.null(facet.by)
     columns <- nlevels(df$to) * max(n2mfrow(length(unique(by))))
     notes <- c(if (any(zero))
@@ -394,13 +401,14 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
                 " transitions"),
             " of ", subjects, ngettext(subjects, " subject", " subjects"),
             if (panels) " in all panels", "."),
-        if (length(notes) > 0L) paste(notes, collapse = " "))
+        if (length(notes) > 0L) paste(notes, collapse = " "),
+        if (any(weak)) "Pale with grey numbers: less than 1 expected.")
     p <- ggplot(df, aes(x = .data$to, y = .data$from)) +
-        geom_tile(aes(fill = .data$.log), data = df[!zero, , drop = FALSE],
-            ...) +
-        geom_tile(data = df[zero, , drop = FALSE], fill = "white",
-            colour = .okabe_ito[[1L]], linewidth = 0.045 * .base_size(),
-            width = 0.97, height = 0.96) +
+        geom_tile(aes(fill = .data$.log, alpha = I(.data$.alpha)),
+            data = df[!zero, , drop = FALSE], ...) +
+        geom_tile(aes(colour = I(.data$.edge)),
+            data = df[zero, , drop = FALSE], fill = "white",
+            linewidth = 0.045 * .base_size(), width = 0.97, height = 0.96) +
         geom_text(aes(label = .data$.label, colour = I(.data$.text)),
             size = .text_size(), lineheight = 0.9) +
         scale_x_discrete(labels = if (columns <= 6) .wrap_even else

@@ -69,8 +69,8 @@ sample; otherwise \code{NULL} never breaks lanes. (Default: \code{NULL})}
 \item{missing}{\code{Character scalar}. How to draw missing samples:
 break the lane (\code{"break"}), join the samples around them with a
 dashed line and mark missed visits with open circles (\code{"show"}),
-or remove subjects with any missing sample (\code{"drop"}).
-(Default: \code{"break"})}
+or remove subjects with any missing sample (\code{"drop"}), whose
+number is then in the caption. (Default: \code{"break"})}
 
 \item{events}{\code{data.frame}. Events to draw, one per row, with
 columns \code{start}, and optionally \code{end}, \code{label} and the
@@ -99,9 +99,9 @@ the start of a treatment, with the type of \code{time.col}. Time is
 then drawn relative to the event, marked by a dashed line at 0, in days
 for \code{Date} and hours for \code{POSIXct} times. The column must
 have one value per subject. Subjects without the event (\code{NA}) are
-left out with a message, together with their \code{events}. Not
-available for visits or for a \code{MultiAssayExperiment}.
-(Default: \code{NULL})}
+left out, together with their \code{events}; a message and the caption
+give their number. Not available for visits or for a
+\code{MultiAssayExperiment}. (Default: \code{NULL})}
 }
 \value{
 A \code{ggplot} object.

@@ -790,3 +790,8 @@
         }
     }
 }
+
+# Caption for the n subjects that a plot leaves out, and why.
+.not_shown <- function(n, why) {
+    paste0("Not shown: ", n, ngettext(n, " subject ", " subjects "), why)
+}
