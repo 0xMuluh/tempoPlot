@@ -148,13 +148,13 @@ and an arrow from few samples may show the path of one subject.
 
 The region of the \code{reference} samples is where a Gaussian kernel
 estimate of their density is highest, cut at the level that leaves at
-least 90\% of them inside. The width of the kernel is chosen by
-leave-one-out likelihood. The region can have several parts, and it ends
-at the smallest and largest values of the reference samples. The legend gives
-the number of samples and of their subjects; each sample counts once, so
-subjects with more samples weigh more. With fewer than 20 reference
-samples only the points are drawn, with a message. The time of a
-reference sample is used only to break the path of its subject there.
+least 90\% of them inside. The kernel is narrower where the samples are
+dense. The region can have several parts, and it ends at the smallest and
+largest values of the reference samples. The legend gives the number of
+samples and of their subjects; each sample counts once, so subjects with
+more samples weigh more. With fewer than 20 reference samples only the
+points are drawn, with a message. The time of a reference sample is used
+only to break the path of its subject there.
 
 The region describes the reference samples and is no test. One reference
 sample in ten lies outside it, so a path that leaves it is not unusual by
