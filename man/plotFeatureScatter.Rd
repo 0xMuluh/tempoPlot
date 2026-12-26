@@ -227,7 +227,8 @@ plotFeatureScatter(tse, x.stat = "occupancy",
 
 # Which genera are personal and stable? Variances of clr values between and
 # within subjects, from the first two samples of each subject (one-way
-# analysis of variance)
+# analysis of variance). Genera with the same signal in all these samples
+# are left out
 tse <- mia::transformAssay(hitchip1006, method = "clr", pseudocount = 1)
 visit <- ave(tse$time, tse$subject, FUN = rank)
 first <- tse[, visit == 1]
@@ -239,6 +240,9 @@ within <- rowMeans((a - b)^2) / 2
 between <- apply((a + b) / 2, 1, var) - within / 2
 SummarizedExperiment::rowData(tse)$between <- pmax(between, 0)
 SummarizedExperiment::rowData(tse)$within <- within
+signal <- cbind(SummarizedExperiment::assay(first, "counts"),
+    SummarizedExperiment::assay(second, "counts"))
+tse <- tse[apply(signal, 1, var) > 0, ]
 p <- plotFeatureScatter(tse, x.stat = "between", y.stat = "within",
     icc = c(0.25, 0.5, 0.75), alpha = 0.5) +
     ggplot2::labs(x = "Variance between subjects",
