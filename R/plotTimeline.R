@@ -54,8 +54,10 @@
 #'   (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to \code{\link{plotComposition}},
-#'   such as \code{features}, \code{top}, \code{as.relative} or
-#'   \code{layout}.
+#'   such as \code{features}, \code{top}, \code{as.relative},
+#'   \code{layout} or \code{parent.col}, the column of \code{rowData(x)}
+#'   with the parent of each feature, such as its phylum. Features of one
+#'   parent then have shades of one hue.
 #'
 #' @details
 #' The tracks share the x axis: the same limits, from half the spacing of

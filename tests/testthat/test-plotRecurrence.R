@@ -118,10 +118,24 @@ test_that("plotRecurrence averages subjects for each pair of visits", {
     ld <- layer_data(p, 1L)
     expect_true(all(ld$fill[same] == "grey50"))
     expect_false(any(ld$fill[!same] == "grey50"))
+    # The colours start at 0, not at the smallest mean, which is 4.
+    limits <- function(p) {
+        ggplot_build(p)$plot$scales$get_scales("fill")$get_limits()
+    }
+    expect_equal(limits(p), c(0, 7.5))
+    # Those of single subjects are as before.
+    expect_no_warning(one <- limits(plotRecurrence(cohort, "d", "v", "id")))
+    expect_equal(one, c(1, 10))
+    # Arguments of geom_rect() do not reach the scale.
+    expect_warning(mean_plot(limits = c(0, 9)), "limits")
     # Numbers of subjects, white on the dark half of the colours.
     text <- layer_data(p, 2L)
     expect_identical(nrow(text), 6L)
     expect_equal(text$label[text$x == 1 & text$y == 2], 3)
+    expect_true(all(text$colour == "black"))
+    # Without c, the mean of V1 and V2 is 2, below half of 7.5.
+    expect_no_warning(text <- layer_data(mean_plot(subjects = c("a", "b")),
+        2L))
     expect_equal(text$colour[text$x == 1 & text$y == 2], "white")
     expect_equal(text$colour[text$x == 1 & text$y == 3], "black")
     expect_s3_class(p$facet, "FacetNull")

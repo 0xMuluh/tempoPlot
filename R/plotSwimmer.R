@@ -45,8 +45,8 @@
 #' @param missing \code{Character scalar}. How to draw missing samples:
 #'   break the lane (\code{"break"}), join the samples around them with a
 #'   dashed line and mark missed visits with open circles (\code{"show"}),
-#'   or remove subjects with any missing sample (\code{"drop"}).
-#'   (Default: \code{"break"})
+#'   or remove subjects with any missing sample (\code{"drop"}), whose
+#'   number is then in the caption. (Default: \code{"break"})
 #'
 #' @param events \code{data.frame}. Events to draw, one per row, with
 #'   columns \code{start}, and optionally \code{end}, \code{label} and the
@@ -75,9 +75,9 @@
 #'   then drawn relative to the event, marked by a dashed line at 0, in days
 #'   for \code{Date} and hours for \code{POSIXct} times. The column must
 #'   have one value per subject. Subjects without the event (\code{NA}) are
-#'   left out with a message, together with their \code{events}. Not
-#'   available for visits or for a \code{MultiAssayExperiment}.
-#'   (Default: \code{NULL})
+#'   left out, together with their \code{events}; a message and the caption
+#'   give their number. Not available for visits or for a
+#'   \code{MultiAssayExperiment}. (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_point]{geom_point}}, or with
@@ -294,8 +294,15 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         }
         events <- .check_events(events, x, time.col, group)
         .check_column(x, align.to)
+        caption <- NULL
         if (!is.null(align.to)) {
+            n <- length(unique(colData(x)[[group]]))
             x <- .drop_without_event(x, group, align.to)
+            n <- n - length(unique(colData(x)[[group]]))
+            if (n > 0L) {
+                caption <- .not_shown(n, paste0("without a time in '",
+                    align.to, "'"))
+            }
             aligned <- .align_time(x, time.col, group, align.to)
             events <- .align_events(events, x, group, align.to)
             x <- aligned
@@ -322,6 +329,8 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
             if (length(gapped)) {
                 message("Removed ", length(gapped),
                     " subjects with missing samples.")
+                caption <- c(caption, .not_shown(length(gapped),
+                    "with missing samples"))
             }
             df <- df[keep, , drop = FALSE]
         }
@@ -339,9 +348,11 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
                 max.gap))
         }
         # Named, so that colour in ... does not match colour.by.
-        .plot_swimmer(df, time.col, group, colour.by = colour.by, missing,
-            if (missing == "show") missed, events, layout, ...,
+        p <- .plot_swimmer(df, time.col, group, colour.by = colour.by,
+            missing, if (missing == "show") missed, events, layout, ...,
             align.to = align.to)
+        if (is.null(caption)) p else
+            p + labs(caption = paste(caption, collapse = "\n"))
     }
 )
 

@@ -115,11 +115,13 @@ divided by all transitions in the panel. Each cell gives the observed
 number and, in brackets, the expected one. If none was observed although
 some were expected, the ratio is 0, which has no place on a log scale;
 the cell is white with a blue edge. White is not the middle of the scale
-here: these ratios are the lowest of all, below the darkest blue. A 0
-means little where less than one transition was expected. If the row or
-the column has no transitions at all, there is no ratio, and the cell is
-dark grey without a number. With \code{facet.by}, the title of a panel
-gives its number of transitions (n). Hou et al. (2022,
+here: these ratios are the lowest of all, below the darkest blue. Where
+less than one transition was expected, a single one makes the ratio large
+and a 0 means little, so these cells are pale, their numbers are grey, and
+the colour scale does not stretch to their ratios. If the row or the column
+has no transitions at all, there is no ratio, and the cell is dark grey
+without a number. With \code{facet.by}, the title of a panel gives its
+number of transitions (n). Hou et al. (2022,
 doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed and expected
 frequencies of staying in a state, but expect the square of the share of
 the state before.

@@ -220,10 +220,18 @@ test_that("plotIndividuality has one row per subject", {
     expect_equal(layer_of(p, "GeomBoxplot")$xmiddle, 3.5)
     expect_equal(sort(layer_of(p, "GeomPoint")$x), c(5, 20))
     expect_identical(p$labels$y, "id (samples)")
+    # The figure tells of the subject that is not in it.
+    left <- "Not shown: 1 subject without two samples to compare"
+    expect_identical(p$labels$caption, left)
+    three <- states[, 1:8]
+    S4Vectors::metadata(three)$d <- dist(setNames(at[1:8], colnames(three)))
+    expect_null(row_plot(three, level = "subject")$labels$caption)
     expect_equal(nrow(p$data), 8L)
     p <- suppressMessages(row_plot(level = "subject", time.col = "t"))
     # Only 1, 2 and 4 are left of a.
     expect_equal(sort(p$data$dissimilarity), c(1, 2, 4, 5, 20))
+    expect_identical(p$labels$caption, paste0(
+        "Pairs within subjects: consecutive samples only\n", left))
     expect_null(layer_of(p, "GeomBoxplot"))
 })
 

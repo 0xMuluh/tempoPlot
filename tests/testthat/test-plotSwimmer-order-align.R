@@ -145,8 +145,15 @@ test_that("lanes are aligned to the event of each subject", {
     expect_equal(line$xintercept, 0)
     expect_identical(line$linetype, "dashed")
     expect_identical(p$labels$x, "t since ev")
+    # The figure tells of the subject that is not in it.
+    left <- "Not shown: 1 subject without a time in 'ev'"
+    expect_identical(p$labels$caption, left)
+    # a has steps of 2 and 4, b one of 10.
+    expect_identical(align(max.gap = 5, missing = "drop")$labels$caption,
+        paste0(left, "\nNot shown: 1 subject with missing samples"))
     # Without the argument there is no line.
     p <- plotSwimmer(toy, "t", "id")
+    expect_null(p$labels$caption)
     expect_identical(geoms(p), c("GeomLine", "GeomPoint"))
     expect_identical(p$labels$x, "t")
     # The subjects by the time of their event.
@@ -155,6 +162,7 @@ test_that("lanes are aligned to the event of each subject", {
     expect_no_message(p <- plotSwimmer(toy[, toy$id == "a"], "t", "id",
         align.to = "ev"))
     expect_equal(layer(p, "GeomPoint")$x, c(-2, 0, 4))
+    expect_null(p$labels$caption)
 })
 
 test_that("tiles are aligned, and the line leaves the ticks visible", {

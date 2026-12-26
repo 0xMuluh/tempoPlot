@@ -189,6 +189,8 @@ test_that("plotSwimmer drops subjects with missing samples", {
         "Removed 2 subjects"
     )
     expect_identical(levels(p$data$id), "s1")
+    expect_identical(p$labels$caption,
+        "Not shown: 2 subjects with missing samples")
     expect_error(
         plotSwimmer(v[, v$id != "s1"], "visit", "id", missing = "drop"),
         "All subjects"
