@@ -187,3 +187,172 @@ test_that("plotSurvival writes the numbers at risk below the curves", {
     expect_error(plotSurvival(toy, "t", "id", risk.table = NA),
         "'risk.table'")
 })
+
+# Times from the first sample: sick at 2 (a, b) and 5 (f), dead at 2 (c),
+# 4 (e) and 6 (h), nothing until 3 (d) and 5 (g). a starts at time 10.
+ill <- data.frame(
+    id = rep(letters[1:8], c(2, 2, 2, 2, 2, 3, 2, 2)),
+    t = c(10, 12, 0, 2, 0, 1, 0, 3, 0, 3, 0, 3, 5, 0, 5, 0, 5),
+    sick = seq_len(17) %in% c(2, 4, 13))
+who <- match(ill$id, letters)
+ill$dead <- c(NA, NA, 2, NA, 4, NA, NA, 6)[who]
+ill$followed <- c(12, 2, 2, 3, 4, 5, 5, 6)[who]
+ill$arm <- ifelse(ill$id %in% c("d", "g"), "y", "x")
+ill <- SummarizedExperiment(colData = DataFrame(ill))
+incidence <- function(x, ..., end = "followed") {
+    plotSurvival(x, "t", "id", event = "outcome", event.col = "sick",
+        competing = "dead", end = end, ...)
+}
+# Shares of one event at each time.
+shares <- function(p, event) p$data$.surv[p$data$.event == event]
+
+test_that("plotSurvival draws the cumulative incidence of two events", {
+    p <- incidence(ill)
+    df <- p$data[p$data$.event == "sick", ]
+    expect_equal(df$.time, c(0, 2, 3, 4, 5, 6))
+    expect_equal(df$.risk, c(8, 8, 5, 4, 3, 1))
+    expect_equal(df$.censored, c(0, 0, 1, 0, 1, 0))
+    # Without either event: 5/8 after time 2, 5/8 * 3/4 = 15/32 after 4,
+    # 15/32 * 2/3 = 10/32 after 5. Each step is the share without an event
+    # before it times the events over the number at risk.
+    sick <- c(0, 2 / 8, 2 / 8, 2 / 8, 2 / 8 + 15 / 32 / 3,
+        2 / 8 + 15 / 32 / 3)
+    dead <- c(0, 1 / 8, 1 / 8, 1 / 8 + 5 / 8 / 4, 1 / 8 + 5 / 8 / 4,
+        1 / 8 + 5 / 8 / 4 + 10 / 32)
+    expect_equal(df$.surv, sick)
+    expect_equal(shares(p, "dead"), dead)
+    expect_equal(sick[6L] + dead[6L], 1)
+    # One minus Kaplan-Meier, with death as censoring, is higher: 1/2.
+    km <- survival::survfit(survival::Surv(c(2, 2, 2, 3, 4, 5, 5, 6),
+        c(1, 1, 0, 0, 0, 1, 0, 0)) ~ 1)
+    expect_equal(1 - km$surv[5L], 1 / 2)
+    expect_gt(1 - km$surv[5L], df$.surv[6L])
+    expect_identical(p$labels$y, "cumulative incidence")
+})
+
+test_that("the band of the incidence is that of a share without censoring", {
+    p <- incidence(ill)
+    df <- p$data[p$data$.event == "sick", ]
+    # At time 2, nobody is censored yet: a share of 2 in 8, on the log-log
+    # scale.
+    s <- 2 / 8
+    se <- sqrt(s * (1 - s) / 8)
+    limits <- s^exp(c(1, -1) * qnorm(0.975) * se / (s * -log(s)))
+    expect_equal(c(df$.lower[2L], df$.upper[2L]), limits)
+    expect_true(all(df$.lower <= df$.surv & df$.surv <= df$.upper))
+    expect_true(all(is.na(p$data$.lower[p$data$.event == "dead"])))
+})
+
+test_that("the competing event is a dashed line and can be left out", {
+    p <- incidence(ill)
+    expect_identical(levels(p$data$.event), c("sick", "dead"))
+    d <- layer_data(p, 2L)
+    expect_identical(unique(d$linetype), c("solid", "22"))
+    expect_equal(max(d$y[d$linetype == "22"]), 19 / 32)
+    expect_identical(p$labels$linetype, "event")
+    # Censoring marks are on the curve of the event only.
+    expect_equal(layer_data(p, 3L)$y, c(2 / 8, 13 / 32))
+    p <- incidence(ill, show.competing = FALSE)
+    expect_equal(p$data$.surv, c(0, 8, 8, 8, 13, 13) / 32)
+    expect_length(unique(layer_data(p, 2L)$linetype), 1L)
+    expect_null(p$labels$linetype)
+    expect_error(incidence(ill, show.competing = NA), "'show.competing'")
+})
+
+test_that("cumulative incidence by group has the numbers at risk", {
+    p <- incidence(ill, group.by = "arm", risk.table = TRUE)
+    expect_equal(layer_data(p, 5L)$x, rep(0:6, 2))
+    # x: two sick and one dead at 2, one dead at 4, sick at 5, dead at 6;
+    # y: censored at 3 and 5.
+    expect_equal(as.numeric(layer_data(p, 5L)$label),
+        c(6, 6, 6, 3, 3, 2, 1, 2, 2, 2, 2, 1, 1, 0))
+    x <- p$data[p$data$.by == "x" & p$data$.event == "sick", ]
+    # 2/6, then 1/2 * 2/3 without an event before 5, with 2 at risk.
+    expect_equal(x$.surv, c(0, 1 / 3, 1 / 3, 1 / 3 + 1 / 6, 1 / 3 + 1 / 6))
+    # A group without any event stays at zero.
+    y <- p$data[p$data$.by == "y", ]
+    expect_equal(y$.time, rep(c(0, 3, 5), 2))
+    expect_true(all(y$.surv == 0))
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    expect_no_warning(expect_s3_class(ggplotGrob(p), "gtable"))
+    # A single subject.
+    p <- incidence(ill[, ill$id == "a"])
+    expect_equal(shares(p, "sick"), c(0, 1))
+    expect_equal(shares(p, "dead"), c(0, 0))
+})
+
+test_that("the first of the two events counts", {
+    # a is sick at 12: dead at the same time counts as sick, at 11 as dead.
+    ill$dead[ill$id == "a"] <- 12
+    expect_equal(shares(incidence(ill), "sick")[2L], 2 / 8)
+    ill$dead[ill$id == "a"] <- 11
+    p <- incidence(ill)
+    expect_equal(p$data$.time[2L], 1)
+    expect_equal(shares(p, "dead")[2:3], c(1 / 8, 2 / 8))
+    expect_equal(shares(p, "sick")[2:3], c(0, 1 / 8))
+    # Not at risk from the start.
+    ill$dead[ill$id == "a"] <- 10
+    expect_message(p <- incidence(ill),
+        "Removed 1 subjects whose competing event")
+    expect_equal(p$data$.risk[1L], 7)
+    ill$dead <- ifelse(ill$id == "a", 10, 0)
+    expect_error(suppressMessages(incidence(ill)), "at risk of the event")
+})
+
+test_that("competing events after the last sample need 'end'", {
+    # c, e and h die after their last sample.
+    expect_error(incidence(ill, end = NULL),
+        "event of 3 of 8 subjects is after")
+    # In time with the samples, no end is needed: d has its event at 1, and
+    # the others are censored at their last sample.
+    ill$dead <- ifelse(ill$id == "d", 1, NA)
+    p <- incidence(ill, end = NULL)
+    expect_equal(shares(p, "dead")[2L], 1 / 8)
+    # All are followed for 4: d and g are censored there, f and h have their
+    # events later.
+    ill$dead <- c(NA, NA, 2, NA, 4, NA, NA, 6)[who]
+    ill$followed <- ifelse(ill$id == "a", 14, 4)
+    expect_message(p <- incidence(ill), "Events after 'end', not counted: 2")
+    df <- p$data[p$data$.event == "sick", ]
+    expect_equal(df$.time, c(0, 2, 4))
+    expect_equal(df$.risk, c(8, 8, 5))
+    expect_equal(df$.censored, c(0, 0, 4))
+    expect_equal(shares(p, "sick"), c(0, 2 / 8, 2 / 8))
+    expect_equal(shares(p, "dead"), c(0, 1 / 8, 1 / 8 + 5 / 8 / 5))
+    expect_error(incidence(ill, end = 6),
+        "before the first sample of 1 subjects")
+})
+
+test_that("competing events have the type of the time", {
+    p <- incidence(ill)
+    expect_same <- function(q) {
+        expect_equal(q$data$.time, p$data$.time)
+        expect_equal(q$data$.surv, p$data$.surv)
+    }
+    times <- c("t", "dead", "followed")
+    dates <- visits <- ill
+    for (col in times) {
+        dates[[col]] <- as.Date("2024-01-01") + ill[[col]]
+        visits[[col]] <- factor(ill[[col]], levels = 0:12)
+    }
+    expect_same(incidence(dates))
+    expect_same(incidence(visits))
+    dates$dead <- ill$dead
+    expect_error(incidence(dates), "'competing' must have the type")
+    visits$dead <- ifelse(is.na(ill$dead), NA, "late")
+    expect_error(incidence(visits), "contain its levels")
+    ill$dead <- "2"
+    expect_error(incidence(ill), "'competing' must have the type")
+    ill$dead <- seq_len(ncol(ill)) + 0
+    expect_error(incidence(ill), "'a' has several")
+    # Nobody has it: one minus Kaplan-Meier.
+    ill$dead <- NA
+    p <- incidence(ill)
+    expect_equal(shares(p, "sick")[2L], 2 / 8)
+    expect_true(all(shares(p, "dead") == 0))
+    expect_error(plotSurvival(ill, "t", "id", competing = "dead"),
+        "cannot be combined with event = \"dropout\"")
+    expect_error(plotSurvival(ill, "t", "id", event = "outcome",
+        event.col = "sick", competing = "none"), "'competing' must be NULL")
+})

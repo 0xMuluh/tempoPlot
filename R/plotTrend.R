@@ -138,6 +138,12 @@
 #'   units. For visits, \code{NULL} breaks lines at visits without a
 #'   sample; otherwise \code{NULL} never breaks lines. (Default: \code{NULL})
 #'
+#' @param n.table \code{Logical scalar}. Should the number of subjects with a
+#'   value of \code{y} be written below the panel, per \code{group.by} group
+#'   and visit? For other times, see Details. Needs \code{group}, and a
+#'   \code{group.by} with groups, not numbers. Not combined with
+#'   \code{detection}. (Default: \code{FALSE})
+#'
 #' @param ... additional arguments passed to the main layer
 #'   (\code{\link[ggplot2:geom_line]{geom_line}} for \code{layout = "line"},
 #'   \code{\link[ggplot2:geom_boxplot]{geom_boxplot}} for
@@ -171,6 +177,28 @@
 #' estimate the effect of the treatment, which needs a model with treatment,
 #' period and sequence. The mean at each time is over the samples at that
 #' time, so subjects who drop out change it.
+#'
+#' \strong{Numbers below the panel.} \code{n.table = TRUE} counts subjects,
+#' not samples, among the values that are drawn: after \code{align.to},
+#' \code{baseline} and \code{rolling}, and without missing values of
+#' \code{y}. With visits, there is a column for each visit. With numbers or
+#' dates as time, there is a column for each sampled time if most times have
+#' several samples and all are at least 1/15 of the time axis apart. Else,
+#' where nearly every sample has its own time, lines divide the table at the
+#' breaks of the time axis. Each number is then the subjects with at least one
+#' sample from the line on its left up to, but not at, the line on its right.
+#' It is not the number of subjects at one time, nor the number behind a point
+#' of a curve. A subject counts once per column, but in several columns if it
+#' is sampled again, so the columns do not add up to the number of subjects. A
+#' subject whose group changes counts in each of its groups. The numbers do not
+#' tell why subjects are missing. Numbers that would overlap are left out; 0 is
+#' written as 0.
+#'
+#' The table is placed by the scale of the y axis and the theme. Titles and
+#' single settings of \code{theme()} can be added as usual, but another y
+#' scale or a complete theme such as \code{theme_bw()} breaks its layout. A
+#' layer added to the plot is also drawn in the table unless its data have a
+#' column \code{.part} with the value \code{"values"}.
 #'
 #' A trend of \code{y} within a window raises the rolling variance and
 #' autocorrelation by itself. Dakos et al. (2012) therefore remove slow
@@ -251,6 +279,19 @@
 #'     group.by = "sex", smooth = "median", band = c(0.25, 0.75),
 #'     show.individuals = FALSE) +
 #'     ggplot2::labs(x = "Visit", y = "Diversity")
+#'
+#' # The same with the number of subjects at each visit
+#' plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
+#'     group.by = "sex", smooth = "median", band = c(0.25, 0.75),
+#'     show.individuals = FALSE, n.table = TRUE) +
+#'     ggplot2::labs(x = "Visit", y = "Diversity", colour = "Sex",
+#'         fill = "Sex")
+#'
+#' # By the time of each sample, with the subjects sampled in each interval
+#' plotTrend(tse, y = "diversity", time.col = "time", group = "subject",
+#'     group.by = "sex", smooth = "loess", n.table = TRUE) +
+#'     ggplot2::labs(x = "Time from the first sample (months)",
+#'         y = "Diversity", colour = "Sex", fill = "Sex")
 #'
 #' # Mean diversity per visit and sex from a linear model, with 95%
 #' # confidence intervals; each subject has one sample per visit
@@ -374,7 +415,8 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             rolling = c("none", "mean", "variance", "acf1", "slope"),
             window = 5, detection = NULL, period = NULL, events = NULL,
             align.to = NULL,
-            group.by = NULL, facet.by = NULL, max.gap = NULL, ...) {
+            group.by = NULL, facet.by = NULL, max.gap = NULL,
+            n.table = FALSE, ...) {
         layout <- match.arg(layout)
         smooth <- match.arg(smooth)
         baseline <- match.arg(baseline)
@@ -386,6 +428,7 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         .check_trend_args(x, time.col, group, type, layout,
             show.individuals, band, fit, baseline, rolling, window,
             detection, period, events, facet.by)
+        .check_n_table(x, n.table, group, group.by, detection)
         events <- .trend_events(events, x, time.col, group, facet.by,
             period)
         df <- .trend_data(x, y, time.col, group, assay.type, baseline,
@@ -407,7 +450,7 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
             paste(" within a period of", period))
         .plot_trend(df, time.col, layout, show.individuals, smooth, band,
             fit, group.by, facet.by, events, !is.null(align.to),
-            ..., cycle = period) +
+            ..., cycle = period, n.table = n.table) +
             .scale_period(period) + labs(x = xlab, y = ylab)
     }
 )
@@ -476,6 +519,28 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
     if (any(group %in% names(events)) && !identical(facet.by, group)) {
         stop("'events' of single subjects need facet.by = group; use ",
             "'align.to' for an event time per subject.", call. = FALSE)
+    }
+}
+
+# Errors on n.table of plotTrend and what it cannot count.
+#' @importFrom SummarizedExperiment colData
+.check_n_table <- function(x, n.table, group, group.by, detection) {
+    .check_flag(n.table)
+    if (!n.table) {
+        return(invisible())
+    }
+    if (is.null(group)) {
+        stop("'n.table' needs 'group', to count the subjects.",
+            call. = FALSE)
+    }
+    if (!is.null(detection)) {
+        stop("'n.table' cannot be combined with 'detection': its two panels ",
+            "have different subjects.", call. = FALSE)
+    }
+    v <- if (!is.null(group.by)) colData(x)[[group.by]]
+    if (is.numeric(v) || inherits(v, c("Date", "POSIXct", "difftime"))) {
+        stop("'n.table' needs groups in 'group.by', but '", group.by,
+            "' has numbers or times; use a factor.", call. = FALSE)
     }
 }
 
@@ -650,7 +715,16 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
 #'   geom_violin geom_vline facet_wrap facet_grid vars labs
 .plot_trend <- function(df, time.col, layout, show.individuals, smooth,
         band, fit, group.by, facet.by, events, aligned, ...,
-        cycle = NULL) {
+        cycle = NULL, n.table = FALSE) {
+    numbers <- NULL
+    if (n.table) {
+        numbers <- .subject_table(df, time.col, group.by, facet.by, fit,
+            cycle, .label_room(events)$expand)
+        df$.part <- .table_part("values")
+        if (is.data.frame(fit)) {
+            fit$.part <- .table_part("values")
+        }
+    }
     # After align.to, summaries and fits stop at the event: one curve
     # before it and one from time 0 on.
     df$.side <- if (aligned) df[[time.col]] >= 0 else TRUE
@@ -710,7 +784,7 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         if (is.data.frame(fit)) .fit_layers(fit, time.col, group.by,
             split = aligned, x.col = x.col),
         .events_layer(events, "markers", text = TRUE, x = span),
-        .label_room(events),
+        if (!n.table) .label_room(events),
         if (aligned) geom_vline(xintercept = 0, linetype = "dashed",
             colour = "grey40"),
         if (!is.null(df[[".part"]])) facet_grid(rows = vars(.data$.part),
@@ -720,7 +794,122 @@ setMethod("plotTrend", signature = c(x = "SummarizedExperiment"),
         .visit_axis(visits, blank = x.col == ".x"),
         labs(colour = group.by, fill = group.by),
         .scale_by(df, group.by, c("colour", "fill")),
-        .theme_tempoPlot())
+        .theme_tempoPlot(), numbers)
+}
+
+# The panels of a plot with n.table: "values" above "subjects".
+.table_part <- function(part) factor(part, levels = c("values", "subjects"))
+
+# The numbers of subjects below the values of df as a list of layers, with
+# the scales and the theme that place them. cycle is the period, whose axis
+# is that of .scale_period(), and expand that of the y scale.
+#' @importFrom ggplot2 element_blank theme waiver
+.subject_table <- function(df, time.col, group.by, facet.by, fit, cycle,
+        expand) {
+    # The table lies far below all values, so that the y scale can tell the
+    # two panels apart.
+    r <- c(df$.y, if (is.character(fit)) df[[fit]], if (is.data.frame(fit))
+        unlist(fit[names(fit) %in% c("estimate", "lower", "upper")]))
+    if (!any(is.finite(df$.y))) {
+        stop("'n.table' has nothing to count: no sample has a value of 'y'.",
+            call. = FALSE)
+    }
+    r <- range(r, finite = TRUE)
+    by <- !is.null(group.by)
+    columns <- .count_columns(df[[time.col]], cycle)
+    cells <- !is.null(columns$breaks)
+    numbers <- .count_subjects(df, columns, time.col, group.by, facet.by)
+    numbers$.part <- .table_part("subjects")
+    list(
+        .number_table(numbers, by,
+            if (by) paste(.dodge_levels(df[[group.by]])) else
+                if (!cells) "subjects",
+            heading = if (cells) "subjects per interval" else
+                if (by) "number of subjects",
+            top = NULL, check.overlap = TRUE,
+            base = floor(r[1L] - 10 * diff(r)) - 1, lines = columns$breaks,
+            expand = expand %||% waiver()),
+        if (is.null(cycle)) .count_axis(columns),
+        theme(strip.text.y = element_blank(),
+            strip.background.y = element_blank()))
+}
+
+# Columns of the table of subjects: their places (at) on the axis of the
+# values time, which are the visits or the sampled times. If most times have
+# a single sample, or if the times are too close for a number each, or are
+# within a cycle, the columns are the intervals between breaks (with their
+# labels, if any).
+#' @importFrom stats median
+.count_columns <- function(time, cycle) {
+    if (is.factor(time)) {
+        return(list(at = factor(levels(time), levels = levels(time))))
+    }
+    if (is.null(cycle)) {
+        at <- sort(unique(time))
+        t <- .time_numeric(at)
+        shared <- median(tabulate(match(time, at))) >= 2
+        if (length(at) == 1L ||
+                shared && min(diff(t)) >= diff(range(t)) / 15) {
+            return(list(at = at))
+        }
+    }
+    breaks <- if (is.null(cycle)) pretty(range(time)) else
+        seq(0, cycle, length.out = 5L)
+    labels <- attr(breaks, "labels")
+    attr(breaks, "labels") <- NULL
+    b <- .time_numeric(breaks)
+    list(at = .time_restore((b[-1L] + b[-length(b)]) / 2, time),
+        breaks = breaks, labels = labels)
+}
+
+# Number of subjects (.n) with a value in df at each of the columns (.x) of
+# .count_columns(), per level of group.by (.by) and of facet.by. Samples
+# without a level are counted too, as they are drawn.
+.count_subjects <- function(df, columns, time.col, group.by, facet.by) {
+    t <- .time_numeric(df[[time.col]])
+    i <- if (is.null(columns$breaks)) {
+        match(t, .time_numeric(columns$at))
+    } else {
+        findInterval(t, .time_numeric(columns$breaks),
+            rightmost.closed = TRUE)
+    }
+    one <- rep("", nrow(df))
+    by <- if (is.null(group.by)) one else as.character(df[[group.by]])
+    groups <- if (is.null(group.by)) "" else .dodge_levels(df[[group.by]])
+    panel <- if (is.null(facet.by)) one else df[[facet.by]]
+    panels <- unique(panel)
+    seen <- unique(data.frame(i = i, by = match(by, groups),
+        panel = match(panel, panels),
+        id = as.character(df$.id))[!is.na(df$.y), , drop = FALSE])
+    # In the order of the cells.
+    n <- table(factor(seen$i, seq_along(columns$at)),
+        factor(seen$by, seq_along(groups)),
+        factor(seen$panel, seq_along(panels)))
+    cells <- expand.grid(i = seq_along(columns$at), by = seq_along(groups),
+        panel = seq_along(panels))
+    numbers <- data.frame(.x = columns$at[cells$i],
+        .by = factor(groups[cells$by], levels = groups[!is.na(groups)]),
+        .n = as.vector(n))
+    if (!is.null(facet.by)) {
+        numbers[[facet.by]] <- panels[cells$panel]
+    }
+    numbers
+}
+
+# Time axis with breaks at the sampled times or at the ends of the intervals
+# of .count_columns(); visits have their own.
+#' @importFrom ggplot2 guide_axis scale_x_continuous scale_x_date
+#'   scale_x_datetime waiver
+.count_axis <- function(columns) {
+    breaks <- columns$breaks %||% columns$at
+    if (is.factor(breaks)) {
+        return(NULL)
+    }
+    scale <- if (inherits(breaks, "Date")) scale_x_date else
+        if (inherits(breaks, "POSIXct")) scale_x_datetime else
+        scale_x_continuous
+    scale(breaks = breaks, labels = columns$labels %||% waiver(),
+        guide = guide_axis(check.overlap = TRUE))
 }
 
 # Axis of the visits, at 1, 2, ... For layers drawn at numbers (.dodge_x),

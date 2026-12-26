@@ -1049,3 +1049,175 @@ test_that("events per panel work with period and detection", {
         as.integer(layout$PANEL[layout$sequence == "AB"]))
     expect_identical(nrow(band), 2L)
 })
+
+# Subjects with a value at V1, V2, V3: a, b, c in arm A give 3, 2, 1 (the
+# value of c at V3 is missing), d and e in arm B give 1, 2, 2. Nobody has V4.
+leaving <- SummarizedExperiment(colData = DataFrame(
+    id = rep(c("a", "b", "c", "d", "e"), c(3, 2, 2, 3, 2)),
+    week = c(0, 2, 4, 0, 2, 0, 4, 0, 2, 4, 2, 4),
+    y = c(1:6, NA, 8:12),
+    arm = rep(c("A", "B"), c(7, 5))))
+leaving$visit <- factor(paste0("V", leaving$week / 2 + 1), paste0("V", 1:4))
+counted <- c(3, 2, 1, 0, 1, 2, 2, 0)
+# Layer data of the numbers below the panel.
+numbers <- function(p) {
+    i <- which(vapply(p$layers, function(l)
+        is.data.frame(l$data) && ".n" %in% names(l$data), logical(1L)))
+    layer_data(p, i)
+}
+n_of <- function(p) as.numeric(numbers(p)$label)
+# Range, breaks and labels of the y axis of a panel.
+y_axis <- function(p, panel) {
+    y <- ggplot_build(p)$layout$panel_params[[panel]]$y
+    list(y$continuous_range, as.numeric(y$get_breaks()),
+        as.character(y$get_labels()))
+}
+
+test_that("n.table counts the subjects with a value at each visit", {
+    trend <- function(...) plotTrend(leaving, "y", "visit", "id",
+        group.by = "arm", ...)
+    p <- trend(n.table = TRUE)
+    d <- numbers(p)
+    expect_equal(as.numeric(d$label), counted)
+    expect_equal(as.numeric(d$x), rep(1:4, 2))
+    expect_identical(unique(d$colour), .okabe_ito[1:2])
+    expect_identical(as.integer(unique(d$PANEL)), 2L)
+    # The first group is above the second, as on the axis.
+    expect_true(all(d$y[1:4] > d$y[5:8]))
+    expect_equal(y_axis(p, 2L)[[2L]], unique(d$y))
+    expect_identical(y_axis(p, 2L)[[3L]], c("A", "B"))
+    # The values and their axis are those of the plot without numbers.
+    plain <- trend()
+    expect_equal(y_axis(p, 1L), y_axis(plain, 1L))
+    expect_equal(layer_data(p, 2L)$y, layer_data(plain, 2L)$y)
+    expect_s3_class(plain$facet, "FacetNull")
+    grDevices::pdf(NULL)
+    on.exit(grDevices::dev.off())
+    # The missing value is removed with a warning, as without numbers.
+    expect_s3_class(suppressWarnings(ggplotGrob(p)), "gtable")
+    # Boxes side by side have the numbers at their visit.
+    p <- plotTrend(leaving, "y", "visit", "id", group.by = "arm",
+        layout = "box", n.table = TRUE)
+    d <- suppressWarnings(numbers(p))
+    expect_equal(as.numeric(d$label), counted)
+    expect_equal(as.numeric(d$x), rep(1:4, 2))
+})
+
+test_that("n.table keeps the axis of values far from zero", {
+    for (shift in c(-1000, 0.001, 1e6)) {
+        leaving$z <- leaving$y / 7 + shift
+        p <- plotTrend(leaving, "z", "visit", "id", n.table = TRUE)
+        plain <- plotTrend(leaving, "z", "visit", "id")
+        expect_equal(y_axis(p, 1L), y_axis(plain, 1L))
+        expect_equal(n_of(p), counted[1:4] + counted[5:8])
+        expect_identical(y_axis(p, 2L)[[3L]], "subjects")
+    }
+    # All values the same.
+    leaving$z <- 5
+    p <- plotTrend(leaving, "z", "visit", "id", n.table = TRUE)
+    expect_equal(n_of(p), c(4, 4, 4, 0))
+    expect_equal(unique(layer_data(p, 2L)$y), 5)
+})
+
+test_that("n.table has a column for each shared time", {
+    p <- plotTrend(leaving, "y", "week", "id", group.by = "arm",
+        n.table = TRUE)
+    expect_equal(n_of(p), counted[-c(4, 8)])
+    expect_equal(numbers(p)$x, rep(c(0, 2, 4), 2))
+    expect_equal(as.numeric(layer_scales(p)$x$get_breaks()), c(0, 2, 4))
+    # Relative to an event at week 2 in arm A and week 0 in arm B.
+    leaving$op <- ifelse(leaving$arm == "A", 2, 0)
+    p <- plotTrend(leaving, "y", "week", "id", group.by = "arm",
+        align.to = "op", n.table = TRUE)
+    expect_equal(numbers(p)$x, rep(c(-2, 0, 2, 4), 2))
+    expect_equal(n_of(p), c(3, 2, 1, 0, 0, 1, 2, 2))
+    leaving$date <- as.Date("2024-01-01") + 7 * leaving$week
+    p <- plotTrend(leaving, "y", "date", "id", group.by = "arm",
+        n.table = TRUE)
+    expect_equal(n_of(p), counted[-c(4, 8)])
+    expect_equal(as.numeric(numbers(p)$x[1:3]),
+        as.numeric(as.Date("2024-01-01") + c(0, 14, 28)))
+})
+
+test_that("n.table counts per interval when samples have their own times", {
+    own <- SummarizedExperiment(colData = DataFrame(
+        id = rep(c("a", "b", "c"), c(4, 3, 2)),
+        t = c(0.5, 0.7, 1.2, 3.1, 0.1, 2, 3.9, 1.9, 2.2),
+        y = c(1:8, NA)))
+    p <- plotTrend(own, "y", "t", "id", n.table = TRUE)
+    # a has two samples before 1; b is sampled at 2, in the interval from 2
+    # to 3; the value of c at 2.2 is missing.
+    expect_equal(n_of(p), c(2, 2, 1, 2))
+    expect_equal(numbers(p)$x, 1:4 - 0.5)
+    lines <- drawn(p, "GeomVline")[[1L]]
+    expect_equal(lines$xintercept, 0:4)
+    expect_identical(as.integer(unique(lines$PANEL)), 2L)
+    expect_equal(as.numeric(layer_scales(p)$x$get_breaks()), 0:4)
+    expect_identical(drawn(p, "GeomText")[[2L]]$label, "subjects per interval")
+    # Dates and times of day: the same count between the lines drawn.
+    start <- list(as.Date("2024-01-01"),
+        as.POSIXct("2024-01-01", tz = "UTC"))
+    for (from in start) {
+        step <- if (inherits(from, "Date")) 100 else 36000
+        own$when <- from + step * own$t
+        p <- plotTrend(own, "y", "when", "id", n.table = TRUE)
+        at <- drawn(p, "GeomVline")[[1L]]$xintercept
+        i <- findInterval(as.numeric(own$when), as.numeric(at),
+            rightmost.closed = TRUE)
+        n <- vapply(seq_len(length(at) - 1L), function(k)
+            length(unique(own$id[i == k & !is.na(own$y)])), integer(1L))
+        expect_equal(n_of(p), n)
+        expect_true(all(n_of(p) <= 3))
+    }
+    # Quarters of a cycle: weeks 0 to 3 are at 0 and 1 of a period of 2.
+    expect_no_message(p <- plotTrend(crossover, "y", "week", "id",
+        period = 2, n.table = TRUE))
+    expect_equal(n_of(p), c(4, 0, 4, 0))
+})
+
+test_that("n.table counts in each facet and works with events and fits", {
+    crossover$y[1L] <- NA
+    model <- data.frame(week = 0:3, estimate = 5, lower = -30, upper = 40)
+    p <- plotTrend(crossover, "y", "week", "id", facet.by = "sequence",
+        fit = model, events = treatments, n.table = TRUE)
+    d <- numbers(p)
+    layout <- ggplot_build(p)$layout$layout
+    expect_identical(nrow(layout), 4L)
+    d$sequence <- layout$sequence[match(d$PANEL, layout$PANEL)]
+    # Subject a, of the sequence BA, has no value at week 0.
+    expect_equal(as.numeric(d$label[d$sequence == "BA"]), c(1, 2, 2, 2))
+    expect_equal(as.numeric(d$label[d$sequence == "AB"]), c(2, 2, 2, 2))
+    # The fit is drawn in the panels of the values only.
+    ribbon <- drawn(p, "GeomRibbon")[[1L]]
+    top <- layout$PANEL[layout$.part == "values"]
+    expect_setequal(as.integer(ribbon$PANEL), as.integer(top))
+    expect_equal(unique(ribbon$ymin), -30)
+})
+
+test_that("n.table counts samples without a group and changing groups", {
+    leaving$arm[leaving$id == "e"] <- NA
+    p <- plotTrend(leaving, "y", "visit", "id", group.by = "arm",
+        n.table = TRUE)
+    expect_equal(n_of(p), c(3, 2, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0))
+    expect_identical(y_axis(p, 2L)[[3L]], c("A", "B", "NA"))
+    expect_identical(unique(numbers(p)$colour),
+        c(.okabe_ito[1:2], .na_colour))
+    leaving$arm <- ifelse(leaving$week == 0, "before", "after")
+    p <- plotTrend(leaving, "y", "visit", "id", group.by = "arm",
+        n.table = TRUE)
+    expect_equal(n_of(p), c(0, 4, 3, 0, 4, 0, 0, 0))
+})
+
+test_that("n.table says what it cannot count", {
+    trend <- function(...) plotTrend(leaving, "y", "visit", ...)
+    expect_error(trend("id", n.table = NA), "'n.table' must be TRUE")
+    one <- leaving[, leaving$id == "a"]
+    expect_error(plotTrend(one, "y", "visit", n.table = TRUE),
+        "'n.table' needs 'group'")
+    expect_error(trend("id", n.table = TRUE, detection = 0),
+        "cannot be combined with 'detection'")
+    expect_error(trend("id", n.table = TRUE, group.by = "week"),
+        "'week' has numbers")
+    leaving$y <- NA_real_
+    expect_error(trend("id", n.table = TRUE), "nothing to count")
+})
