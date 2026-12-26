@@ -1,3 +1,13 @@
+Changes in version 0.99.100 (2026-12-26)
++ plotSurvival has competing, the time of a competing event such as death:
+  it draws the cumulative incidence of the event (Aalen-Johansen estimate),
+  rising from 0, and that of the competing event as a dashed line, which
+  show.competing = FALSE leaves out; end is then the time until which each
+  subject was followed
++ plotTrend has n.table: the number of subjects per group and visit below
+  the panel, or per interval of the time axis when samples have their own
+  times
+
 Changes in version 0.99.99 (2026-12-26)
 + plotRmcorr: several names in x.var or y.var give a heatmap of the
   repeated-measures correlation of each pair, with dots for adjusted

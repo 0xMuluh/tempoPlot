@@ -29,6 +29,7 @@ plotTrend(x, ...)
   group.by = NULL,
   facet.by = NULL,
   max.gap = NULL,
+  n.table = FALSE,
   ...
 )
 
@@ -174,6 +175,12 @@ consecutive samples are further apart than this, in \code{time.col}
 units. For visits, \code{NULL} breaks lines at visits without a
 sample; otherwise \code{NULL} never breaks lines. (Default: \code{NULL})}
 
+\item{n.table}{\code{Logical scalar}. Should the number of subjects with a
+value of \code{y} be written below the panel, per \code{group.by} group
+and visit? For other times, see Details. Needs \code{group}, and a
+\code{group.by} with groups, not numbers. Not combined with
+\code{detection}. (Default: \code{FALSE})}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -214,6 +221,30 @@ treatment and whether they return to the start in the washout. They do not
 estimate the effect of the treatment, which needs a model with treatment,
 period and sequence. The mean at each time is over the samples at that
 time, so subjects who drop out change it.
+
+\strong{Numbers below the panel.} \code{n.table = TRUE} counts subjects,
+not samples, among the values that are drawn: after \code{align.to},
+\code{baseline} and \code{rolling}, and without missing values of
+\code{y}. With visits, there is a column for each visit. With numbers or
+dates as time, there is a column for each sampled time if most times have
+several samples and all are at least 1/15 of the time axis apart. Else,
+where nearly every sample has its own time, lines divide the table at the
+breaks of the time axis. Each number is then the subjects with at least one
+sample from the line on its left up to, but not at, the line on its right;
+the last column also includes the line on its right. With \code{period}, the
+columns are always the four quarters of the cycle. A number per interval is
+not the number of subjects at one time, nor the number behind a point of a
+curve. A subject counts once per column, but in several columns if it is
+sampled again, so the columns do not add up to the number of subjects. A
+subject whose group changes counts in each of its groups. The numbers do not
+tell why subjects are missing. Numbers that would overlap are left out; 0 is
+written as 0.
+
+The table is placed by the scale of the y axis and the theme. Titles and
+single settings of \code{theme()} can be added as usual, but another y
+scale or a complete theme such as \code{theme_bw()} breaks its layout. A
+layer added to the plot is also drawn in the table unless its data have a
+column \code{.part} with the value \code{"values"}.
 
 A trend of \code{y} within a window raises the rolling variance and
 autocorrelation by itself. Dakos et al. (2012) therefore remove slow
@@ -266,6 +297,22 @@ plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
     group.by = "sex", smooth = "median", band = c(0.25, 0.75),
     show.individuals = FALSE) +
     ggplot2::labs(x = "Visit", y = "Diversity")
+
+# The same with the number of subjects at each visit
+plotTrend(tse, y = "diversity", time.col = "visit", group = "subject",
+    group.by = "sex", smooth = "median", band = c(0.25, 0.75),
+    show.individuals = FALSE, n.table = TRUE) +
+    ggplot2::labs(x = "Visit", y = "Diversity", colour = "Sex",
+        fill = "Sex")
+
+# By the time of each sample in the first year, with the subjects sampled
+# in each interval: nobody was sampled between 4 and 6 months, so the curves
+# rest on no data there
+plotTrend(tse[, tse$time < 12], y = "diversity", time.col = "time",
+    group = "subject", group.by = "sex", smooth = "loess",
+    n.table = TRUE) +
+    ggplot2::labs(x = "Time from the first sample (months)",
+        y = "Diversity", colour = "Sex", fill = "Sex")
 
 # Mean diversity per visit and sex from a linear model, with 95\%
 # confidence intervals; each subject has one sample per visit
