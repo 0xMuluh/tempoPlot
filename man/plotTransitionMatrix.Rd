@@ -103,7 +103,7 @@ each visit joined by lines to those at the next visit.
 Rows are the state before a transition and columns the state after it;
 the diagonal holds the samples that stayed in their state. Samples with a
 missing state break the chain: no transition is counted to or from them.
-With \code{as.relative = TRUE}, the names of the rows give the number of
+In the matrix of shares, the names of the rows give the number of
 transitions from each state (n), in the order of the panels with
 \code{facet.by}.
 
@@ -114,12 +114,20 @@ the state before: the total of the row times the total of the column,
 divided by all transitions in the panel. Each cell gives the observed
 number and, in brackets, the expected one. If none was observed although
 some were expected, the ratio is 0, which has no place on a log scale;
-the cell is white with a blue edge. A 0 means little where less than one
-transition was expected. If the row or the column has no transitions at
-all, there is no ratio, and the cell is dark grey without a number. Hou
-et al. (2022, doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed
-and expected frequencies of staying in a state, but expect the square of
-the share of the state before.
+the cell is white with a blue edge. White is not the middle of the scale
+here: these ratios are the lowest of all, below the darkest blue. A 0
+means little where less than one transition was expected. If the row or
+the column has no transitions at all, there is no ratio, and the cell is
+dark grey without a number. With \code{facet.by}, the title of a panel
+gives its number of transitions (n). Hou et al. (2022,
+doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed and expected
+frequencies of staying in a state, but expect the square of the share of
+the state before.
+
+The numbers in the cells do not shrink. In a plot 89 mm wide with text of
+7 points, there is room for about ten columns, counted over the panels
+side by side, and for about eight if an expected number is below 0.1.
+With more states or panels the numbers overlap; make the plot larger.
 
 This ratio describes the table; it is not a test. The totals know nothing
 of the subjects, and the transitions of one subject are not independent.
