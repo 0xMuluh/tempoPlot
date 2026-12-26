@@ -17,6 +17,9 @@ plotFeatureScatter(x, ...)
   fit = c("none", "power", "neutral"),
   group.by = NULL,
   label = NULL,
+  time.point = NULL,
+  time.col = NULL,
+  group = NULL,
   ...
 )
 
@@ -32,7 +35,9 @@ object.}
 \item{x.stat, y.stat}{\code{Character scalar}. Statistics on the axes:
 \code{"mean"}, \code{"variance"}, \code{"cv"} (coefficient of
 variation) or \code{"occupancy"} (share of samples with a value above
-zero) of \code{assay.type}, or a numeric column of \code{rowData(x)}.}
+zero) of \code{assay.type}, or a numeric column of \code{rowData(x)}.
+With \code{time.point}, \code{x.stat} is one of the four computed
+statistics and is used for both axes; \code{y.stat} can be left out.}
 
 \item{assay.type}{\code{Character scalar}. Specifies the assay the
 statistics are computed from. (Default: \code{"counts"})}
@@ -49,6 +54,20 @@ computed within each group. (Default: \code{NULL})}
 \item{label}{\code{Character vector} or \code{Logical scalar}. Features
 to name in the plot, or \code{TRUE} for all. (Default: \code{NULL})}
 
+\item{time.point}{\code{Vector} of two values of \code{time.col}. Draws
+\code{x.stat} of the samples at the first time on x and of those at the
+second time on y. (Default: \code{NULL})}
+
+\item{time.col}{\code{Character scalar}. Specifies the column from
+\code{colData(x)} that contains sampling times: numeric, \code{Date},
+\code{POSIXct} or a factor of visits. Needed with \code{time.point}.
+(Default: \code{NULL})}
+
+\item{group}{\code{Character scalar}. Specifies the column from
+\code{colData(x)} that identifies subjects. With \code{time.point}, only
+subjects sampled at both times are kept, and a message says how many
+were left out. (Default: \code{NULL}, all samples at each time)}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -60,7 +79,9 @@ A \code{ggplot} object.
 \code{plotFeatureScatter()} draws one point per feature from two
 statistics, computed from an assay or read from \code{rowData(x)}, and
 optionally a fitted curve: Taylor's power law of mean and variance, or
-the neutral model of occupancy and mean relative abundance.
+the neutral model of occupancy and mean relative abundance. With
+\code{time.point}, it draws one statistic at two times instead, the first
+time on x and the second on y.
 }
 \details{
 With \code{fit = "power"}, both axes are log10 and the slope is given.
@@ -76,6 +97,44 @@ estimate is in the legend; otherwise the estimate is in the subtitle.
 With a fit, points are drawn with transparency, and features with a zero
 statistic on a log axis are not drawn and are left out of the fit.
 }
+\section{One statistic at two times}{
+
+With \code{time.point}, each point is a feature. Both axes have the same
+range, and features on the dashed line have the same value at both times.
+The statistic is computed over the samples at each time, whose number
+\code{n} is in the axis titles; with \code{group}, these are the same
+subjects at both times. With \code{group.by}, it is computed within each
+group, whose \code{n} is in the legend (two numbers if they differ
+between the times); with \code{group}, a subject has the group of its
+first time, and subjects without a group at that time are left out.
+
+The mean and the variance have log10 axes. Features with a value of zero
+at one time are in the grey margin marked 0: at the left those with zero
+at the first time, at the bottom those with zero at the second. A mean of
+zero is a feature that was not detected; a variance of zero is a feature
+with the same value in all samples. The other statistics, and the mean of
+an assay with negative values such as log ratios, have linear axes
+without a margin. Many features can have the same occupancy, so its
+points are sized by their number.
+
+A message gives the number of features that are not drawn: those with an
+occupancy or, on log axes, a mean or variance of zero at both times, and
+those whose statistic cannot be computed at one or both times, such as
+the coefficient of variation of a feature that is absent. With
+\code{group.by}, it gives the number left out in every group and the
+number left out in some groups, which are drawn in the others if they
+have a value there.
+
+Features that are extreme at the first time move towards the mean at the
+second time by chance alone (regression to the mean). Abundant features
+below the line and rare features above it are therefore no proof of a
+change; compare with subjects or times without an intervention. The plot
+shows statistics over subjects, not the change of each subject, and it
+tests nothing. Whether a rare feature is detected depends on sequencing
+depth, and means of raw counts also differ when the depth differs between
+the times: use relative or absolute abundances. No fit is drawn.
+}
+
 \examples{
 data("hitchip1006", package = "miaTime")
 tse <- hitchip1006[, hitchip1006$time == 0]
@@ -99,6 +158,32 @@ tse <- miaTime::addStability(tse, time.col = "Time.hr",
 tse <- miaTime::addBimodality(tse, assay.type = "clr")
 plotFeatureScatter(tse, x.stat = "stability", y.stat = "bimodality",
     label = TRUE)
+
+# Mean relative abundance of each species before (T0) and after (T1)
+# treatment in 19 subjects with inflammatory bowel disease
+data("HMP_2019_ibdmdb", package = "miaTime")
+tse <- HMP_2019_ibdmdb
+tse$visit <- factor(tse$time_point, levels = c("T0", "T1"))
+plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
+    time.point = c("T0", "T1"), time.col = "visit", group = "subject_id")
+
+# The same within each type of the disease
+plotFeatureScatter(tse, x.stat = "mean", assay.type = "relabundance",
+    time.point = c("T0", "T1"), time.col = "visit", group = "subject_id",
+    group.by = "disease_subtype") +
+    ggplot2::labs(colour = "Disease")
+
+# Share of the subjects with each species
+plotFeatureScatter(tse, x.stat = "occupancy",
+    assay.type = "relabundance", time.point = c("T0", "T1"),
+    time.col = "visit", group = "subject_id")
+
+# The same within each type of the disease
+plotFeatureScatter(tse, x.stat = "occupancy",
+    assay.type = "relabundance", time.point = c("T0", "T1"),
+    time.col = "visit", group = "subject_id",
+    group.by = "disease_subtype") +
+    ggplot2::labs(colour = "Disease")
 }
 \references{
 Taylor LR (1961). Aggregation, variance and the mean. \emph{Nature}
