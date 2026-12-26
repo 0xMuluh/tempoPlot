@@ -595,7 +595,9 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
     # has no infinite positions and ends 0.6 from the first and last.
     ends <- if (is.factor(numbers$.x)) c(0.4, nlevels(numbers$.x) + 0.6) else
         .time_restore(c(-Inf, Inf), numbers$.x)
-    part <- numbers[1L, ".part", drop = FALSE]
+    # In columns, as ggplot2 warns of constants when facets repeat the row.
+    part <- data.frame(.part = numbers$.part[1L], .xmin = ends[1L],
+        .xmax = ends[2L], .y = base - 1)
     size <- .base_size()
     if (is.null(top)) {
         default <- scale_y_continuous()$get_transformation()
@@ -607,7 +609,7 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
     in_table <- function(l) min(l) <= base - 0.5
     list(
         # Covers the grid lines behind the numbers.
-        geom_rect(aes(xmin = ends[1L], xmax = ends[2L], ymin = -Inf,
+        geom_rect(aes(xmin = .data$.xmin, xmax = .data$.xmax, ymin = -Inf,
             ymax = Inf), data = part, inherit.aes = FALSE, fill = "white"),
         # The lines end below the heading.
         if (!is.null(lines)) geom_segment(aes(x = .data$.x, xend = .data$.x,
@@ -618,7 +620,7 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
             colour = if (by) .data$.by), data = numbers,
             inherit.aes = FALSE, size = .text_size(), show.legend = FALSE,
             check_overlap = check.overlap),
-        if (!is.null(heading)) geom_text(aes(x = ends[1L], y = base - 1,
+        if (!is.null(heading)) geom_text(aes(x = .data$.xmin, y = .data$.y,
             label = heading), data = part, inherit.aes = FALSE,
             hjust = -0.05, size = .text_size(), colour = "grey30"),
         scale_y_continuous(expand = expand,
