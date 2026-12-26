@@ -18,6 +18,7 @@ plotSwimmer(x, ...)
   missing = c("break", "show", "drop"),
   events = NULL,
   layout = c("lane", "tile"),
+  align.to = NULL,
   ...
 )
 
@@ -48,10 +49,17 @@ per experiment that marks the samples it contains.}
 \code{layout = "tile"}, which requires it. (Default: \code{NULL})}
 
 \item{order.by}{\code{Character scalar}. Orders subjects by their first
-sampling time (\code{"first"}) or by number of samples, most first
-(\code{"n"}). Ties are broken by the time from the first to the last
-sample, longest first, then keep the order of \code{group}. The first
-subject is at the top. (Default: \code{"first"})}
+sampling time (\code{"first"}), by number of samples, most first
+(\code{"n"}), or by the column of \code{colData(x)} with this name.
+The column must have one value per subject: numbers and dates are
+sorted from the smallest, factors by their levels and text by the
+alphabet, and subjects without a value come last. Subjects with the
+same value are ordered as with \code{"first"}. Remaining ties are
+broken by the time from the first to the last sample, longest first,
+then keep the order of \code{group}. The first subject is at the top.
+\code{"first"}, \code{"n"} and abbreviations such as \code{"f"} always
+have the meaning above, so a column with such a name must be renamed to
+order by it. (Default: \code{"first"})}
 
 \item{max.gap}{\code{Numeric scalar}. Breaks a lane where consecutive
 samples of a subject are further apart than this, in \code{time.col}
@@ -76,13 +84,24 @@ subjects. With \code{layout = "tile"}, \code{label} sets the line type
 of bands and lines and the shape of markers on a row. Events without a
 label (\code{NA} or \code{""}) are called \code{"no label"} in the
 legend if others have one. If no event has a label, there is no legend
-for the events. (Default: \code{NULL})}
+for the events. With \code{align.to}, give the times as they are, not
+relative to it. (Default: \code{NULL})}
 
 \item{layout}{\code{Character scalar}. Draws a lane that joins the
 samples of each subject (\code{"lane"}) or fills the row of each
 subject with one tile per sample, coloured by \code{colour.by}
 (\code{"tile"}). Not available for a \code{MultiAssayExperiment}.
 (Default: \code{"lane"})}
+
+\item{align.to}{\code{Character scalar}. Specifies the column from
+\code{colData(x)} with the time of an event for each subject, such as
+the start of a treatment, with the type of \code{time.col}. Time is
+then drawn relative to the event, marked by a dashed line at 0, in days
+for \code{Date} and hours for \code{POSIXct} times. The column must
+have one value per subject. Subjects without the event (\code{NA}) are
+left out with a message, together with their \code{events}. Not
+available for visits or for a \code{MultiAssayExperiment}.
+(Default: \code{NULL})}
 }
 \value{
 A \code{ggplot} object.
@@ -128,6 +147,27 @@ as boxes and markers.
 Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
 change. Each row is one subject, so the plot has no summary over subjects.
+
+With a column in \code{order.by}, the plot does not show the values that
+order the rows, so name the column in the caption. An example is to group
+subjects by the state of their first sample, as in Serrano et al. (2019,
+doi:10.1038/s41591-019-0465-8, Fig. 4a and b).
+
+With \code{align.to}, all rows have their event at 0, as in Serbanescu et
+al. (2025, doi:10.1186/s12916-025-04511-2, Fig. 2A), and
+\code{order.by = "first"} puts the subjects sampled longest before their
+event at the top. \code{events} move with their subject. An event of all
+subjects is then at a different place in each row, so it is drawn on every
+row and not across them. Each subject can have one event in
+\code{align.to}. Subjects without it are not in the plot, so the plot
+cannot show whether a change after 0 also happens without the event. Far
+from 0, few subjects may have samples.
+
+Aligned tiles are not cut at 0, as a tile reaches halfway to the next
+sample: the tile of the last sample before the event can end after it, or
+that of the first sample after the event can begin before it. A colour that
+crosses 0 is therefore no sign that the state lasted beyond the event or
+began before it. The ticks show on which side of 0 each sample is.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
@@ -183,6 +223,16 @@ plotSwimmer(tse, time.col = "day", group = "person_id",
     colour.by = "enterotype", max.gap = 1, layout = "tile") +
     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
 
+# The same women, grouped by the enterotype of their first sample
+first <- tse[, order(tse$day)]
+first <- first[, !duplicated(first$person_id)]
+tse$first.type <- first$enterotype[match(tse$person_id, first$person_id)]
+plotSwimmer(tse, time.col = "day", group = "person_id",
+    colour.by = "enterotype", max.gap = 1, layout = "tile",
+    order.by = "first.type") +
+    ggplot2::labs(x = "Day", y = "Person (by first enterotype)",
+        fill = "Enterotype")
+
 # Events of single subjects, and gaps of more than five weeks
 # (illustrative values, not data)
 infants <- data.frame(infant = rep(c("A", "B", "C"), c(6, 5, 4)),
@@ -215,4 +265,31 @@ plotSwimmer(se, time.col = "week", group = "infant",
     colour.by = "type", events = events) +
     ggplot2::labs(x = "Week", y = "Infant", colour = "Community type",
         linetype = "Event")
+
+# The same invented infants, in weeks since the first solid food of each
+se$solids <- unname(c(A = 9, B = 7, C = 11)[se$infant])
+events <- data.frame(infant = c("A", "C"), start = c(3, 6),
+    end = c(5, 8), label = "antibiotics")
+plotSwimmer(se, time.col = "week", group = "infant",
+    colour.by = "type", events = events, layout = "tile",
+    align.to = "solids") +
+    ggplot2::labs(x = "Weeks since the first solid food", y = "Infant",
+        fill = "Community type", linetype = "Event",
+        title = "Invented infants, not data")
+
+# Invented patients: days since an operation, which E did not have. The
+# new menu came on one date, which is another day for each patient
+n <- c(A = 5, B = 4, C = 5, D = 4, E = 3)
+day <- as.Date("2024-03-01")
+patients <- data.frame(patient = rep(names(n), n),
+    date = day + c(0, 4, 9, 15, 22, 2, 8, 14, 25, 5, 10, 13, 20, 28,
+        3, 16, 21, 30, 1, 9, 18),
+    operation = day + rep(c(7, 12, 11, 18, NA), n))
+se <- SummarizedExperiment::SummarizedExperiment(
+    matrix(0, 1, nrow(patients)), colData = patients)
+plotSwimmer(se, time.col = "date", group = "patient",
+    align.to = "operation",
+    events = data.frame(start = day + 17, label = "new menu")) +
+    ggplot2::labs(x = "Days since the operation", y = "Patient",
+        fill = "Event", title = "Invented patients, not data")
 }
