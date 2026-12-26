@@ -158,6 +158,7 @@ importFrom(ggplot2,
   geom_path,
   geom_point,
   geom_pointrange,
+  geom_polygon,
   geom_rect,
   geom_ribbon,
   geom_rug,
@@ -214,6 +215,7 @@ importFrom(ggplot2,
 )
 importFrom(ggrepel,geom_text_repel)
 importFrom(grDevices,
+  contourLines,
   hcl.colors,
   n2mfrow
 )
@@ -222,6 +224,7 @@ importFrom(methods,
   setMethod
 )
 importFrom(stats,
+  IQR,
   aggregate,
   approx,
   as.dendrogram,
@@ -232,6 +235,7 @@ importFrom(stats,
   cov,
   density,
   dist,
+  dnorm,
   hclust,
   lm,
   lowess,

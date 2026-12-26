@@ -1,3 +1,10 @@
+Changes in version 0.99.101 (2026-12-26)
++ plotPath has reference: samples such as healthy donors are drawn as a grey
+  background behind the paths, with the region that holds 90% of them
++ plotProfiles has highlight: the features named are coloured over all
+  others in grey; with clust.col = NULL there is one panel per subject
+  instead of per cluster
+
 Changes in version 0.99.100 (2026-12-26)
 + plotSurvival has competing, the time of a competing event such as death:
   it draws the cumulative incidence of the event (Aalen-Johansen estimate),
