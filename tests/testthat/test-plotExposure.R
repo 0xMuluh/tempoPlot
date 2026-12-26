@@ -80,6 +80,80 @@ test_that("plotExposure writes the numbers under observation", {
     expect_s3_class(ggplotGrob(p), "gtable")
 })
 
+test_that("plotExposure writes the number each share is divided by", {
+    # Six subjects from 0 to 20 and five from 0 to 8, at the times 0, 7, 14.
+    se <- SummarizedExperiment(colData = DataFrame(
+        id = rep(paste0("s", 1:11), each = 2L),
+        t = c(rep(c(0, 20), 6), rep(c(0, 8), 5))))
+    ev <- data.frame(id = "s1", start = 0, end = 20)
+    p <- plot_toy(se, ev, observed = NULL, step = 7)
+    expect_equal(p$data$.time, c(0, 7, 14))
+    expect_equal(p$data$.n, c(11, 11, 6))
+    expect_equal(p$data$.share, 1 / c(11, 11, 6))
+    # The step of 7 runs from 3.5 to 10.5: 11 at 10, where only 6 are left.
+    d <- table_layer(p)
+    expect_equal(d$x, seq(0, 14, 2))
+    expect_equal(as.numeric(d$label), c(11, 11, 11, 11, 11, 11, 6, 6))
+
+    origin <- as.Date("2024-02-27")
+    se$t <- origin + se$t
+    ev$start <- origin + ev$start
+    ev$end <- origin + ev$end
+    d <- table_layer(plot_toy(se, ev, observed = NULL, step = 7))
+    expect_gt(nrow(d), 1L)
+    expect_equal(as.numeric(d$label),
+        ifelse(d$x - as.numeric(origin) < 10.5, 11, 6))
+})
+
+test_that("plotExposure has a number about every five days", {
+    se <- SummarizedExperiment(colData = DataFrame(id = "e",
+        t = c(-9, 29)))
+    ev <- data.frame(id = "e", start = 0, end = 1)
+    p <- plot_toy(se, ev, observed = NULL)
+    expect_equal(table_layer(p)$x, seq(-5, 25, 5))
+    # A first time of 1 has a number too.
+    se$t <- c(1, 33)
+    p <- plot_toy(se, ev, observed = NULL)
+    expect_equal(table_layer(p)$x, c(1, seq(5, 30, 5)))
+})
+
+test_that("plotExposure draws one subject and one visit", {
+    # Only a, on X from 1 to 3.
+    p <- plot_toy(toy[, toy$id == "a"], courses[1L, ])
+    expect_equal(p$data$.n, rep(1, 6))
+    expect_equal(p$data$.share, c(0, 1, 1, 1, 0, 0))
+    expect_equal(as.numeric(table_layer(p)$label), rep(1, 6))
+
+    # Four subjects at one visit, one of them exposed.
+    se <- SummarizedExperiment(colData = DataFrame(id = letters[1:4],
+        t = factor(rep("V1", 4))))
+    ev <- data.frame(id = "a", start = "V1", end = "V1", label = "X")
+    p <- suppressWarnings(plot_toy(se, ev, observed = NULL))
+    expect_equal(p$data$.share, 1 / 4)
+    expect_equal(as.numeric(table_layer(p)$label), 4)
+    # The same as a number.
+    se$t <- 3
+    ev$start <- ev$end <- 3
+    p <- suppressWarnings(plot_toy(se, ev, observed = NULL))
+    expect_equal(p$data$.share, 1 / 4)
+    expect_equal(table_layer(p)$x, 3)
+    expect_equal(layer_data(p, 1L)$x, c(2.5, 3.5))
+})
+
+test_that("plotExposure takes a MultiAssayExperiment", {
+    # The second experiment has no sample of d, so nobody is on Y.
+    cd <- colData(toy)
+    rownames(cd) <- paste0("p", 1:8)
+    se <- SummarizedExperiment(matrix(1, 1L, 8L,
+        dimnames = list("f", rownames(cd))))
+    mae <- MultiAssayExperiment::MultiAssayExperiment(
+        list(all = se, few = se[, 1:6]), colData = cd)
+    expect_equal(plot_toy(mae)$data, plot_toy()$data)
+    p <- plot_toy(mae, experiment = "few")
+    expect_equal(p$data$.n, c(3, 3, 3, 2, 2, 2))
+    expect_equal(p$data$.share, c(0, 2 / 3, 1, 1, 1 / 2, 0))
+})
+
 test_that("plotExposure leaves out times with few subjects", {
     p <- plot_toy(min.n = 4)
     expect_equal(p$data$.time[p$data$.label == "X"], c(1, 2))
