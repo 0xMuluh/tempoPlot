@@ -66,8 +66,8 @@ test_that("each tile is the correlation of the figure of one pair", {
 
 test_that("the heatmap has fixed colours centred on zero", {
     p <- plotRmcorr(toy, c("u", "v"), c("f", "g", "age"), group = "id")
-    scale <- get_guide_data(p, "fill")
-    expect_equal(range(scale$.value), c(-1, 1))
+    scale <- ggplot_build(p)$plot$scales$get_scales("fill")
+    expect_equal(scale$get_limits(), c(-1, 1))
     tiles <- layer_data(p, 1L)
     fill <- tiles$fill[match(paste(c("u", "u"), c("g", "age")),
         paste(p$data$.x, p$data$.y))]
@@ -130,6 +130,10 @@ test_that("pairs that cannot be computed are missing", {
     x$none <- rep(NA_real_, 7)
     p <- plotRmcorr(x, c("u", "logs", "few", "none", "age"), "f",
         group = "id")
+    # Subject 1 has one sample of h, which leaves one subject.
+    one <- plotRmcorr(toy, c("u", "v"), "h", group = "id")
+    expect_match(get_labs(one)$caption,
+        "Per pair: 1 subject, 1 error degree of freedom", fixed = TRUE)
     expect_identical(as.character(p$data$.x[is.na(p$data$.r)]),
         c("logs", "few", "none", "age"))
     expect_match(get_labs(p)$caption, "1 test)", fixed = TRUE)

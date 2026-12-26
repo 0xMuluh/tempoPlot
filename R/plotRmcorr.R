@@ -13,7 +13,8 @@
 #'   Variables on the x and y axes: columns of \code{colData(x)}, features of
 #'   \code{assay.type}, or \code{"<dimred>:<component>"}. If either has
 #'   several names, a heatmap has the variables of \code{x.var} in columns
-#'   and those of \code{y.var} in rows, in the order given.
+#'   and those of \code{y.var} in rows, in the order given. Long names are
+#'   easier to read in rows.
 #'
 #' @param group \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that identifies subjects.
@@ -294,15 +295,18 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
         paste0(if (any(df$.q < threshold, na.rm = TRUE)) "Dots: " else
             "No pair with ", p, " < ", threshold, " (", method, tests,
             ngettext(tests, " test)", " tests)")),
-        paste0("Per pair: ", span(df$.subjects), " subjects, ",
-            span(df$.df), " error degrees of freedom"),
+        paste0("Per pair: ", span(df$.subjects),
+            ngettext(max(df$.subjects, na.rm = TRUE), " subject, ",
+                " subjects, "), span(df$.df), " error ",
+            ngettext(max(df$.df, na.rm = TRUE), "degree", "degrees"),
+            " of freedom"),
         if (none > 0L) paste0("Dark grey: not computable (", none,
             ngettext(none, " pair)", " pairs)"))), collapse = "\n")
 }
 
 # Heatmap of the table of .rmcorr_pairs().
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_point labs theme
-#'   scale_x_discrete scale_y_discrete element_text element_blank
+#'   scale_x_discrete scale_y_discrete element_text element_blank unit
 .plot_rmcorr_pairs <- function(df, threshold, p.adj.method, ...) {
     p <- ggplot(df, aes(x = .data$.x, y = .data$.y)) +
         geom_tile(aes(fill = .data$.r), ...) +
@@ -317,7 +321,9 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
             fill = "repeated-measures correlation (r_rm)",
             caption = .rmcorr_caption(df, threshold, p.adj.method)) +
         .theme_tempoPlot() +
+        # A bar about as wide as its title.
         theme(panel.grid = element_blank(),
+            legend.key.width = unit(3 * .base_size(), "pt"),
             plot.caption = element_text(hjust = 0),
             plot.caption.position = "plot")
     # Names that do not fit side by side on a page of one column, about 80
