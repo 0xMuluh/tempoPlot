@@ -130,8 +130,10 @@ others count as dropouts, so a message gives their number.
 
 For \code{"arrival"} and \code{"loss"}, only subjects without and with
 the feature at their first sample are at risk. The number at risk at a
-time counts the subjects whose event or last sample is not before it.
-Times are in \code{time.col} units: days for \code{Date}, hours for
+time counts the subjects whose event or last sample is not before it. With
+\code{competing}, a subject is at risk until \code{event}, the competing
+event or \code{end} (without \code{end}, its last sample), whichever comes
+first. Times are in \code{time.col} units: days for \code{Date}, hours for
 \code{POSIXct} times and visit steps for visits.
 
 \strong{Competing events.} With \code{competing}, the curve gives, at each
@@ -146,10 +148,10 @@ One minus a Kaplan-Meier curve that treats the competing event as censoring
 is too high. Censoring means that the event can still come later, so the
 estimate gives subjects who died the same chance of the event as those who
 are still followed (Austin et al. 2016). Latouche et al. (2013) advise to
-report the incidence of all events, because a treatment can lower the
-incidence of one event only by raising that of the other. No test is drawn.
-A log-rank test compares rates among the subjects still without an event,
-not these curves; for the curves, use Gray's test.
+report the incidence of all events, because a treatment may lower the
+incidence of one event merely by making the other more frequent. No test is
+drawn. A log-rank test compares rates among the subjects still without an
+event, not these curves; for the curves, use Gray's test.
 
 The first of the two events counts, and \code{event} if both have the same
 time. As \code{event} is only seen in samples, one that happened between
