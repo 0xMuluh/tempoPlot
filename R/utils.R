@@ -555,11 +555,12 @@
 # value "change" subtracts the first sample of each subject and
 # "occupancy" marks values above detection. level "group" averages over
 # the samples of each panel at each time, without NA values; .panel is then
-# a factor.
+# a factor. hint names the remedy for too many panels of subjects.
 #' @importFrom SummarizedExperiment colData
 #' @importFrom stats aggregate na.pass
 .feature_table <- function(x, time.col, group, assay.type, features, top,
-        value = "raw", level = "subject", group.by = NULL, detection = 0) {
+        value = "raw", level = "subject", group.by = NULL, detection = 0,
+        hint = "level = \"group\" or fewer subjects") {
     .check_longitudinal(x, time.col, group)
     .check_column(x, group.by)
     .check_assay_name(x, assay.type)
@@ -581,8 +582,7 @@
     panel <- if (level == "subject") subject else if (is.null(group.by))
         rep("", ncol(x)) else .group_factor(x, group.by)
     if (level == "subject") {
-        .check_panels(length(unique(subject)),
-            "level = \"group\" or fewer subjects")
+        .check_panels(length(unique(subject)), hint)
     } else if (!is.null(group)) {
         known <- !is.na(panel)
         .single_sample_means(colData(x)[[time.col]][known], panel[known])

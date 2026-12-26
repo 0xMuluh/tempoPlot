@@ -1,3 +1,35 @@
+Changes in version 0.99.102 (2026-12-26)
++ plotTimeline: a column track in events draws one row per drug or type of
+  event, so that events at the same time do not cover each other
++ plotComposition has parent.col: features are coloured by their parent,
+  such as the phylum, with one hue per parent and shades for its features,
+  which are stacked and listed together
+
+Changes in version 0.99.101 (2026-12-26)
++ plotPath has reference: samples such as healthy donors are drawn as a grey
+  background behind the paths, with the region that holds 90% of them
++ plotProfiles has highlight: the features named are coloured over all
+  others in grey; with clust.col = NULL there is one panel per subject
+  instead of per cluster
+
+Changes in version 0.99.100 (2026-12-26)
++ plotSurvival has competing, the time of a competing event such as death:
+  it draws the cumulative incidence of the event (Aalen-Johansen estimate),
+  rising from 0, and that of the competing event as a dashed line, which
+  show.competing = FALSE leaves out; end is then the time until which each
+  subject was followed
++ plotTrend has n.table: the number of subjects per group and visit below
+  the panel, or per interval of the time axis when samples have their own
+  times
+
+Changes in version 0.99.99 (2026-12-26)
++ plotRmcorr: several names in x.var or y.var give a heatmap of the
+  repeated-measures correlation of each pair, with dots for adjusted
+  p-values below threshold and the number of tests in the caption;
+  p.adj.method sets the adjustment
++ plotRmcorr: a clear error for infinite values, such as the logarithm of
+  zero
+
 Changes in version 0.99.98 (2026-12-26)
 + plotTransitionMatrix has expected: the colour is the observed over the
   expected number of transitions, on a log scale centred on 1, with both
