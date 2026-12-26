@@ -1,3 +1,9 @@
+Changes in version 0.99.96 (2026-12-26)
++ plotSwimmer: order.by also takes a column of colData with one value per
+  subject, such as the state of the first sample
++ plotSwimmer has align.to: time is drawn relative to an event of each
+  subject, as in plotTrend
+
 Changes in version 0.99.95 (2026-12-26)
 + plotIndividuality has state.col: the pairs of samples within subjects are
   split by the states of the two samples, with the numbers of pairs and of
