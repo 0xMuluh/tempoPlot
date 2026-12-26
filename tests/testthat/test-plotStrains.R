@@ -119,12 +119,12 @@ test_that("plotStrains draws samples without a call on no strain's lane", {
     expect_equal(as.numeric(calls(p)$y), c(1.3, 1.1, 0.7, 0.7))
     expect_equal(as.numeric(others(p)$x), 4)
     expect_equal(as.numeric(others(p)$y), 0.9)
-    p <- plot_toy(strain_se(c(s1 = "ABCD-")))
-    expect_equal(as.numeric(calls(p)$y), c(1.3, 1.15, 0.85, 0.7))
+    p <- plot_toy(strain_se(c(s1 = "ABCD-D")))
+    expect_equal(as.numeric(calls(p)$y), c(1.3, 1.15, 0.85, 0.7, 0.7))
     expect_equal(as.numeric(others(p)$y), 1)
     # The lanes and the free line are evenly spaced over the row.
     for (n in 2:12) {
-        y <- .lane_offset(c(seq_len(n), NA), n)
+        y <- .lane_offset(c(seq_len(n), NA), rep(n, n + 1))
         expect_equal(sort(y), seq(-0.3, 0.3, length.out = n + 1))
         expect_false(is.unsorted(-y[seq_len(n)]))
     }

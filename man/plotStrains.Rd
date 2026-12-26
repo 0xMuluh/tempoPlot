@@ -38,7 +38,8 @@ object with species as rows.}
 \code{colData(x)} that identifies subjects.}
 
 \item{features}{\code{Character vector}. The species to draw, row names
-of \code{x}, one panel each in this order.}
+of \code{x}, one panel each in this order. A species without a strain
+call in any subject drawn has no panel, with a message.}
 
 \item{strain.type}{\code{Character scalar}. Specifies the assay with the
 name of the strain of each species in each sample, a character matrix.
@@ -89,12 +90,12 @@ the lanes, from the top, give the order in which the strains were first
 seen in the subject: the first strains of two subjects need not be the
 same strain. A subject can have at most 12 strains of a species.
 
-In the middle of the row, an open circle is a sample with the species but
-without a strain name (not typed), and a cross is a sample without the
-species (not detected). At low coverage a strain cannot be
-typed, so an open circle never means that a strain was lost, and a species
-that was not detected may still be there. Where nothing is drawn, there
-is no sample.
+An open circle is a sample with the species but without a strain name (not
+typed), and a cross is a sample without the species (not detected). In
+subjects with several strains they are between the lanes, on none of them.
+At low coverage a strain cannot be typed, so an open circle never means
+that a strain was lost, and a species that was not detected may still be
+there. Where nothing is drawn, there is no sample.
 
 A thick solid line joins the same strain in consecutive samples of a
 subject. A thin dashed line joins it to the next sample that shows it
@@ -112,8 +113,9 @@ without any call are left out of the panel, with a message.
 
 With \code{partner.col}, a strain is the partner's when any sample of the
 partner has a strain of that name, whatever its time. This does not prove
-a transmission or its direction. A partner without a strain call of the
-species is \code{"partner not typed"}.
+a transmission or its direction. \code{"partner: no strain call"} means
+that no sample of the partner has a strain name for the species, whether
+it was not typed or not detected.
 
 The plot does not decide what the same strain is. This is done before, by
 clustering all samples together or by sequence typing, and the cut-off
@@ -138,8 +140,8 @@ circles of strains that are the mother's.
 # detected and a space is a day without a sample
 day <- c(1, 3, 7, 14, 30, 60, 90)
 longum <- c("AAAAAAA", "-BBB?BB", "CC DDD ", "?EEF-EE", "--GG GG",
-    "HIIHJJ ")
-coli <- c("KK?LLLL", "MMMMM-M", "NN NNN ", "KKPPPQQ", "?R-R RR",
+    "HI?HJJ ")
+coli <- c("KK?LLLL", "MMMMM-M", "NN NNN ", "KKP-PQQ", "?R-R RR",
     "ST?T-T ")
 code <- rbind("B. longum" = unlist(strsplit(longum, "")),
     "E. coli" = unlist(strsplit(coli, "")))
