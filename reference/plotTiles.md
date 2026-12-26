@@ -18,7 +18,7 @@ plotTiles(
   top = 20,
   value = c("raw", "change", "occupancy"),
   detection = 0,
-  order.by = c("mean", "cluster"),
+  order.by = c("mean", "cluster", "peak"),
   level = c("subject", "group"),
   group.by = NULL,
   max.gap = NULL,
@@ -34,7 +34,7 @@ plotTiles(
   threshold = 0.05,
   features = NULL,
   top = 20,
-  order.by = c("mean", "cluster"),
+  order.by = c("mean", "cluster", "peak"),
   feature.col = "feature",
   group = NULL,
   max.gap = NULL,
@@ -107,7 +107,10 @@ plotTiles(x, ..., experiment = 1L)
   profiles (`"cluster"`), with the branches of larger means towards the
   top. For a categorical effect, `"mean"` puts the features with the
   most cells with a value at the top, and clustering counts the cells
-  where two features differ. (Default: `"mean"`)
+  where two features differ. `"peak"` puts the features that peak first
+  at the top: they are sorted by the time of their largest plotted value
+  in the first panel, and all panels keep this order. It needs numeric
+  values. (Default: `"mean"`)
 
 - level:
 
@@ -180,6 +183,27 @@ rare features. Compare presence between samples of similar sequencing
 depth, for example after
 [`mia::rarefyAssay()`](https://microbiome.github.io/mia/reference/rarefyAssay.html).
 
+With `order.by = "peak"`, a feature that reaches its largest value at
+several times counts at the first of them. Features that peak at the
+same time are sorted by their mean plotted value, larger ones higher.
+Features whose values in the first panel are all equal or missing have
+no peak and come last.
+
+With one panel per subject, also for a `data.frame`, the first panel is
+the first subject in alphabetical order, even if `group` is a factor. To
+choose the panel that sets the order, use `level = "group"` with a
+factor `group.by`: its first level is the first panel, and the values
+are the means of the groups.
+
+Sorting by peak gives a diagonal even from noise, because every feature
+is largest at some time. The panel that sets the order is therefore no
+evidence that features follow each other; only the other panels can show
+whether the order holds. To compare the timing of rare and common
+features, plot an assay in which each feature is standardised, as in the
+last example. All features then have a mean of zero, so give `features`,
+such as the most abundant ones: `top` cannot choose them, and features
+that peak at the same time are in no meaningful order.
+
 A categorical effect draws maps such as the strain of each species in
 the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
 [doi:10.1016/j.chom.2018.06.005](https://doi.org/10.1016/j.chom.2018.06.005)
@@ -249,4 +273,19 @@ strains <- data.frame(infant = rep(c("A", "B"), each = 12),
 plotTiles(strains, time.col = "day", effect = "origin",
     feature.col = "species", group = "infant") +
     ggplot2::labs(x = "Day", fill = "Origin of the strain")
+
+
+# The ten most abundant species in the order of their peaks in the first
+# bioreactor, every second day after the first day, each standardised to
+# mean 0 and standard deviation 1. Do the other two bioreactors keep the
+# order?
+tse <- mia::transformAssay(minimalgut, method = "relabundance")
+tse$day <- tse$Time.hr / 24
+tse <- tse[, tse$day %in% seq(1, 19, by = 2)]
+tse <- mia::transformAssay(tse, assay.type = "relabundance",
+    method = "standardize", MARGIN = "rows", name = "z")
+plotTiles(tse, time.col = "day", group = "StudyIdentifier",
+    assay.type = "z", order.by = "peak",
+    features = mia::getTop(tse, top = 10, assay.type = "relabundance")) +
+    ggplot2::labs(x = "Time (days)", fill = "Standardised abundance")
 ```
