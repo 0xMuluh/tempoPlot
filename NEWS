@@ -1,3 +1,11 @@
+Changes in version 0.99.99 (2026-12-26)
++ plotRmcorr: several names in x.var or y.var give a heatmap of the
+  repeated-measures correlation of each pair, with dots for adjusted
+  p-values below threshold and the number of tests in the caption;
+  p.adj.method sets the adjustment
++ plotRmcorr: a clear error for infinite values, such as the logarithm of
+  zero
+
 Changes in version 0.99.98 (2026-12-26)
 + plotTransitionMatrix has expected: the colour is the observed over the
   expected number of transitions, on a log scale centred on 1, with both
