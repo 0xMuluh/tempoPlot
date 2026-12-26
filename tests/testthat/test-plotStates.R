@@ -192,6 +192,8 @@ test_that("plotStates places shares at numbers, dates and times", {
     expect_s3_class(p$data$.time, "Date")
     first <- as.numeric(as.Date("2020-01-01"))
     expect_equal(unique(bars(p)$xmin), first + c(-0.5, 0.5, 3.5))
+    expect_equal(unique(bars(p)$xmax), first + c(0.5, 3.5, 6.5))
+    expect_equal(sort(as.numeric(layer_data(p, 3L)$x)), first + c(0, 1, 6))
     visits$hour <- as.POSIXct("2020-01-01", tz = "UTC") +
         3600 * visits$month
     p <- at_visits(visits, time.col = "hour")
