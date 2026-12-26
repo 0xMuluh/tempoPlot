@@ -1,3 +1,7 @@
+Changes in version 0.99.103 (2026-12-26)
++ plotFate: lost features are red-orange instead of green
++ plotStrains: the help explains the order of the subjects
+
 Changes in version 0.99.102 (2026-12-26)
 + plotTimeline: a column track in events draws one row per drug or type of
   event, so that events at the same time do not cover each other

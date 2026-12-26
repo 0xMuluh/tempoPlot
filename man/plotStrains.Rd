@@ -97,6 +97,10 @@ At low coverage a strain cannot be typed, so an open circle never means
 that a strain was lost, and a species that was not detected may still be
 there. Where nothing is drawn, there is no sample.
 
+Subjects are ordered by their first sample, the earliest on top. Of subjects
+with the same first sample, the one followed longest is on top. All samples
+count, with or without a strain call, so the order is the same in all panels.
+
 A thick solid line joins the same strain in consecutive samples of a
 subject. A thin dashed line joins it to the next sample that shows it
 again when the samples between them do not: they have another strain, are

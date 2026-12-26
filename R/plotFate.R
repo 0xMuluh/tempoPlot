@@ -484,8 +484,10 @@ setMethod("plotFate", signature = c(x = "DataFrame"),
             fill = .data$.fate)) +
         do.call(geom_col, modifyList(list(width = 0.85,
             position = position_stack(reverse = TRUE)), list(...))) +
-        # All fates are in the limits, so that each keeps its colour.
-        .scale_categorical("fill", grey = c(new = .state_greys()[["Other"]]),
+        # All fates are in the limits, so that each keeps its colour. Lost is
+        # red-orange, as green would look like a good outcome.
+        .scale_categorical("fill", grey = c(lost = .okabe_ito[[6L]],
+            new = .state_greys()[["Other"]]),
             limits = .fate_levels, breaks = levels(df$.fate)) +
         scale_x_discrete(guide = guide_axis(check.overlap = TRUE,
             angle = if (wide) 90)) +
