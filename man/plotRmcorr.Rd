@@ -33,7 +33,8 @@ object.}
 Variables on the x and y axes: columns of \code{colData(x)}, features of
 \code{assay.type}, or \code{"<dimred>:<component>"}. If either has
 several names, a heatmap has the variables of \code{x.var} in columns
-and those of \code{y.var} in rows, in the order given.}
+and those of \code{y.var} in rows, in the order given. Long names are
+easier to read in rows.}
 
 \item{group}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that identifies subjects.}
