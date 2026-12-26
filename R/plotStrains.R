@@ -435,6 +435,8 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
     rows <- unique(df[c(".panel", ".row", ".subject")])
     edges <- data.frame(.panel = rep(rows$.panel, 2L),
         .edge = c(rows$.row - 0.5, rows$.row + 0.5))
+    # The edges that two rows of a panel share.
+    between <- edges[duplicated(edges), , drop = FALSE]
     calls <- df[!is.na(df$.lane), , drop = FALSE]
     others <- df[is.na(df$.lane), , drop = FALSE]
 
@@ -455,8 +457,8 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
             colour = .data$.colour)) +
         geom_blank(aes(y = .data$.edge), data = edges,
             inherit.aes = FALSE) +
-        geom_hline(aes(yintercept = .data$.edge), data = unique(edges),
-            colour = "grey85", linewidth = 0.3) +
+        (if (nrow(between) > 0L) geom_hline(aes(yintercept = .data$.edge),
+            data = between, colour = "grey85", linewidth = 0.3)) +
         segments(FALSE, linewidth = 0.4, linetype = "22") +
         segments(TRUE, linewidth = 1.1)
     if (nrow(others) > 0L) {
@@ -466,7 +468,7 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
         scale_y_continuous(breaks = rows$.row[!duplicated(rows$.row)],
             labels = function(b) rows$.subject[match(b, rows$.row)],
             guide = guide_axis(check.overlap = TRUE),
-            expand = expansion(0)) +
+            expand = expansion(add = 0.1)) +
         .scale_categorical("colour", grey = "partner not typed",
             limits = colours, guide = .guide_names(order = 1)) +
         facet_wrap(vars(.data$.panel),

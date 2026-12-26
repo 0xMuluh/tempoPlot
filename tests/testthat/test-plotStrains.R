@@ -281,3 +281,13 @@ test_that("plotStrains takes one experiment of a MultiAssayExperiment", {
     p <- plotStrains(mae, "visit", "id", "sp", experiment = "e")
     expect_equal(calls(p), calls(plot_toy(x)))
 })
+
+test_that("plotStrains separates the rows of the subjects", {
+    d <- layer_data(plot_toy(), layers_of(plot_toy(), "GeomHline"))
+    expect_equal(sort(d$yintercept), c(1.5, 2.5))
+    # The outer lanes are clear of the panel edge.
+    range <- ggplot_build(plot_toy())$layout$panel_params[[1L]]$y.range
+    expect_equal(range, c(0.4, 3.6))
+    expect_length(layers_of(plot_toy(toy[, toy$id == "s2"]), "GeomHline"),
+        0L)
+})

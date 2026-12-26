@@ -90,8 +90,8 @@ seen in the subject: the first strains of two subjects need not be the
 same strain. A subject can have at most 12 strains of a species.
 
 In the middle of the row, an open circle is a sample with the species but
-without a strain name (not typed), and a short upright line is a sample
-without the species (not detected). At low coverage a strain cannot be
+without a strain name (not typed), and a cross is a sample without the
+species (not detected). At low coverage a strain cannot be
 typed, so an open circle never means that a strain was lost, and a species
 that was not detected may still be there. Where nothing is drawn, there
 is no sample.
@@ -145,41 +145,44 @@ code <- rbind("B. longum" = unlist(strsplit(longum, "")),
     "E. coli" = unlist(strsplit(coli, "")))
 strain <- code
 strain[code \%in\% c("?", "-", " ")] <- NA
-infants <- S4Vectors::DataFrame(
-    subject = rep(paste("infant", 1:6), each = 7), day = rep(day, 6),
-    mother = rep(paste("mother", 1:6), each = 7))
+infants <- data.frame(subject = rep(paste("infant", 1:6), each = 7),
+    day = rep(day, 6), mother = rep(paste("mother", 1:6), each = 7))
+counts <- ifelse(code == "-", 0, 100)
+sampled <- code[1, ] != " "
 se <- SummarizedExperiment::SummarizedExperiment(
-    list(counts = ifelse(code == "-", 0, 100), strain = strain),
-    colData = infants)
-se <- se[, code[1, ] != " "]
+    list(counts = counts[, sampled], strain = strain[, sampled]),
+    colData = infants[sampled, ])
 plotStrains(se, time.col = "day", group = "subject",
     features = c("B. longum", "E. coli"), max.gap = 31) +
     ggplot2::scale_x_sqrt(breaks = day) +
     ggplot2::labs(x = "Day (square-root axis)", y = NULL,
+        colour = "Strain of the infant", shape = "No strain",
         title = "Invented strains, not data")
 
 # Which of these strains does the mother have? One invented sample of each
 # mother; that of mother 5 has no strain call of B. longum
-strain <- rbind("B. longum" = c("A", "B", "C", "F", NA, "I"),
-    "E. coli" = c("L", "M", "O", "K", "R", NA))
-mothers <- SummarizedExperiment::SummarizedExperiment(
-    list(counts = matrix(100, 2, 6, dimnames = dimnames(strain)),
-        strain = strain),
-    colData = S4Vectors::DataFrame(subject = paste("mother", 1:6),
-        day = NA, mother = NA))
-plotStrains(cbind(se, mothers), time.col = "day", group = "subject",
+mothers <- data.frame(subject = paste("mother", 1:6), day = NA,
+    mother = NA)
+maternal <- rbind(c("A", "B", "C", "F", NA, "I"),
+    c("L", "M", "O", "K", "R", NA))
+pairs <- SummarizedExperiment::SummarizedExperiment(
+    list(counts = cbind(counts[, sampled], matrix(100, 2, 6)),
+        strain = cbind(strain[, sampled], maternal)),
+    colData = rbind(infants[sampled, ], mothers))
+plotStrains(pairs, time.col = "day", group = "subject",
     features = c("B. longum", "E. coli"), partner.col = "mother",
     max.gap = 31) +
     ggplot2::scale_x_sqrt(breaks = day) +
     ggplot2::labs(x = "Day (square-root axis)", y = NULL,
-        colour = "Strain of the infant",
+        colour = "Strain of the infant", shape = "No strain",
         title = "Invented strains, not data")
 
 # The same samples by visit, one species, and no table of abundances
 se$visit <- factor(match(se$day, day))
 plotStrains(se, time.col = "visit", group = "subject",
     features = "E. coli", assay.type = NULL) +
-    ggplot2::labs(x = "Visit", y = NULL,
+    ggplot2::labs(x = "Visit", y = NULL, colour = "Strain of the infant",
+        shape = "No strain",
         title = "Invented strains, not data")
 }
 \references{
