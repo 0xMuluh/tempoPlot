@@ -1,3 +1,10 @@
+Changes in version 0.99.97 (2026-12-26)
++ plotFeatureScatter has icc: labelled lines of equal intraclass correlation
+  over the variances between and within subjects, on linear and log axes
++ plotAlluvial takes a data.frame or DataFrame with one row per feature and
+  time point, and draws the flows of features between classes, such as
+  increased, unchanged and decreased
+
 Changes in version 0.99.96 (2026-12-26)
 + plotSwimmer: order.by also takes a column of colData with one value per
   subject, such as the state of the first sample
