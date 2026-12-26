@@ -22,6 +22,7 @@ needs with mia or miaTime, and plots the result.
 | When were samples taken? | [`plotSwimmer()`](https://0xmuluh.github.io/tempoPlot/reference/plotSwimmer.md) |
 |  | [`plotGaps()`](https://0xmuluh.github.io/tempoPlot/reference/plotGaps.md) |
 |  | [`plotCalendar()`](https://0xmuluh.github.io/tempoPlot/reference/plotCalendar.md) |
+| How many subjects were exposed to a drug or diet? | [`plotExposure()`](https://0xmuluh.github.io/tempoPlot/reference/plotExposure.md) |
 | What happened to one subject? | [`plotTimeline()`](https://0xmuluh.github.io/tempoPlot/reference/plotTimeline.md) |
 | How does a value change over time? | [`plotTrend()`](https://0xmuluh.github.io/tempoPlot/reference/plotTrend.md) |
 |  | [`plotTimeEffect()`](https://0xmuluh.github.io/tempoPlot/reference/plotTimeEffect.md) |
@@ -835,7 +836,7 @@ Session info
 `#> [13] IRanges_2.48.0                  S4Vectors_0.52.1               `\
 `#> [15] BiocGenerics_0.60.1             generics_0.1.4                 `\
 `#> [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              `\
-`#> [19] tempoPlot_0.99.89               knitr_1.53                     `\
+`#> [19] tempoPlot_0.99.91               knitr_1.53                     `\
 `#> [21] BiocStyle_2.42.0               `\
 `#> `\
 `#> loaded via a namespace (and not attached):`\

@@ -174,9 +174,14 @@ times without a sample blank.
 
 With `value = "raw"`, values without negative numbers are coloured on a
 square-root scale, so that rare features can be told from absent ones.
-Add
+Values on both sides of zero, such as standardised or clr values, are
+blue below zero, light grey at zero and red above it, equally strong at
+the same distance from zero. The strongest colour is that of the value
+furthest from zero in all panels, so a single extreme value makes the
+others pale. Add
 [`ggplot2::scale_fill_viridis_c()`](https://ggplot2.tidyverse.org/reference/scale_viridis.html)
-for a linear scale.
+for a linear scale without a middle, for example for logarithms, whose
+zero has no special meaning.
 
 With `value = "occupancy"`, a sample with more reads shows more of the
 rare features. Compare presence between samples of similar sequencing
@@ -203,6 +208,12 @@ features, plot an assay in which each feature is standardised, as in the
 last example. All features then have a mean of zero, so give `features`,
 such as the most abundant ones: `top` cannot choose them, and features
 that peak at the same time are in no meaningful order.
+
+Say how the values were standardised. Within each subject, zero is the
+mean of the feature in that subject: the panels show when a feature is
+high for that subject, but not in which subject it is more abundant.
+Over all samples together, zero is the mean of all subjects, and a
+subject with a high level can be above zero at all times.
 
 A categorical effect draws maps such as the strain of each species in
 the samples of mother-infant pairs (Ferretti et al. 2018, Fig. 4A,
@@ -276,16 +287,18 @@ plotTiles(strains, time.col = "day", effect = "origin",
 
 
 # The ten most abundant species in the order of their peaks in the first
-# bioreactor, every second day after the first day, each standardised to
-# mean 0 and standard deviation 1. Do the other two bioreactors keep the
-# order?
+# bioreactor, every second day after the first day. Do the other two
+# bioreactors keep the order? Each species is standardised within each
+# bioreactor: 0 is its mean there, and 1 is one standard deviation above.
 tse <- mia::transformAssay(minimalgut, method = "relabundance")
 tse$day <- tse$Time.hr / 24
 tse <- tse[, tse$day %in% seq(1, 19, by = 2)]
-tse <- mia::transformAssay(tse, assay.type = "relabundance",
-    method = "standardize", MARGIN = "rows", name = "z")
+mat <- SummarizedExperiment::assay(tse, "relabundance")
+SummarizedExperiment::assay(tse, "z") <- t(apply(mat, 1, function(v)
+    ave(v, tse$StudyIdentifier, FUN = scale)))
 plotTiles(tse, time.col = "day", group = "StudyIdentifier",
     assay.type = "z", order.by = "peak",
     features = mia::getTop(tse, top = 10, assay.type = "relabundance")) +
-    ggplot2::labs(x = "Time (days)", fill = "Standardised abundance")
+    ggplot2::labs(x = "Time (days)",
+        fill = "Abundance, standardised within each bioreactor")
 ```

@@ -9,6 +9,11 @@
 - [`plotCalendar()`](https://0xmuluh.github.io/tempoPlot/reference/plotCalendar.md)
   : Plot sample counts on a calendar
 
+## How many subjects were exposed to a drug or diet?
+
+- [`plotExposure()`](https://0xmuluh.github.io/tempoPlot/reference/plotExposure.md)
+  : Plot the share of subjects exposed to a drug or diet over time
+
 ## What happened to one subject?
 
 - [`plotTimeline()`](https://0xmuluh.github.io/tempoPlot/reference/plotTimeline.md)

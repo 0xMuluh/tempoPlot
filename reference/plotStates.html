@@ -13,7 +13,7 @@ the subjects in each state at each time."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.89</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.91</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -143,13 +143,19 @@ community classes, and the bars those of DiGiulio et al. (2015), split
 by pregnancy outcome.</p>
 <p>With <code>time.col</code>, a bar shows the subjects with a state at that time:
 its share is their number in the state divided by the number written
-above the bar. Numbers that would overlap are left out. With
+above it, at the time. Numbers that would overlap are left out. With
 <code>facet.by</code>, each panel has its own bars and numbers. Subjects with a
 single sample count at the time of that sample.</p>
 <p>With a factor of visits, a visit without any state stays blank. Bars at
 numeric times or dates reach halfway to the neighbouring times of their
-panel that have a state, so they leave no blanks, and with uneven times
-the middle of a bar, where its number is, is not its sampling time.</p>
+panel that have a state, so they leave no blanks. The states were seen
+only at the times themselves, not over the width of a bar. With uneven
+times, the middle of a bar is not always its time, so ticks above the
+bars mark the times. The first bar starts before its time, and the last
+one ends after it, by half of the shortest step between two times of the
+panel. The only bar of a panel is as wide as a typical bar of the others.
+With <code>width</code> in <code>...</code>, all bars have this width and are centred
+on their times.</p>
 <p>The bars do not show who changed state. When subjects drop out or miss
 visits, the bars describe different subjects, and a share can change
 although nobody changed state. <code><a href="plotAlluvial.html">plotAlluvial</a></code> follows the
@@ -167,13 +173,13 @@ doi:10.1073/pnas.1502875112</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Share of daily samples of each person in each enterotype. Samples</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Share of daily samples of each subject in each enterotype. Samples</span></span></span>
 <span class="r-in"><span><span class="co"># without a cell count have the enterotype "NA".</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"temporalMicrobiome20"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">temporalMicrobiome20</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">enterotype</span><span class="op">[</span><span class="va">tse</span><span class="op">$</span><span class="va">enterotype</span> <span class="op">==</span> <span class="st">"NA"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></span>
 <span class="r-in"><span><span class="fu">plotStates</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"enterotype"</span>, group <span class="op">=</span> <span class="st">"person_id"</span><span class="op">)</span> <span class="op">+</span></span></span>
-<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Enterotype"</span>, y <span class="op">=</span> <span class="st">"Person"</span>,</span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Enterotype"</span>, y <span class="op">=</span> <span class="st">"Subject"</span>,</span></span>
 <span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Share of samples"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotStates-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
@@ -187,22 +193,24 @@ doi:10.1073/pnas.1502875112</p>
 <span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Dominant genus"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotStates-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Share of the persons in each enterotype on one day of each week</span></span></span>
+<span class="r-in"><span><span class="co"># Share of the subjects in each enterotype on one day of each week</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">temporalMicrobiome20</span></span></span>
 <span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">enterotype</span><span class="op">[</span><span class="va">tse</span><span class="op">$</span><span class="va">enterotype</span> <span class="op">==</span> <span class="st">"NA"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></span>
 <span class="r-in"><span><span class="va">weekly</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">day</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">36</span>, by <span class="op">=</span> <span class="fl">7</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">weekly</span><span class="op">$</span><span class="va">visit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">weekly</span><span class="op">$</span><span class="va">day</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotStates</span><span class="op">(</span><span class="va">weekly</span>, state.col <span class="op">=</span> <span class="st">"enterotype"</span>, group <span class="op">=</span> <span class="st">"person_id"</span>,</span></span>
 <span class="r-in"><span>    time.col <span class="op">=</span> <span class="st">"visit"</span><span class="op">)</span> <span class="op">+</span></span></span>
-<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, y <span class="op">=</span> <span class="st">"Share of persons"</span>,</span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, y <span class="op">=</span> <span class="st">"Share of subjects"</span>,</span></span>
 <span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Enterotype"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotStates-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Uneven days as numbers: each bar reaches halfway to the next days</span></span></span>
+<span class="r-in"><span><span class="co"># Uneven days as numbers: each bar reaches halfway to the next days, and</span></span></span>
+<span class="r-in"><span><span class="co"># ticks mark the sampled days</span></span></span>
 <span class="r-in"><span><span class="va">uneven</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">day</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">7</span>, <span class="fl">14</span>, <span class="fl">28</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="fu">plotStates</span><span class="op">(</span><span class="va">uneven</span>, state.col <span class="op">=</span> <span class="st">"enterotype"</span>, group <span class="op">=</span> <span class="st">"person_id"</span>,</span></span>
 <span class="r-in"><span>    time.col <span class="op">=</span> <span class="st">"day"</span><span class="op">)</span> <span class="op">+</span></span></span>
-<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, y <span class="op">=</span> <span class="st">"Share of persons"</span>,</span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_x_continuous</a></span><span class="op">(</span>breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">7</span>, <span class="fl">14</span>, <span class="fl">28</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, y <span class="op">=</span> <span class="st">"Share of subjects"</span>,</span></span>
 <span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Enterotype"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotStates-4.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>

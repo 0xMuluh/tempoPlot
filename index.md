@@ -52,6 +52,7 @@ follows a full analysis of a human cohort and of the bioreactors.
 | When were samples taken? | [`plotSwimmer()`](https://0xmuluh.github.io/tempoPlot/reference/plotSwimmer.md) |
 |  | [`plotGaps()`](https://0xmuluh.github.io/tempoPlot/reference/plotGaps.md) |
 |  | [`plotCalendar()`](https://0xmuluh.github.io/tempoPlot/reference/plotCalendar.md) |
+| How many subjects were exposed to a drug or diet? | [`plotExposure()`](https://0xmuluh.github.io/tempoPlot/reference/plotExposure.md) |
 | What happened to one subject? | [`plotTimeline()`](https://0xmuluh.github.io/tempoPlot/reference/plotTimeline.md) |
 | How does a value change over time? | [`plotTrend()`](https://0xmuluh.github.io/tempoPlot/reference/plotTrend.md) |
 |  | [`plotTimeEffect()`](https://0xmuluh.github.io/tempoPlot/reference/plotTimeEffect.md) |
