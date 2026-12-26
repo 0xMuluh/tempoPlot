@@ -84,6 +84,7 @@ human cohort and of the bioreactors.
 | | `plotSurvival()` |
 | | `plotLandscape()` |
 | | `plotSpectrum()` |
+| | `plotPhase()` |
 | | `plotNoise()` |
 | | `plotLagHeatmap()` |
 | What does a subject share with its partner? | `plotPartner()` |

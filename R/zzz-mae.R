@@ -171,6 +171,12 @@ setMethod("plotNetwork", signature = c(x = "MultiAssayExperiment"),
 setMethod("plotPath", signature = c(x = "MultiAssayExperiment"),
     .mae_method(plotPath))
 
+#' @rdname plotPhase
+#' @template mae-experiment
+#' @export
+setMethod("plotPhase", signature = c(x = "MultiAssayExperiment"),
+    .mae_method(plotPhase))
+
 #' @rdname plotRanks
 #' @template mae-experiment
 #' @export

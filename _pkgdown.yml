@@ -53,6 +53,7 @@ reference:
   - plotSurvival
   - plotLandscape
   - plotSpectrum
+  - plotPhase
   - plotNoise
   - plotLagHeatmap
 

@@ -75,6 +75,7 @@ needs with mia or miaTime, and plots the result.
 | | `plotSurvival()` |
 | | `plotLandscape()` |
 | | `plotSpectrum()` |
+| | `plotPhase()` |
 | | `plotNoise()` |
 | | `plotLagHeatmap()` |
 | What does a subject share with its partner? | `plotPartner()` |
