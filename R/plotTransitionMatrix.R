@@ -389,8 +389,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         geom_tile(aes(fill = .data$.log), data = df[!zero, , drop = FALSE],
             ...) +
         geom_tile(data = df[zero, , drop = FALSE], fill = "white",
-            colour = .okabe_ito[[1L]], linewidth = 0.06 * .base_size(),
-            width = 0.94, height = 0.92) +
+            colour = .okabe_ito[[1L]], linewidth = 0.045 * .base_size(),
+            width = 0.97, height = 0.96) +
         geom_text(aes(label = .data$.label, colour = I(.data$.text)),
             size = .text_size(), lineheight = 0.9) +
         scale_x_discrete(labels = if (columns <= 6) .wrap_even else

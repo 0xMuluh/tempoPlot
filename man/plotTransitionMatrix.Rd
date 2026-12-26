@@ -114,11 +114,12 @@ the state before: the total of the row times the total of the column,
 divided by all transitions in the panel. Each cell gives the observed
 number and, in brackets, the expected one. If none was observed although
 some were expected, the ratio is 0, which has no place on a log scale;
-the cell has the darkest blue and the number 0. If the row or the column
-has no transitions at all, there is no ratio, and the cell is dark grey
-without a number. Hou et al. (2022, doi:10.1128/spectrum.00129-22, Fig.
-4A) also give observed and expected frequencies of staying in a state,
-but expect the square of the share of the state before.
+the cell is white with a blue edge. A 0 means little where less than one
+transition was expected. If the row or the column has no transitions at
+all, there is no ratio, and the cell is dark grey without a number. Hou
+et al. (2022, doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed
+and expected frequencies of staying in a state, but expect the square of
+the share of the state before.
 
 This ratio describes the table; it is not a test. The totals know nothing
 of the subjects, and the transitions of one subject are not independent.
