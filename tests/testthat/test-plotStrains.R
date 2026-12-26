@@ -263,6 +263,12 @@ test_that("plotStrains draws one subject and keeps the level order", {
     top <- unique(p$data[c("id", ".row")])
     expect_identical(as.character(top$id[order(-top$.row)]),
         c("c", "a", "b"))
+    # The earliest first sample is on top, then the longest follow-up. Samples
+    # without a call count: c starts at visit 1, and a is followed longest.
+    p <- plot_toy(strain_se(c(a = " AAAA", b = "AA   ", c = "-AA  ")))
+    top <- unique(p$data[c("id", ".row")])
+    expect_identical(as.character(top$id[order(-top$.row)]),
+        c("c", "b", "a"))
     expect_identical(unique(calls(plot_toy(x, colour = "red"))$colour),
         "red")
     grDevices::pdf(NULL)

@@ -48,7 +48,7 @@ test_that("plotFate counts the fates of one subject", {
     d <- d[order(d$ymin), ]
     expect_equal(d$ymin, c(0, 1, 2, 4))
     expect_equal(d$ymax, c(1, 2, 4, 6))
-    expect_identical(d$fill, c(.okabe_ito[1:3], "grey75"))
+    expect_identical(d$fill, c(.okabe_ito[c(1, 2, 6)], "grey75"))
     # A table without a subject column is of one subject.
     q <- draw(one[names(one) != "id"], group = NULL)
     expect_equal(q$data$.value, p$data$.value)
@@ -199,7 +199,7 @@ test_that("plotFate has no regained features with two windows", {
     # The fates keep their colours, and the legend has only these three.
     key <- get_guide_data(p, "fill")
     expect_identical(key$.label, c("kept", "lost", "new"))
-    expect_identical(key$fill, c(.okabe_ito[c(1, 3)], "grey75"))
+    expect_identical(key$fill, c(.okabe_ito[c(1, 6)], "grey75"))
     p <- draw(two, group = NULL, value = "abundance")
     expect_equal(heights(p), c(kept = 0.6, lost = 0.4))
     # With three windows, regained is in the legend although nobody has it.
