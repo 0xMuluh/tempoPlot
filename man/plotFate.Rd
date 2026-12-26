@@ -176,15 +176,19 @@ df <- do.call(rbind, Map(invent, c(paste0("C", 1:5), paste0("A", 1:8)),
     rep(names(chance), c(5, 8))))
 plotFate(df, group = "subject", facet.by = "arm") +
     ggplot2::labs(x = "Subject", y = "Species", fill = "Fate",
-        title = "Invented data")
+        title = "Invented data",
+        caption = "Black line: species present before")
 
 # Mean shares of the species before, by arm
 plotFate(df, group = "subject", value = "share", level = "group",
     group.by = "arm") +
-    ggplot2::labs(x = NULL, y = "Share of the species before",
-        fill = "Fate", title = "Invented data")
+    ggplot2::labs(x = NULL, y = "Mean share of the species before",
+        fill = "Fate", title = "Invented data",
+        caption = "Black line: species present before")
 
-# How much of the abundance before did the lost species hold?
+# How much of the abundance before did the lost species hold? The subjects
+# are in the same order as in the first figure, by the share of the species
+# that was kept, not by the abundance drawn here
 plotFate(df, group = "subject", value = "abundance", facet.by = "arm") +
     ggplot2::labs(x = "Subject", y = "Share of the abundance before",
         fill = "Fate", title = "Invented data")
@@ -200,7 +204,8 @@ tse <- SummarizedExperiment::SummarizedExperiment(
 S4Vectors::metadata(tse)$fate <- two
 plotFate(tse, group = "subject", value = "share", facet.by = "arm") +
     ggplot2::labs(x = "Subject", y = "Share of the species before",
-        fill = "Fate", title = "Invented data, two windows")
+        fill = "Fate", title = "Invented data, two windows",
+        caption = "Black line: species present before")
 }
 \references{
 Stewart CJ, et al. (2017). Cesarean or vaginal birth does not impact the
