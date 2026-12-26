@@ -249,3 +249,9 @@ setGeneric("plotNoise", signature = "x",
 #' @export
 setGeneric("plotExposure", signature = "x",
     function(x, ...) standardGeneric("plotExposure"))
+
+#' @rdname plotFate
+#' @importFrom methods setGeneric
+#' @export
+setGeneric("plotFate", signature = "x",
+    function(x, ...) standardGeneric("plotFate"))

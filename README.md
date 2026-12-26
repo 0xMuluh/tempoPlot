@@ -86,6 +86,7 @@ human cohort and of the bioreactors.
 | | `plotSpectrum()` |
 | | `plotNoise()` |
 | | `plotLagHeatmap()` |
+| Which features were kept, lost or gained after a perturbation? | `plotFate()` |
 | What does a subject share with its partner? | `plotPartner()` |
 | | `plotOrigin()` |
 | Which features or subjects stand out? | `plotStats()` |

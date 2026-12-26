@@ -77,6 +77,7 @@ needs with mia or miaTime, and plots the result.
 | | `plotSpectrum()` |
 | | `plotNoise()` |
 | | `plotLagHeatmap()` |
+| Which features were kept, lost or gained after a perturbation? | `plotFate()` |
 | What does a subject share with its partner? | `plotPartner()` |
 | | `plotOrigin()` |
 | Which features or subjects stand out? | `plotStats()` |
