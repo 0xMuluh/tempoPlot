@@ -16,6 +16,9 @@ expected <- function(x, ...) {
 cell <- function(df, from, to, col = "value") {
     df[[col]][df$from == from & df$to == to]
 }
+strips <- function(p, panels) {
+    unlist(p$facet$params$labeller(list(arm = panels)), use.names = FALSE)
+}
 rgb <- function(colour) unname(col2rgb(colour)[, 1L])
 
 # From A: 6 to A, 2 to B. From B: 1 to A, 3 to B, 4 to C. None from C, and
@@ -57,7 +60,8 @@ test_that("ratios are observed over expected from the totals", {
         "Cells: observed transitions (expected in brackets).",
         "Expected: row total x column total / all transitions.",
         "16 transitions of 16 subjects.",
-        "White with a blue edge: 0 observed. Dark grey: 0 expected."))
+        paste("White with a blue edge: 0 observed, a ratio below the scale.",
+            "Dark grey: 0 expected.")))
 })
 
 test_that("a ratio of 0, of 1 and no ratio look different", {
@@ -131,9 +135,26 @@ test_that("each panel has its own totals", {
     expect_identical(cell(y, "B", "A"), 0)
     # C is seen in x only.
     expect_true(is.na(cell(y, "B", "C")))
-    expect_match(p$labels$caption, "all transitions in the panel.",
+    # The title of a panel gives the transitions its ratios are based on.
+    expect_identical(strips(p, c("x", "y")), c("x (n = 16)", "y (n = 4)"))
+    expect_match(p$labels$caption, "all transitions in the panel (n).",
         fixed = TRUE)
     expect_match(p$labels$caption, "20 transitions of 20 subjects in all",
+        fixed = TRUE)
+})
+
+test_that("one panel and samples without a panel are handled", {
+    some$arm <- "x"
+    p <- expected(some, facet.by = "arm")
+    expect_equal(cell(p$data, "A", "A"), 6 / 3.5)
+    expect_identical(strips(p, "x"), "x (n = 16)")
+    # Without the first subject, one A to A less: rows A 7, columns A 6.
+    some$arm[1:2] <- NA
+    expect_message(p <- expected(some, facet.by = "arm"),
+        "Removed 2 samples")
+    expect_equal(cell(p$data, "A", "A"), 5 / (7 * 6 / 15))
+    expect_identical(strips(p, "x"), "x (n = 15)")
+    expect_match(p$labels$caption, "15 transitions of 15 subjects in all",
         fixed = TRUE)
 })
 
@@ -158,6 +179,14 @@ test_that("transitions across gaps are left out of the totals", {
     # One A to A less: rows A 7, B 8; columns A 6; 15 in all.
     expect_identical(cell(df, "A", "A", "n"), 5L)
     expect_equal(cell(df, "A", "A"), 5 / (7 * 6 / 15))
+    # The same with dates, and with a factor whose second visit is skipped.
+    days <- some
+    days$t <- as.Date("2020-01-01") + some$t
+    expect_equal(expected(days, max.gap = 1)$data$value, df$value)
+    visits <- some
+    visits$t <- factor(c("v1", "v3", rep(c("v1", "v2"), 15L)),
+        levels = c("v1", "v2", "v3"))
+    expect_equal(expected(visits)$data$value, df$value)
 })
 
 test_that("legend, names and numbers can be read", {
@@ -168,6 +197,10 @@ test_that("legend, names and numbers can be read", {
     expect_identical(.log2_labels(c(-3, -1, 0, 2)), c("1/8", "1/2", "1", "4"))
     expect_identical(.expected_label(c(0.01, 0.3, 9.94, 9.96, 23.8)),
         c("<0.1", "0.3", "9.9", "10", "24"))
+    # B to B: 1 x 1 / 42 expected, which is not written as 0.
+    rare <- pairs(c(rep("AA", 40L), "AB", "BA"), c("A", "B"))
+    expect_identical(cell(expected(rare)$data, "B", "B", ".label"),
+        "0\n(<0.1)")
     p <- expected(some)
     scale <- ggplot_build(p)$plot$scales$get_scales("fill")
     expect_equal(as.numeric(scale$get_breaks()), -1:1)
