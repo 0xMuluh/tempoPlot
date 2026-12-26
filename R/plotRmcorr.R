@@ -288,14 +288,14 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
         fdr = , BH = "Benjamini-Hochberg, ", BY = "Benjamini-Yekutieli, ",
         paste0(toupper(substring(p.adj.method, 1L, 1L)),
             substring(p.adj.method, 2L), ", "))
-    range <- function(v) paste(unique(range(v, na.rm = TRUE)),
+    span <- function(v) paste(unique(range(v, na.rm = TRUE)),
         collapse = " to ")
     paste(c(
         paste0(if (any(df$.q < threshold, na.rm = TRUE)) "Dots: " else
             "No pair with ", p, " < ", threshold, " (", method, tests,
             ngettext(tests, " test)", " tests)")),
-        paste0("Per pair: ", range(df$.subjects), " subjects, ",
-            range(df$.df), " error degrees of freedom"),
+        paste0("Per pair: ", span(df$.subjects), " subjects, ",
+            span(df$.df), " error degrees of freedom"),
         if (none > 0L) paste0("Dark grey: not computable (", none,
             ngettext(none, " pair)", " pairs)"))), collapse = "\n")
 }
