@@ -34,6 +34,10 @@
 #' through all time points form one flow. The state \code{"Other"} comes
 #' after the named states and before \code{"missing"}; both are grey.
 #'
+#' To see which moves between two visits are common, whatever the rest of
+#' the path, use \code{\link{plotTransitionMatrix}} with
+#' \code{layout = "visits"}.
+#'
 #' @return
 #' A \code{ggplot} object.
 #'
