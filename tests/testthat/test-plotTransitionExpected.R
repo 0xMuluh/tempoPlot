@@ -1,0 +1,172 @@
+library(SummarizedExperiment)
+library(ggplot2)
+
+# One subject with two samples for each transition, given as "AB" for a
+# transition from A to B.
+pairs <- function(x, levels = c("A", "B", "C", "D"), ...) {
+    SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 2L * length(x))),
+        colData = DataFrame(id = rep(seq_along(x), each = 2L),
+            t = rep(1:2, length(x)),
+            state = factor(unlist(strsplit(x, "")), levels = levels), ...))
+}
+expected <- function(x, ...) {
+    plotTransitionMatrix(x, "state", "t", "id", expected = TRUE, ...)
+}
+cell <- function(df, from, to, col = "value") {
+    df[[col]][df$from == from & df$to == to]
+}
+rgb <- function(colour) unname(col2rgb(colour)[, 1L])
+
+# From A: 6 to A, 2 to B. From B: 1 to A, 3 to B, 4 to C. None from C, and
+# D is never seen. Rows A 8, B 8; columns A 7, B 5, C 4; 16 in all.
+some <- pairs(rep(c("AA", "AB", "BA", "BB", "BC"), c(6L, 2L, 1L, 3L, 4L)))
+
+test_that("expected is checked and only for the matrix", {
+    expect_error(plotTransitionMatrix(some, "state", "t", "id",
+        expected = "yes"), "'expected' must be TRUE or FALSE")
+    expect_error(expected(some, layout = "graph"),
+        "'expected' needs layout = \"matrix\"")
+    some$t <- factor(some$t)
+    expect_error(expected(some, layout = "visits"),
+        "'expected' needs layout = \"matrix\"")
+    # The default is the matrix of shares.
+    p <- plotTransitionMatrix(some, "state", "t", "id")
+    expect_equal(cell(p$data, "A", "A"), 6 / 8)
+    expect_null(p$labels$caption)
+})
+
+test_that("ratios are observed over expected from the totals", {
+    p <- expected(some)
+    df <- p$data
+    expect_equal(cell(df, "A", "A", ".expected"), 8 * 7 / 16)
+    expect_equal(cell(df, "B", "C", ".expected"), 8 * 4 / 16)
+    expect_equal(cell(df, "A", "A"), 6 / 3.5)
+    expect_equal(cell(df, "A", "B"), 2 / 2.5)
+    expect_equal(cell(df, "B", "A"), 1 / 3.5)
+    expect_equal(cell(df, "B", "B"), 3 / 2.5)
+    expect_equal(cell(df, "B", "C"), 4 / 2)
+    expect_identical(cell(df, "A", "C"), 0)
+    # Observed and expected numbers are in the cells.
+    expect_identical(cell(df, "A", "A", ".label"), "6\n(3.5)")
+    expect_identical(cell(df, "A", "C", ".label"), "0\n(2.0)")
+    expect_setequal(layer_data(p, 2L)$label, df$.label)
+    # Shares and counts have the same ratios.
+    expect_equal(expected(some, as.relative = FALSE)$data$value, df$value)
+    expect_identical(p$labels$caption, paste(sep = "\n",
+        "Cells: observed transitions (expected in brackets).",
+        "Expected: row total x column total / all transitions.",
+        "16 transitions of 16 subjects.", paste("0 observed: darkest blue.",
+            "Dark grey without a number: none expected.")))
+})
+
+test_that("a ratio of 0, of 1 and no ratio look different", {
+    p <- expected(some)
+    df <- p$data
+    fill <- layer_data(p, 1L)$fill
+    at <- function(from, to) fill[df$from == from & df$to == to]
+    # The scale ends at 3.5 times less and more, the ratio from B to A.
+    scale <- ggplot_build(p)$plot$scales$get_scales("fill")
+    expect_equal(scale$limits, log2(c(1 / 3.5, 3.5)))
+    expect_equal(cell(df, "A", "C", ".log"), -log2(3.5))
+    expect_equal(rgb(at("A", "C")), rgb("#2166AC"), tolerance = 0.02)
+    # No transition starts in C, and none starts or ends in D.
+    none <- df$from %in% c("C", "D") | df$to == "D"
+    expect_true(all(is.na(df$value[none])))
+    expect_false(anyNA(df$value[!none]))
+    expect_true(all(fill[none] == "grey50"))
+    expect_true(all(df$.label[none] == ""))
+    # A ratio of 1 has the light grey of the middle.
+    even <- expected(pairs(c("AA", "AA", "AB", "AB", "BA", "BB"),
+        c("A", "B")))
+    expect_equal(even$data$value, rep(1, 4L))
+    expect_equal(rgb(layer_data(even, 1L)$fill[1L]), rgb("grey90"),
+        tolerance = 0.02)
+    # Nothing is missing or 0, so the caption does not name them.
+    expect_false(grepl("observed:|grey", even$labels$caption))
+})
+
+test_that("subjects who stay raise the diagonal", {
+    # One subject always in A and one always in B, five samples each: four
+    # transitions A to A and four B to B, where 4 * 4 / 8 are expected.
+    stay <- SummarizedExperiment(
+        assays = list(counts = matrix(1, 1L, 10L)),
+        colData = DataFrame(id = rep(c("s1", "s2"), each = 5L),
+            t = rep(1:5, 2L), state = rep(c("A", "B"), each = 5L)))
+    p <- expected(stay)
+    expect_equal(cell(p$data, "A", "A"), 2)
+    expect_equal(cell(p$data, "B", "B"), 2)
+    expect_identical(cell(p$data, "A", "B"), 0)
+    expect_match(p$labels$caption, "8 transitions of 2 subjects.",
+        fixed = TRUE)
+    # A missing state breaks the chain: A to A twice, B to B four times.
+    stay$state[3L] <- NA
+    df <- expected(stay)$data
+    expect_equal(cell(df, "A", "A"), 2 / (2 * 2 / 6))
+    # The order of the samples in the object does not matter.
+    expect_identical(expected(stay[, 10:1])$data$value, df$value)
+})
+
+test_that("each panel has its own totals", {
+    # x is the table above; y has A to A, A to B and twice B to B.
+    x <- c(rep(c("AA", "AB", "BA", "BB", "BC"), c(6L, 2L, 1L, 3L, 4L)),
+        "AA", "AB", "BB", "BB")
+    both <- pairs(x, arm = rep(c("x", "y"), c(32L, 8L)))
+    p <- expected(both, facet.by = "arm")
+    expect_s3_class(p$facet, "FacetWrap")
+    df <- p$data
+    expect_equal(cell(df[df$arm == "x", ], "A", "A"), 6 / 3.5)
+    # Rows A 2, B 2; columns A 1, B 3; 4 in all.
+    y <- df[df$arm == "y", ]
+    expect_equal(cell(y, "A", "A"), 1 / (2 * 1 / 4))
+    expect_equal(cell(y, "A", "B"), 1 / (2 * 3 / 4))
+    expect_identical(cell(y, "B", "A"), 0)
+    # C is seen in x only.
+    expect_true(is.na(cell(y, "B", "C")))
+    expect_match(p$labels$caption, "all transitions in the panel.",
+        fixed = TRUE)
+    expect_match(p$labels$caption, "20 transitions of 20 subjects in all",
+        fixed = TRUE)
+})
+
+test_that("ratios that cannot differ from 1 give a warning", {
+    # All transitions start in A.
+    from <- pairs(c("AA", "AA", "AB"), c("A", "B"))
+    expect_warning(p <- expected(from), "All transitions start in one state")
+    expect_equal(p$data$value, c(1, NA, 1, NA))
+    both <- pairs(c("AA", "AB", "BB", "AA", "BA"), c("A", "B"),
+        arm = rep(c("x", "y"), c(6L, 4L)))
+    # In y, all transitions end in A.
+    expect_warning(expected(both, facet.by = "arm"),
+        "where 'arm' is y; the ratios there are 1")
+    # Without enough samples there is nothing to count.
+    expect_error(expected(from[, 1L]), "consecutive")
+})
+
+test_that("transitions across gaps are left out of the totals", {
+    some$t[2L] <- 9
+    df <- expected(some, max.gap = 1)$data
+    # One A to A less: rows A 7, B 8; columns A 6; 15 in all.
+    expect_identical(cell(df, "A", "A", "n"), 5L)
+    expect_equal(cell(df, "A", "A"), 5 / (7 * 6 / 15))
+})
+
+test_that("legend and numbers can be read", {
+    expect_equal(.log2_breaks(1), -1:1)
+    expect_equal(.log2_breaks(2.5), -2:2)
+    expect_equal(.log2_breaks(3.9), c(-2, 0, 2))
+    expect_equal(.log2_breaks(6), c(-6, -3, 0, 3, 6))
+    expect_identical(.log2_labels(c(-3, -1, 0, 2)), c("1/8", "1/2", "1", "4"))
+    expect_identical(.expected_label(c(0.01, 0.3, 9.94, 9.96, 23.8)),
+        c("<0.1", "0.3", "9.9", "10", "24"))
+    p <- expected(some)
+    scale <- ggplot_build(p)$plot$scales$get_scales("fill")
+    expect_equal(as.numeric(scale$get_breaks()), -1:1)
+    expect_identical(as.character(scale$get_labels()), c("1/2", "1", "2"))
+    # Text is white on the darkest colours only.
+    expect_identical(cell(p$data, "B", "A", ".text"), "white")
+    expect_identical(cell(p$data, "A", "A", ".text"), "black")
+    # Arguments of geom_tile() still apply.
+    expect_true(all(layer_data(expected(some, colour = "red"),
+        1L)$colour == "red"))
+})
