@@ -4,6 +4,7 @@
 \alias{plotPhase}
 \alias{plotPhase,SummarizedExperiment-method}
 \alias{plotPhase,data.frame-method}
+\alias{plotPhase,DataFrame-method}
 \alias{plotPhase,MultiAssayExperiment-method}
 \title{Plot at what time of a cycle features peak}
 \usage{
@@ -41,18 +42,22 @@ plotPhase(x, ...)
   ...
 )
 
+\S4method{plotPhase}{DataFrame}(x, ...)
+
 \S4method{plotPhase}{MultiAssayExperiment}(x, ..., experiment = 1L)
 }
 \arguments{
 \item{x}{a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 object, with the results of a rhythm analysis in \code{rowData(x)}, or a
-\code{data.frame} of results from any tool, with one row per feature or,
-with \code{facet.by}, per feature and group.}
+\code{data.frame} or \code{\link[S4Vectors:DataFrame-class]{DataFrame}}
+of results from any tool, with one row per feature or, with
+\code{facet.by}, per feature and group.}
 
 \item{...}{additional arguments passed to
 \code{\link[ggplot2:geom_tile]{geom_rect}}, or with \code{strength} to
-\code{\link[ggplot2:geom_point]{geom_point}}. Both take the main colour
-as \code{fill} and the outline as \code{colour}.}
+\code{\link[ggplot2:geom_point]{geom_point}}. In both, \code{fill} is
+the main colour and \code{color} the outline; \code{colour} would be
+read as \code{colour.by}.}
 
 \item{peak}{\code{Character scalar}. Specifies the column holding the peak
 time of each feature: numbers from 0 to \code{period}, counted from the
@@ -87,7 +92,8 @@ rhythm was tested. (Default: \code{NULL})}
 
 \item{bins}{\code{Integer scalar}. Number of sectors of equal width. The
 first is centred on time 0 or, with \code{sampled}, on the first sampled
-time of the cycle. Not used with \code{strength}. (Default: \code{12})}
+time of the cycle. A peak time on the edge of two sectors counts in the
+later one. Not used with \code{strength}. (Default: \code{12})}
 
 \item{night}{\code{Numeric vector} of length 2. The start and the end of
 darkness, from 0 to \code{period}, drawn in grey. A night from 18 to 6
@@ -120,8 +126,8 @@ Time runs clockwise, with 0 at the top. The radius of the sectors is on a
 square-root scale, so that the area follows the number of features, also
 for each colour within a sector. The outer colours of a sector therefore
 look thinner than an inner one of the same number: compare areas, not
-widths. The distance of points from the centre is on a linear scale from
-0. All panels have the same scale.
+widths. The distance of points from the centre is on a linear scale. The
+centre is 0 in both, without a label. All panels have the same scale.
 
 A fit gives every feature a peak time, also those without a rhythm. So
 only features with \code{p.col} below \code{threshold} are drawn, and the
@@ -190,9 +196,11 @@ second <- groups$feeding == "fed at night only"
 groups$peak_time[second] <- (15 + rnorm(140, sd = 2)) \%\% 24
 groups$q[second] <- 10^(-3 * runif(140))
 plotPhase(groups, peak = "peak_time", period = 24, p.col = "q",
-    facet.by = "feeding", night = c(12, 24), feature.col = "taxon") +
+    colour.by = "phylum", facet.by = "feeding", bins = 6,
+    night = c(12, 24), sampled = seq(0, 20, by = 4),
+    feature.col = "taxon") +
     ggplot2::labs(x = "Peak time (h after lights on)", y = "Taxa",
-        title = "Invented results, not data")
+        fill = "Phylum", title = "Invented results, not data")
 
 # Results in rowData: invented months of the peak in the year, counted
 # from 1 January, of 60 marine taxa

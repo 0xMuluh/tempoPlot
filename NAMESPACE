@@ -87,6 +87,7 @@ exportMethods(plotTrend)
 exportMethods(plotTurnover)
 exportMethods(plotVolcano)
 importClassesFrom(MultiAssayExperiment,MultiAssayExperiment)
+importClassesFrom(S4Vectors,DataFrame)
 importFrom(MultiAssayExperiment,
   experiments,
   sampleMap
