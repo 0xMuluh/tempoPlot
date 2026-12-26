@@ -21,6 +21,7 @@ plotSwimmer(
   missing = c("break", "show", "drop"),
   events = NULL,
   layout = c("lane", "tile"),
+  align.to = NULL,
   ...
 )
 
@@ -68,10 +69,16 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
 - order.by:
 
   `Character scalar`. Orders subjects by their first sampling time
-  (`"first"`) or by number of samples, most first (`"n"`). Ties are
-  broken by the time from the first to the last sample, longest first,
-  then keep the order of `group`. The first subject is at the top.
-  (Default: `"first"`)
+  (`"first"`), by number of samples, most first (`"n"`), or by the
+  column of `colData(x)` with this name. The column must have one value
+  per subject: numbers and dates are sorted from the smallest, factors
+  by their levels and text by the alphabet, and subjects without a value
+  come last. Subjects with the same value are ordered as with `"first"`.
+  Remaining ties are broken by the time from the first to the last
+  sample, longest first, then keep the order of `group`. The first
+  subject is at the top. `"first"`, `"n"` and abbreviations such as
+  `"f"` always have the meaning above, so a column with such a name must
+  be renamed to order by it. (Default: `"first"`)
 
 - max.gap:
 
@@ -99,8 +106,8 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
   With `layout = "tile"`, `label` sets the line type of bands and lines
   and the shape of markers on a row. Events without a label (`NA` or
   `""`) are called `"no label"` in the legend if others have one. If no
-  event has a label, there is no legend for the events. (Default:
-  `NULL`)
+  event has a label, there is no legend for the events. With `align.to`,
+  give the times as they are, not relative to it. (Default: `NULL`)
 
 - layout:
 
@@ -108,6 +115,17 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
   subject (`"lane"`) or fills the row of each subject with one tile per
   sample, coloured by `colour.by` (`"tile"`). Not available for a
   `MultiAssayExperiment`. (Default: `"lane"`)
+
+- align.to:
+
+  `Character scalar`. Specifies the column from `colData(x)` with the
+  time of an event for each subject, such as the start of a treatment,
+  with the type of `time.col`. Time is then drawn relative to the event,
+  marked by a dashed line at 0, in days for `Date` and hours for
+  `POSIXct` times. The column must have one value per subject. Subjects
+  without the event (`NA`) are left out with a message, together with
+  their `events`. Not available for visits or for a
+  `MultiAssayExperiment`. (Default: `NULL`)
 
 ## Value
 
@@ -149,6 +167,28 @@ Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
 change. Each row is one subject, so the plot has no summary over
 subjects.
+
+With a column in `order.by`, the plot does not show the values that
+order the rows, so name the column in the caption. An example is to
+group subjects by the state of their first sample, as in Serrano et al.
+(2019, doi:10.1038/s41591-019-0465-8, Fig. 4a and b).
+
+With `align.to`, all rows have their event at 0, as in Serbanescu et al.
+(2025, doi:10.1186/s12916-025-04511-2, Fig. 2A), and
+`order.by = "first"` puts the subjects sampled longest before their
+event at the top. `events` move with their subject. An event of all
+subjects is then at a different place in each row, so it is drawn on
+every row and not across them. Each subject can have one event in
+`align.to`. Subjects without it are not in the plot, so the plot cannot
+show whether a change after 0 also happens without the event. Far from
+0, few subjects may have samples.
+
+Aligned tiles are not cut at 0, as a tile reaches halfway to the next
+sample: the tile of the last sample before the event can end after it,
+or that of the first sample after the event can begin before it. A
+colour that crosses 0 is therefore no sign that the state lasted beyond
+the event or began before it. The ticks show on which side of 0 each
+sample is.
 
 ## Examples
 
@@ -212,6 +252,17 @@ plotSwimmer(tse, time.col = "day", group = "person_id",
     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
 
 
+# The same women, grouped by the enterotype of their first sample
+first <- tse[, order(tse$day)]
+first <- first[, !duplicated(first$person_id)]
+tse$first.type <- first$enterotype[match(tse$person_id, first$person_id)]
+plotSwimmer(tse, time.col = "day", group = "person_id",
+    colour.by = "enterotype", max.gap = 1, layout = "tile",
+    order.by = "first.type") +
+    ggplot2::labs(x = "Day", y = "Person (by first enterotype)",
+        fill = "Enterotype")
+
+
 # Events of single subjects, and gaps of more than five weeks
 # (illustrative values, not data)
 infants <- data.frame(infant = rep(c("A", "B", "C"), c(6, 5, 4)),
@@ -246,4 +297,34 @@ plotSwimmer(se, time.col = "week", group = "infant",
     colour.by = "type", events = events) +
     ggplot2::labs(x = "Week", y = "Infant", colour = "Community type",
         linetype = "Event")
+
+
+# The same invented infants, in weeks since the first solid food of each
+se$solids <- unname(c(A = 9, B = 7, C = 11)[se$infant])
+events <- data.frame(infant = c("A", "C"), start = c(3, 6),
+    end = c(5, 8), label = "antibiotics")
+plotSwimmer(se, time.col = "week", group = "infant",
+    colour.by = "type", events = events, layout = "tile",
+    align.to = "solids") +
+    ggplot2::labs(x = "Weeks since the first solid food", y = "Infant",
+        fill = "Community type", linetype = "Event",
+        title = "Invented infants, not data")
+
+
+# Invented patients: days since an operation, which E did not have. The
+# new menu came on one date, which is another day for each patient
+n <- c(A = 5, B = 4, C = 5, D = 4, E = 3)
+day <- as.Date("2024-03-01")
+patients <- data.frame(patient = rep(names(n), n),
+    date = day + c(0, 4, 9, 15, 22, 2, 8, 14, 25, 5, 10, 13, 20, 28,
+        3, 16, 21, 30, 1, 9, 18),
+    operation = day + rep(c(7, 12, 11, 18, NA), n))
+se <- SummarizedExperiment::SummarizedExperiment(
+    matrix(0, 1, nrow(patients)), colData = patients)
+plotSwimmer(se, time.col = "date", group = "patient",
+    align.to = "operation",
+    events = data.frame(start = day + 17, label = "new menu")) +
+    ggplot2::labs(x = "Days since the operation", y = "Patient",
+        fill = "Event", title = "Invented patients, not data")
+#> Removed 1 subjects without a time in 'align.to'.
 ```

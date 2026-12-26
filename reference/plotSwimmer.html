@@ -13,7 +13,7 @@ tile per sample, coloured by its state or value."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.95</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.98</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,6 +61,7 @@ tile per sample, coloured by its state or value.</p>
 <span>  missing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"break"</span>, <span class="st">"show"</span>, <span class="st">"drop"</span><span class="op">)</span>,</span>
 <span>  events <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  layout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lane"</span>, <span class="st">"tile"</span><span class="op">)</span>,</span>
+<span>  align.to <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -107,10 +108,17 @@ per experiment that marks the samples it contains.</p></dd>
 
 <dt id="arg-order-by">order.by<a class="anchor" aria-label="anchor" href="#arg-order-by"></a></dt>
 <dd><p><code>Character scalar</code>. Orders subjects by their first
-sampling time (<code>"first"</code>) or by number of samples, most first
-(<code>"n"</code>). Ties are broken by the time from the first to the last
-sample, longest first, then keep the order of <code>group</code>. The first
-subject is at the top. (Default: <code>"first"</code>)</p></dd>
+sampling time (<code>"first"</code>), by number of samples, most first
+(<code>"n"</code>), or by the column of <code>colData(x)</code> with this name.
+The column must have one value per subject: numbers and dates are
+sorted from the smallest, factors by their levels and text by the
+alphabet, and subjects without a value come last. Subjects with the
+same value are ordered as with <code>"first"</code>. Remaining ties are
+broken by the time from the first to the last sample, longest first,
+then keep the order of <code>group</code>. The first subject is at the top.
+<code>"first"</code>, <code>"n"</code> and abbreviations such as <code>"f"</code> always
+have the meaning above, so a column with such a name must be renamed to
+order by it. (Default: <code>"first"</code>)</p></dd>
 
 
 <dt id="arg-max-gap">max.gap<a class="anchor" aria-label="anchor" href="#arg-max-gap"></a></dt>
@@ -141,7 +149,8 @@ subjects. With <code>layout = "tile"</code>, <code>label</code> sets the line ty
 of bands and lines and the shape of markers on a row. Events without a
 label (<code>NA</code> or <code>""</code>) are called <code>"no label"</code> in the
 legend if others have one. If no event has a label, there is no legend
-for the events. (Default: <code>NULL</code>)</p></dd>
+for the events. With <code>align.to</code>, give the times as they are, not
+relative to it. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>
@@ -150,6 +159,18 @@ samples of each subject (<code>"lane"</code>) or fills the row of each
 subject with one tile per sample, coloured by <code>colour.by</code>
 (<code>"tile"</code>). Not available for a <code>MultiAssayExperiment</code>.
 (Default: <code>"lane"</code>)</p></dd>
+
+
+<dt id="arg-align-to">align.to<a class="anchor" aria-label="anchor" href="#arg-align-to"></a></dt>
+<dd><p><code>Character scalar</code>. Specifies the column from
+<code>colData(x)</code> with the time of an event for each subject, such as
+the start of a treatment, with the type of <code>time.col</code>. Time is
+then drawn relative to the event, marked by a dashed line at 0, in days
+for <code>Date</code> and hours for <code>POSIXct</code> times. The column must
+have one value per subject. Subjects without the event (<code>NA</code>) are
+left out with a message, together with their <code>events</code>. Not
+available for visits or for a <code>MultiAssayExperiment</code>.
+(Default: <code>NULL</code>)</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -188,6 +209,24 @@ as boxes and markers.</p>
 <p>Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
 change. Each row is one subject, so the plot has no summary over subjects.</p>
+<p>With a column in <code>order.by</code>, the plot does not show the values that
+order the rows, so name the column in the caption. An example is to group
+subjects by the state of their first sample, as in Serrano et al. (2019,
+doi:10.1038/s41591-019-0465-8, Fig. 4a and b).</p>
+<p>With <code>align.to</code>, all rows have their event at 0, as in Serbanescu et
+al. (2025, doi:10.1186/s12916-025-04511-2, Fig. 2A), and
+<code>order.by = "first"</code> puts the subjects sampled longest before their
+event at the top. <code>events</code> move with their subject. An event of all
+subjects is then at a different place in each row, so it is drawn on every
+row and not across them. Each subject can have one event in
+<code>align.to</code>. Subjects without it are not in the plot, so the plot
+cannot show whether a change after 0 also happens without the event. Far
+from 0, few subjects may have samples.</p>
+<p>Aligned tiles are not cut at 0, as a tile reaches halfway to the next
+sample: the tile of the last sample before the event can end after it, or
+that of the first sample after the event can begin before it. A colour that
+crosses 0 is therefore no sign that the state lasted beyond the event or
+began before it. The ticks show on which side of 0 each sample is.</p>
     </div>
 
     <div class="section level2">
@@ -251,6 +290,17 @@ change. Each row is one subject, so the plot has no summary over subjects.</p>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, y <span class="op">=</span> <span class="st">"Person"</span>, fill <span class="op">=</span> <span class="st">"Enterotype"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotSwimmer-6.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The same women, grouped by the enterotype of their first sample</span></span></span>
+<span class="r-in"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">day</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="va">first</span><span class="op">[</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">first</span><span class="op">$</span><span class="va">person_id</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="va">tse</span><span class="op">$</span><span class="va">first.type</span> <span class="op">&lt;-</span> <span class="va">first</span><span class="op">$</span><span class="va">enterotype</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">person_id</span>, <span class="va">first</span><span class="op">$</span><span class="va">person_id</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="fu">plotSwimmer</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"day"</span>, group <span class="op">=</span> <span class="st">"person_id"</span>,</span></span>
+<span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"enterotype"</span>, max.gap <span class="op">=</span> <span class="fl">1</span>, layout <span class="op">=</span> <span class="st">"tile"</span>,</span></span>
+<span class="r-in"><span>    order.by <span class="op">=</span> <span class="st">"first.type"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, y <span class="op">=</span> <span class="st">"Person (by first enterotype)"</span>,</span></span>
+<span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Enterotype"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotSwimmer-7.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Events of single subjects, and gaps of more than five weeks</span></span></span>
 <span class="r-in"><span><span class="co"># (illustrative values, not data)</span></span></span>
 <span class="r-in"><span><span class="va">infants</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>infant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">6</span>, <span class="fl">5</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span>,</span></span>
@@ -266,7 +316,7 @@ change. Each row is one subject, so the plot has no summary over subjects.</p>
 <span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"type"</span>, max.gap <span class="op">=</span> <span class="fl">5</span>, missing <span class="op">=</span> <span class="st">"show"</span>,</span></span>
 <span class="r-in"><span>    events <span class="op">=</span> <span class="va">events</span>, layout <span class="op">=</span> <span class="st">"tile"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Week"</span>, y <span class="op">=</span> <span class="st">"Infant"</span>, fill <span class="op">=</span> <span class="st">"Community type"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotSwimmer-7.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotSwimmer-8.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># The same samples by visit. The band covers visits 2 and 3 of all infants</span></span></span>
 <span class="r-in"><span><span class="va">se</span><span class="op">$</span><span class="va">visit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"V"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">6</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span>, <span class="fl">6</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -276,7 +326,7 @@ change. Each row is one subject, so the plot has no summary over subjects.</p>
 <span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"type"</span>, missing <span class="op">=</span> <span class="st">"show"</span>, events <span class="op">=</span> <span class="va">events</span>,</span></span>
 <span class="r-in"><span>    layout <span class="op">=</span> <span class="st">"tile"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, y <span class="op">=</span> <span class="st">"Infant"</span>, fill <span class="op">=</span> <span class="st">"Community type"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotSwimmer-8.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotSwimmer-9.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Events of all infants in lanes. The one without a label has its own key</span></span></span>
 <span class="r-in"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">7</span>, <span class="fl">13</span><span class="op">)</span>,</span></span>
@@ -285,7 +335,37 @@ change. Each row is one subject, so the plot has no summary over subjects.</p>
 <span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"type"</span>, events <span class="op">=</span> <span class="va">events</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Week"</span>, y <span class="op">=</span> <span class="st">"Infant"</span>, colour <span class="op">=</span> <span class="st">"Community type"</span>,</span></span>
 <span class="r-in"><span>        linetype <span class="op">=</span> <span class="st">"Event"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotSwimmer-9.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotSwimmer-10.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The same invented infants, in weeks since the first solid food of each</span></span></span>
+<span class="r-in"><span><span class="va">se</span><span class="op">$</span><span class="va">solids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">9</span>, B <span class="op">=</span> <span class="fl">7</span>, C <span class="op">=</span> <span class="fl">11</span><span class="op">)</span><span class="op">[</span><span class="va">se</span><span class="op">$</span><span class="va">infant</span><span class="op">]</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>infant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"A"</span>, <span class="st">"C"</span><span class="op">)</span>, start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">6</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    end <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">8</span><span class="op">)</span>, label <span class="op">=</span> <span class="st">"antibiotics"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotSwimmer</span><span class="op">(</span><span class="va">se</span>, time.col <span class="op">=</span> <span class="st">"week"</span>, group <span class="op">=</span> <span class="st">"infant"</span>,</span></span>
+<span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"type"</span>, events <span class="op">=</span> <span class="va">events</span>, layout <span class="op">=</span> <span class="st">"tile"</span>,</span></span>
+<span class="r-in"><span>    align.to <span class="op">=</span> <span class="st">"solids"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Weeks since the first solid food"</span>, y <span class="op">=</span> <span class="st">"Infant"</span>,</span></span>
+<span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Community type"</span>, linetype <span class="op">=</span> <span class="st">"Event"</span>,</span></span>
+<span class="r-in"><span>        title <span class="op">=</span> <span class="st">"Invented infants, not data"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotSwimmer-11.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Invented patients: days since an operation, which E did not have. The</span></span></span>
+<span class="r-in"><span><span class="co"># new menu came on one date, which is another day for each patient</span></span></span>
+<span class="r-in"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>A <span class="op">=</span> <span class="fl">5</span>, B <span class="op">=</span> <span class="fl">4</span>, C <span class="op">=</span> <span class="fl">5</span>, D <span class="op">=</span> <span class="fl">4</span>, E <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">day</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2024-03-01"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">patients</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>patient <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    date <span class="op">=</span> <span class="va">day</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">4</span>, <span class="fl">9</span>, <span class="fl">15</span>, <span class="fl">22</span>, <span class="fl">2</span>, <span class="fl">8</span>, <span class="fl">14</span>, <span class="fl">25</span>, <span class="fl">5</span>, <span class="fl">10</span>, <span class="fl">13</span>, <span class="fl">20</span>, <span class="fl">28</span>,</span></span>
+<span class="r-in"><span>        <span class="fl">3</span>, <span class="fl">16</span>, <span class="fl">21</span>, <span class="fl">30</span>, <span class="fl">1</span>, <span class="fl">9</span>, <span class="fl">18</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    operation <span class="op">=</span> <span class="va">day</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">7</span>, <span class="fl">12</span>, <span class="fl">11</span>, <span class="fl">18</span>, <span class="cn">NA</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">se</span> <span class="op">&lt;-</span> <span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">SummarizedExperiment</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">patients</span><span class="op">)</span><span class="op">)</span>, colData <span class="op">=</span> <span class="va">patients</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotSwimmer</span><span class="op">(</span><span class="va">se</span>, time.col <span class="op">=</span> <span class="st">"date"</span>, group <span class="op">=</span> <span class="st">"patient"</span>,</span></span>
+<span class="r-in"><span>    align.to <span class="op">=</span> <span class="st">"operation"</span>,</span></span>
+<span class="r-in"><span>    events <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>start <span class="op">=</span> <span class="va">day</span> <span class="op">+</span> <span class="fl">17</span>, label <span class="op">=</span> <span class="st">"new menu"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Days since the operation"</span>, y <span class="op">=</span> <span class="st">"Patient"</span>,</span></span>
+<span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Event"</span>, title <span class="op">=</span> <span class="st">"Invented patients, not data"</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Removed 1 subjects without a time in 'align.to'.</span>
+<span class="r-plt img"><img src="plotSwimmer-12.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

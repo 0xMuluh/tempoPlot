@@ -67,7 +67,7 @@
 - [`plotTransitionMatrix()`](https://0xmuluh.github.io/tempoPlot/reference/plotTransitionMatrix.md)
   : Plot transitions between states, pooled or visit by visit
 - [`plotAlluvial()`](https://0xmuluh.github.io/tempoPlot/reference/plotAlluvial.md)
-  : Plot flows of subjects between states over time
+  : Plot flows of subjects or features between states over time
 - [`plotStates()`](https://0xmuluh.github.io/tempoPlot/reference/plotStates.md)
   : Plot the share of samples in each state, by subject or over time
 - [`plotRuns()`](https://0xmuluh.github.io/tempoPlot/reference/plotRuns.md)

@@ -24,6 +24,7 @@ plotFeatureScatter(
   time.point = NULL,
   time.col = NULL,
   group = NULL,
+  icc = NULL,
   ...
 )
 
@@ -94,6 +95,14 @@ plotFeatureScatter(x, ..., experiment = 1L)
   times are kept, and a message says how many were left out. (Default:
   `NULL`, all samples at each time)
 
+- icc:
+
+  `Numeric vector`. Intraclass correlations, between 0 and 1, at which
+  to draw labelled guide lines, such as `c(0.5, 0.75)`. Needs two
+  numeric columns of `rowData(x)`: in `x.stat` the variance between
+  subjects and in `y.stat` the variance within subjects. (Default:
+  `NULL`, no lines)
+
 - experiment:
 
   `Character scalar` or `integer scalar`. For a `MultiAssayExperiment`,
@@ -156,7 +165,44 @@ tests nothing. Whether a rare feature is detected depends on sequencing
 depth, and means of raw counts also differ when the depth differs
 between the times: use relative or absolute abundances. No fit is drawn.
 
+## Lines of intraclass correlation
+
+The intraclass correlation (ICC) of a feature is the share of its
+variance that is between subjects, between / (between + within). With
+`icc`, the features on a line have that ICC: \\(y = x (1 - icc) /
+icc\\). Features below a line have a higher ICC: subjects differ, and
+each keeps its own level. Features above it vary more within subjects
+over time. `icc = 0.5` is the line of equal variances. The lines meet at
+zero, so axes that can show zero start there. A line that does not cross
+the range of the points is not drawn. On log axes, added with
+`scale_x_log10()` and `scale_y_log10()`, the lines are parallel. There,
+a feature with a variance of zero has no place and is at the edge of the
+plot.
+
+The two variances are computed before, for example by a one-way analysis
+of variance or a mixed model with a random effect of the subject. They
+must be variances in the same units, not standard deviations. Whether
+the two columns are such variances, and the right way round, cannot be
+seen from the numbers: with the columns swapped, the labels would be
+wrong. Negative values are an error; an estimate below zero of the
+variance between subjects is usually set to zero. The computed
+statistics, such as `"variance"`, mix both variances and cannot be used.
+
+The lines are guides, not tests. The ICC of few subjects or few samples
+is uncertain, and the plot does not show how uncertain. The variance
+within subjects includes measurement error, and that of rare features is
+mostly counting noise and zeros, so a low ICC is no proof of real change
+over time. The ICC depends on the scale (log, clr or raw), on the time
+between the samples and on how different the subjects are; compare it
+only within one design. Zou et al. (2026, Fig. 4B) draw genera with
+lines at 0.5 and 0.75, Lee et al. (2025, Fig. 3a) with lines at 0.25 and
+0.75.
+
 ## References
+
+Lee MJ, et al. (2025). Longitudinal gut microbiota dynamics in Antarctic
+research mission crews. *Frontiers in Microbiology* 16:1593617.
+doi:10.3389/fmicb.2025.1593617
 
 Taylor LR (1961). Aggregation, variance and the mean. *Nature*
 189:732-735.
@@ -164,6 +210,11 @@ Taylor LR (1961). Aggregation, variance and the mean. *Nature*
 Sloan WT, et al. (2006). Quantifying the roles of immigration and chance
 in shaping prokaryote community structure. *Environmental Microbiology*
 8(4):732-740.
+
+Zou B, et al. (2026). Characteristics and longitudinal stability of gut
+microbiota in healthy individuals across different age groups. *Current
+Research in Microbial Sciences* 10:100512.
+doi:10.1016/j.crmicr.2025.100512
 
 ## Examples
 
@@ -227,4 +278,33 @@ plotFeatureScatter(tse, x.stat = "occupancy",
     group.by = "disease_subtype") +
     ggplot2::labs(colour = "Disease")
 #> Left out 324 features whose occupancy is zero at both times in every group, and 119 in some groups.
+
+
+# Which genera are personal and stable? Variances of clr values between and
+# within subjects, from the first two samples of each subject (one-way
+# analysis of variance). Genera with the same signal in all these samples
+# are left out
+tse <- mia::transformAssay(hitchip1006, method = "clr", pseudocount = 1)
+visit <- ave(tse$time, tse$subject, FUN = rank)
+first <- tse[, visit == 1]
+second <- tse[, visit == 2]
+first <- first[, match(second$subject, first$subject)]
+a <- SummarizedExperiment::assay(first, "clr")
+b <- SummarizedExperiment::assay(second, "clr")
+within <- rowMeans((a - b)^2) / 2
+between <- apply((a + b) / 2, 1, var) - within / 2
+SummarizedExperiment::rowData(tse)$between <- pmax(between, 0)
+SummarizedExperiment::rowData(tse)$within <- within
+signal <- cbind(SummarizedExperiment::assay(first, "counts"),
+    SummarizedExperiment::assay(second, "counts"))
+tse <- tse[apply(signal, 1, var) > 0, ]
+p <- plotFeatureScatter(tse, x.stat = "between", y.stat = "within",
+    icc = c(0.25, 0.5, 0.75), alpha = 0.5) +
+    ggplot2::labs(x = "Variance between subjects",
+        y = "Variance within subjects")
+p
+
+
+# The same on log axes, where the lines are parallel
+p + ggplot2::scale_x_log10() + ggplot2::scale_y_log10()
 ```

@@ -13,7 +13,7 @@ each visit joined by lines to those at the next visit."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.95</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.98</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,6 +61,7 @@ each visit joined by lines to those at the next visit.</p>
 <span>  facet.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max.gap <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  min.flow <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  expected <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -146,6 +147,14 @@ no value above 1. (Default: <code>NULL</code>)</p></dd>
 and shares still count all subjects. (Default: <code>1</code>)</p></dd>
 
 
+<dt id="arg-expected">expected<a class="anchor" aria-label="anchor" href="#arg-expected"></a></dt>
+<dd><p><code>Logical scalar</code>. Colours the cells of
+<code>layout = "matrix"</code> by the number of observed transitions divided
+by the number expected from the row and column totals, instead of the
+share or count. The ratio is the same for shares and counts, so
+<code>as.relative</code> has no effect. (Default: <code>FALSE</code>)</p></dd>
+
+
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
 <dd><p><code>Character scalar</code> or <code>integer scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiment to plot; its samples get
@@ -161,9 +170,39 @@ the <code>colData</code> of <code>x</code>. (Default: <code>1L</code>)</p></dd>
     <p>Rows are the state before a transition and columns the state after it;
 the diagonal holds the samples that stayed in their state. Samples with a
 missing state break the chain: no transition is counted to or from them.
-With <code>as.relative = TRUE</code>, the names of the rows give the number of
+In the matrix of shares, the names of the rows give the number of
 transitions from each state (n), in the order of the panels with
 <code>facet.by</code>.</p>
+<p>With <code>expected = TRUE</code>, the colour of a cell is the number of
+observed transitions divided by the expected number, on a log scale
+centred on 1. Expected is the number if the state after did not depend on
+the state before: the total of the row times the total of the column,
+divided by all transitions in the panel. Each cell gives the observed
+number and, in brackets, the expected one. If none was observed although
+some were expected, the ratio is 0, which has no place on a log scale;
+the cell is white with a blue edge. White is not the middle of the scale
+here: these ratios are the lowest of all, below the darkest blue. A 0
+means little where less than one transition was expected. If the row or
+the column has no transitions at all, there is no ratio, and the cell is
+dark grey without a number. With <code>facet.by</code>, the title of a panel
+gives its number of transitions (n). Hou et al. (2022,
+doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed and expected
+frequencies of staying in a state, but expect the square of the share of
+the state before.</p>
+<p>The numbers in the cells do not shrink. In a plot 89 mm wide with text of
+7 points, there is room for about ten columns, counted over the panels
+side by side, and for about eight if an expected number is below 0.1.
+With more states or panels the numbers overlap; make the plot larger.</p>
+<p>This ratio describes the table; it is not a test. The totals know nothing
+of the subjects, and the transitions of one subject are not independent.
+A subject who stays in one state adds to the diagonal with every sample.
+The diagonal is therefore above 1 as soon as subjects differ from each
+other for good, although nothing else is going on, and a few subjects
+with many samples can make up most of it. Read each ratio with its
+numbers: one transition where 0.1 was expected is a ratio of 10. A ratio
+cannot be larger than all transitions divided by the total of its row, or
+of its column. For a state that holds half of them the limit is 2, so do
+not compare the ratios of common and rare states.</p>
 <p>In the graph, as in the state diagrams of Gajer et al. (2012,
 doi:10.1126/scitranslmed.3003605, Fig. 5), the width of an arrow is the
 share (or count) of transitions from one state to another. An arrow
@@ -244,6 +283,22 @@ transitions may be errors of assignment.</p>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"sampling round"</span>, y <span class="op">=</span> <span class="st">"community type"</span><span class="op">)</span></span></span>
 <span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 6 subjects with a single sample.</span>
 <span class="r-plt img"><img src="plotTransitionMatrix-6.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Observed transitions against those expected from the totals</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/getDominant.html" class="external-link">addDominant</a></span><span class="op">(</span><span class="va">hitchip1006</span>, name <span class="op">=</span> <span class="st">"dominant"</span>, n <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotTransitionMatrix</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"dominant"</span>, time.col <span class="op">=</span> <span class="st">"time"</span>,</span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, expected <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"dominant genus after"</span>, y <span class="op">=</span> <span class="st">"dominant genus before"</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 929 subjects with a single sample.</span>
+<span class="r-plt img"><img src="plotTransitionMatrix-7.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The same by sex, with expected numbers from the totals of each panel</span></span></span>
+<span class="r-in"><span><span class="fu">plotTransitionMatrix</span><span class="op">(</span><span class="va">tse</span>, state.col <span class="op">=</span> <span class="st">"dominant"</span>, time.col <span class="op">=</span> <span class="st">"time"</span>,</span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, expected <span class="op">=</span> <span class="cn">TRUE</span>, facet.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"dominant genus after"</span>, y <span class="op">=</span> <span class="st">"dominant genus before"</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 929 subjects with a single sample.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Removed 37 samples with a missing 'sex'.</span>
+<span class="r-plt img"><img src="plotTransitionMatrix-8.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
