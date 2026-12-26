@@ -61,9 +61,11 @@ sample of the subject. (Default: \code{NULL})}
 transplant, in the units of \code{time.col}. Time is then drawn relative
 to the event, marked by a dashed line at 0. The samples, the courses in
 \code{events} and the times in \code{observed} are all given in
-\code{time.col} units and moved together. The column must not contain
-\code{NA} values, so remove subjects without the event first. Not
-available for visits. (Default: \code{NULL})}
+\code{time.col} units and moved together. So give the courses as they
+were recorded, not relative to the event as the \code{events} of
+\code{\link{plotTrend}}. The column must not contain \code{NA} values,
+so remove subjects without the event first. Not available for visits.
+(Default: \code{NULL})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the subjects into curves, taken from
@@ -104,8 +106,9 @@ the \code{label} at that time, divided by the number of all subjects under
 observation at that time, sampled then or not. Overlapping courses of one
 subject with the same \code{label} count once. A subject can be on several
 drugs at once, so the shares do not add up to 100\%. Each step of a curve
-is centred on its time. All panels have the same axes. The axis ends at
-the first and the last time that is drawn.
+is centred on its time, and the number written below a step is the one its
+share is divided by. All panels have the same axes. The time axis ends at
+the first and the last time that is drawn; for visits, it has all levels.
 
 A subject leaves the count after its last time under observation. A share
 can therefore rise only because subjects without the drug were
