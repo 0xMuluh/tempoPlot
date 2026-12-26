@@ -64,8 +64,10 @@
 #' visits with one sample per subject and visit, such as with
 #' \code{\link[base:cut]{cut()}}. When subjects miss visits, the means are
 #' over different subjects, so a small difference between two tiles can come
-#' from who was sampled. The mean does not show how much the subjects differ,
-#' and it is not a test; draw them with \code{level = "subject"}.
+#' from who was sampled. The colours run from the smallest to the largest
+#' mean, so read the numbers of the legend before calling two tiles
+#' different. The mean does not show how much the subjects differ, and it is
+#' not a test; draw them with \code{level = "subject"}.
 #'
 #' @return
 #' A \code{ggplot} object.

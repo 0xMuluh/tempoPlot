@@ -17,6 +17,8 @@ plotIndividuality(x, ...)
   group.by = NULL,
   time.col = NULL,
   facet.by = NULL,
+  state.col = NULL,
+  level = c("all", "subject"),
   ...
 )
 
@@ -42,7 +44,10 @@ sample by sample dissimilarity in \code{metadata(x)}, as stored by
 \item{layout}{\code{Character scalar}. Draws density curves
 (\code{"density"}), box plots (\code{"box"}), violins
 (\code{"violin"}) or the median and interquartile range in each time
-window (\code{"time"}). (Default: \code{"density"})}
+window (\code{"time"}). With \code{state.col} or
+\code{level = "subject"}, only boxes and violins are available, which
+then lie on their side. (Default: \code{"density"}, or \code{"box"}
+with \code{state.col} or \code{level = "subject"})}
 
 \item{group.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the between-subject pairs into pairs of
@@ -52,11 +57,23 @@ the same and of different groups, such as the study centre.
 \item{time.col}{\code{Character scalar}. For \code{layout = "time"},
 specifies the column from \code{colData(x)} holding the time window
 of each sample: a factor, or numeric, \code{Date} or \code{POSIXct}
-values of which each is one window. (Default: \code{NULL})}
+values of which each is one window. With \code{state.col} or
+\code{level = "subject"}, it holds the sampling times, and of the pairs
+within subjects only those of consecutive samples are kept; if
+\code{NULL}, all are. (Default: \code{NULL})}
 
 \item{facet.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the pairs into panels. Only pairs of
 samples from the same group are kept. (Default: \code{NULL})}
+
+\item{state.col}{\code{Character scalar}. Specifies the column from
+\code{colData(x)} that contains the state of each sample, such as
+remission or flare. It splits the within-subject pairs by the states of
+their two samples. (Default: \code{NULL})}
+
+\item{level}{\code{Character scalar}. Draws the pairs of all subjects
+together (\code{"all"}) or the within-subject pairs of each subject in
+a row of its own (\code{"subject"}). (Default: \code{"all"})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -69,7 +86,9 @@ A \code{ggplot} object.
 \code{plotIndividuality()} compares the dissimilarities between samples
 of the same subject with those between samples of different subjects.
 The further apart the two distributions, the more individual the
-communities.
+communities. With \code{state.col}, it asks whether the communities of a
+subject differ more when its state differs, and with
+\code{level = "subject"}, which subjects are stable and which vary.
 }
 \details{
 Each pair of samples is counted once. A subject with \eqn{k} samples
@@ -81,6 +100,38 @@ are kept, and each line is the median dissimilarity of a kind of pair
 across the windows, as in Vatanen et al. (2018,
 doi:10.1038/s41586-018-0620-2, Fig. 2b). Make windows from times with
 \code{\link[base:cut]{cut()}}.
+
+With \code{state.col}, each row is a kind of pair, with its numbers of
+pairs and of subjects. For two or three states, a kind is a pair of
+states, in either order in time; for more, it is the same state or
+different states. Pairs of samples of different subjects stay as a
+reference. Kiely et al. (2018, doi:10.1080/19490976.2018.1448742, Fig. 2)
+compare pairs of samples of a patient in this way, by the inflammation at
+both visits. Samples without a state are left out of all pairs, with a
+message. Three things limit what the figure shows:
+\itemize{
+\item The pairs of one subject are not independent, and a subject with
+many samples gives most of them. Compare the numbers of subjects, not of
+pairs, and do not test the pairs as if each were a subject. The plot has
+no test, and notches (\code{notch = TRUE}) would be too narrow.
+\item Samples further apart in time are often less alike and more often
+in different states. Give \code{time.col} to keep only consecutive
+samples; the time between them can still differ.
+\item A state made from the same abundances, such as an enterotype,
+changes only if the community does. Larger dissimilarities between
+different states are then no finding.
+}
+
+With \code{level = "subject"}, the subjects are sorted by the median of
+their pairs, the most stable at the top, in each panel, as in Flores et
+al. (2014, doi:10.1186/s13059-014-0531-y, Fig. 2). The number of samples
+of each subject is in brackets. Subjects without two samples to compare
+are left out with a message. The order depends on the sampling: a subject
+followed for longer, or with longer steps between samples, can look more
+variable. Names that would overlap are left out.
+
+In both of these plots, a row with fewer than five pairs has a point for
+each pair, not a box or violin.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
@@ -103,4 +154,38 @@ plotIndividuality(tse, dissimilarity = "bray", group = "subject",
     layout = "time", time.col = "age.window", group.by = "sex") +
     ggplot2::labs(x = "Age (years)", y = "Bray-Curtis dissimilarity",
         colour = "Subjects", fill = "Subjects")
+
+# Do the communities of a person differ more when only one of two
+# consecutive samples is from a time with chicken in the diet?
+data("Kumaraswamy2024", package = "miaTime")
+tse <- Kumaraswamy2024
+tse$chicken <- factor(tse$chicken, 0:1, c("no chicken", "chicken"))
+tse <- mia::addDissimilarity(tse, method = "bray", assay.type = "signal")
+plotIndividuality(tse, dissimilarity = "bray", group = "subject",
+    state.col = "chicken", time.col = "timepoint") +
+    ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Subjects")
+
+# By sex
+plotIndividuality(tse, dissimilarity = "bray", group = "subject",
+    state.col = "chicken", time.col = "timepoint", facet.by = "sex") +
+    ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Subjects")
+
+# Which of 20 women have a stable community?
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20
+# Samples without a profile
+empty <- is.na(colSums(SummarizedExperiment::assay(tse, "counts")))
+tse <- mia::transformAssay(tse[, !empty], method = "relabundance")
+tse <- mia::addDissimilarity(tse, method = "bray",
+    assay.type = "relabundance")
+plotIndividuality(tse, dissimilarity = "bray", group = "person_id",
+    level = "subject") +
+    ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Woman (samples)")
+
+# At most three samples per person: each pair is a point
+tse <- Kumaraswamy2024[, Kumaraswamy2024$group == "D"]
+tse <- mia::addDissimilarity(tse, method = "bray", assay.type = "signal")
+plotIndividuality(tse, dissimilarity = "bray", group = "subject",
+    level = "subject") +
+    ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Person (samples)")
 }

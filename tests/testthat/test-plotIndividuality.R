@@ -234,6 +234,11 @@ test_that("plotIndividuality sorts the subjects in each panel", {
         rev(as.character(v$y$get_labels())))
     # Phase 1: a 1, b 20. Phase 2: a 4, c 5.
     expect_identical(labels, list(c("a (2)", "b (2)"), c("a (2)", "c (2)")))
+    # A box (a) and a point (b) in one panel.
+    p <- suppressMessages(row_plot(level = "subject", facet.by = "arm"))
+    labels <- lapply(ggplot_build(p)$layout$panel_params, function(v)
+        rev(as.character(v$y$get_labels())))
+    expect_identical(labels, list(c("a (4)", "b (2)"), "c (2)"))
 })
 
 test_that("plotIndividuality checks the arguments of its rows", {

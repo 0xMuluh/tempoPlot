@@ -406,16 +406,20 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
 # rows with few of them (.few). numbers, if given, are written above the
 # boxes, and all their rows are drawn.
 #' @importFrom ggplot2 ggplot aes .data geom_boxplot geom_violin geom_point
-#'   geom_text scale_y_discrete guide_axis facet_wrap vars
+#'   geom_text scale_y_discrete guide_axis facet_wrap vars theme margin
 #' @importFrom utils modifyList
 .pair_boxes <- function(df, layout, numbers, facet.by, labels, ...) {
     geom <- if (layout == "box") geom_boxplot else geom_violin
     kinds <- !is.null(numbers)
+    size <- .base_size()
     p <- ggplot(df, aes(x = .data$dissimilarity, y = .data$.row))
     if (!all(df$.few)) {
-        p <- p + do.call(geom, modifyList(list(
+        p <- p + do.call(geom, modifyList(c(list(
             data = df[!df$.few, , drop = FALSE],
-            width = if (kinds) 0.45 else 0.7), list(...)))
+            width = if (kinds) 0.45 else 0.7),
+            # Rows can have hundreds of outliers.
+            if (layout == "box") list(outlier.size = 0.08 * size,
+                outlier.alpha = 0.4)), list(...)))
     }
     if (any(df$.few)) {
         p <- p + geom_point(data = df[df$.few, , drop = FALSE])
@@ -430,7 +434,12 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
         p <- p + facet_wrap(vars(.data[[facet.by]]),
             scales = if (kinds) "fixed" else "free_y")
     }
+    # Boxes and points are two layers, which alone would each add their rows
+    # at the end of the axis.
     p + scale_y_discrete(labels = labels, drop = !kinds,
+            limits = function(rows) intersect(levels(df$.row), rows),
             guide = guide_axis(check.overlap = TRUE)) +
-        .theme_tempoPlot()
+        .theme_tempoPlot() +
+        # Room for half of a number at the right end of the axis.
+        theme(plot.margin = margin(size / 2, 1.2 * size, size / 2, size / 2))
 }

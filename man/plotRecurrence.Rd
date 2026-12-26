@@ -15,6 +15,8 @@ plotRecurrence(x, ...)
   group,
   subjects = NULL,
   threshold = NULL,
+  level = c("subject", "group"),
+  min.n = 5,
   ...
 )
 
@@ -39,11 +41,22 @@ sample by sample dissimilarity in \code{metadata(x)}, as stored by
 \code{colData(x)} that identifies subjects.}
 
 \item{subjects}{\code{Character vector}. Subjects to draw, one panel
-each. If \code{NULL}, draws all. (Default: \code{NULL})}
+each, or with \code{level = "group"} the subjects to average, such as
+those of one study arm. If \code{NULL}, draws all.
+(Default: \code{NULL})}
 
 \item{threshold}{\code{Numeric scalar}. Marks the pairs of samples with
 a dissimilarity of at most this. If \code{NULL}, colours by
-dissimilarity. (Default: \code{NULL})}
+dissimilarity. With \code{level = "group"}, it is compared with the
+mean. (Default: \code{NULL})}
+
+\item{level}{\code{Character scalar}. Draws one matrix per subject
+(\code{"subject"}) or the mean over the subjects (\code{"group"}).
+(Default: \code{"subject"})}
+
+\item{min.n}{\code{Integer scalar}. With \code{level = "group"}, pairs of
+visits with fewer subjects are not drawn, and a caption says so. The
+default is a choice, not a rule. (Default: \code{5})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -56,6 +69,8 @@ A \code{ggplot} object.
 \code{plotRecurrence()} draws, for each subject, a time by time matrix
 of the dissimilarities between its samples. With \code{threshold}, it
 draws a recurrence plot: the pairs of samples closer than the threshold.
+With \code{level = "group"}, it draws one matrix with the mean of the
+subjects for each pair of visits.
 }
 \details{
 Each sample covers the time from halfway to its previous sample to
@@ -63,6 +78,25 @@ halfway to its next one, so the axes keep the spacing of the sampling
 times. Visits are evenly spaced. The pairs of a sample with itself are
 grey: their dissimilarity is zero by definition, so they are neither
 recurrences nor part of the colour scale.
+
+With \code{level = "group"}, the value of two visits is the mean, over the
+subjects with a sample at both, of the dissimilarity between the two
+samples of the same subject. Samples of different subjects are never
+compared, and each subject has the same weight. Dong et al. (2023,
+doi:10.1128/spectrum.01722-23, Fig. 3E-F) draw a similar matrix, of mean
+similarities between the ages of pigs. The number of subjects is written
+in the tiles for a factor of up to ten visits; else the caption gives its
+range, and column \code{n} of the \code{data} of the plot all numbers.
+
+Each distinct value of \code{time.col} is one visit, and nothing is
+interpolated. Uneven steps between visits are kept on numeric or date
+axes. If the times differ between subjects, such as day 27 for one and
+day 29 for another, they do not meet in a tile: first make a factor of
+visits with one sample per subject and visit, such as with
+\code{\link[base:cut]{cut()}}. When subjects miss visits, the means are
+over different subjects, so a small difference between two tiles can come
+from who was sampled. The mean does not show how much the subjects differ,
+and it is not a test; draw them with \code{level = "subject"}.
 }
 \examples{
 # Three bioreactors under the same perturbations
@@ -79,4 +113,25 @@ plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
     threshold = 0.2) +
     ggplot2::labs(x = "Time (h)", y = "Time (h)",
         fill = "Bray-Curtis dissimilarity of at most 0.2")
+
+# Mean of the three bioreactors
+plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
+    group = "StudyIdentifier", level = "group", min.n = 3) +
+    ggplot2::labs(x = "Time (h)", y = "Time (h)",
+        fill = "Mean Bray-Curtis dissimilarity")
+
+# How far 20 women are from their own earlier samples, week by week
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20
+tse <- tse[, tse$day \%in\% seq(1, 36, by = 7)]
+# Samples without a profile
+empty <- is.na(colSums(SummarizedExperiment::assay(tse, "counts")))
+tse <- mia::transformAssay(tse[, !empty], method = "relabundance")
+tse <- mia::addDissimilarity(tse, method = "bray",
+    assay.type = "relabundance")
+tse$visit <- factor(tse$day)
+plotRecurrence(tse, dissimilarity = "bray", time.col = "visit",
+    group = "person_id", level = "group") +
+    ggplot2::labs(x = "Day", y = "Day",
+        fill = "Mean Bray-Curtis dissimilarity")
 }
