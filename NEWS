@@ -1,3 +1,13 @@
+Changes in version 0.99.88 (2026-12-26)
++ plotTrend: events and a fit table can be used with period, in cycle time
+  from 0 to period; an event with its end before its start, such as a night
+  from 22 to 6, runs over the end of the cycle
++ plotTrend changed: events with the facet.by column are drawn in the panels
+  of their values, such as the treatments of each sequence of a crossover
+  trial; the panels keep their level order, and events of values that are
+  not in the data are removed with a message. Panels per subject are as
+  before
+
 Changes in version 0.99.87 (2026-12-26)
 + plotStates has time.col: one stacked bar of state shares per visit, with
   the number of subjects above each bar
