@@ -70,10 +70,15 @@ test_that("first and n keep their meaning", {
     expect_identical(order_by(), by_first)
     expect_identical(order_by(order.by = "n"), by_n)
     # Also if columns have these names, and abbreviated.
-    five$n <- five$first <- per_subject(1, 2, 3, 4, 5)
+    five$n <- five$first <- five$f <- per_subject(1, 2, 3, 4, 5)
     expect_identical(order_by(order.by = "first"), by_first)
     expect_identical(order_by(order.by = "n"), by_n)
     expect_identical(order_by(order.by = "fi"), by_first)
+    expect_identical(order_by(order.by = "f"), by_first)
+    # A longer name is a column.
+    five$first.arm <- five$f
+    expect_identical(order_by(order.by = "first.arm"),
+        c("a", "b", "c", "d", "e"))
 })
 
 test_that("order.by is checked", {

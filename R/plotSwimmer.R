@@ -33,7 +33,9 @@
 #'   same value are ordered as with \code{"first"}. Remaining ties are
 #'   broken by the time from the first to the last sample, longest first,
 #'   then keep the order of \code{group}. The first subject is at the top.
-#'   (Default: \code{"first"})
+#'   \code{"first"}, \code{"n"} and abbreviations such as \code{"f"} always
+#'   have the meaning above, so a column with such a name must be renamed to
+#'   order by it. (Default: \code{"first"})
 #'
 #' @param max.gap \code{Numeric scalar}. Breaks a lane where consecutive
 #'   samples of a subject are further apart than this, in \code{time.col}
@@ -73,8 +75,9 @@
 #'   then drawn relative to the event, marked by a dashed line at 0, in days
 #'   for \code{Date} and hours for \code{POSIXct} times. The column must
 #'   have one value per subject. Subjects without the event (\code{NA}) are
-#'   left out with a message. Not available for visits or for a
-#'   \code{MultiAssayExperiment}. (Default: \code{NULL})
+#'   left out with a message, together with their \code{events}. Not
+#'   available for visits or for a \code{MultiAssayExperiment}.
+#'   (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_point]{geom_point}}, or with
@@ -130,8 +133,12 @@
 #' \code{align.to}. Subjects without it are not in the plot, so the plot
 #' cannot show whether a change after 0 also happens without the event. Far
 #' from 0, few subjects may have samples.
-#' Tiles are not cut at 0: the tile of the first sample after the event can
-#' begin before it, and the ticks show on which side each sample is.
+#'
+#' Aligned tiles are not cut at 0, as a tile reaches halfway to the next
+#' sample: the tile of the last sample before the event can end after it, or
+#' that of the first sample after the event can begin before it. A colour that
+#' crosses 0 is therefore no sign that the state lasted beyond the event or
+#' began before it. The ticks show on which side of 0 each sample is.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -338,24 +345,25 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
     }
 )
 
-# Checked order.by: "first", "n", which may be abbreviated, or a column of
-# colData(x) with another name.
+# Checked order.by: "first" or "n", which may be abbreviated and go before
+# columns with these names, or a column of colData(x).
 #' @importFrom SummarizedExperiment colData
 .swimmer_order <- function(x, order.by) {
     own <- c("first", "n")
     if (is.null(order.by) || identical(order.by, own)) {
         return("first")
     }
-    one <- .is_one_name(order.by)
-    if (one && !order.by %in% own && order.by %in% names(colData(x))) {
-        return(order.by)
+    if (.is_one_name(order.by)) {
+        k <- pmatch(order.by, own)
+        if (!is.na(k)) {
+            return(own[k])
+        }
+        if (order.by %in% names(colData(x))) {
+            return(order.by)
+        }
     }
-    k <- if (one) pmatch(order.by, own) else NA
-    if (is.na(k)) {
-        stop("'order.by' must be \"first\", \"n\" or one column name of ",
-            "colData(x).", call. = FALSE)
-    }
-    own[k]
+    stop("'order.by' must be \"first\", \"n\" or one column name of ",
+        "colData(x).", call. = FALSE)
 }
 
 # Error unless the values v of the column col are the same in all samples of
