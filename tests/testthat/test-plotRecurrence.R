@@ -128,6 +128,12 @@ test_that("plotRecurrence averages subjects for each pair of visits", {
     expect_identical(p$labels$fill, "mean d")
     expect_match(p$labels$caption, "subjects with both visits")
     expect_no_match(p$labels$caption, "Not drawn")
+    expect_match(p$labels$caption, " Grey: the same visit", fixed = TRUE)
+    # The bar is wider than that of one matrix per subject.
+    width <- function(p) as.numeric(calc_element("legend.key.width",
+        p$theme))
+    expect_equal(width(p) / width(plotRecurrence(cohort, "d", "v", "id")),
+        2)
 })
 
 test_that("plotRecurrence draws no mean of too few subjects", {
@@ -171,6 +177,7 @@ test_that("plotRecurrence compares means with the threshold", {
     expect_identical(sum(ld$fill == "#0072B2"), 4L)
     expect_true(all(ld$fill[which(v > 5.5)] == "grey80"))
     expect_identical(p$labels$fill, "mean d <= 5.5")
+    expect_match(p$labels$caption, " Dark grey: the same visit", fixed = TRUE)
     text <- layer_data(p, 2L)
     expect_identical(sum(text$colour == "white"), 4L)
 })

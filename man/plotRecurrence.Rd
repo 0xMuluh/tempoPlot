@@ -82,11 +82,14 @@ recurrences nor part of the colour scale.
 With \code{level = "group"}, the value of two visits is the mean, over the
 subjects with a sample at both, of the dissimilarity between the two
 samples of the same subject. Samples of different subjects are never
-compared, and each subject has the same weight. Dong et al. (2023,
-doi:10.1128/spectrum.01722-23, Fig. 3E-F) draw a similar matrix, of mean
-similarities between the ages of pigs. The number of subjects is written
-in the tiles for a factor of up to ten visits; else the caption gives its
-range, and column \code{n} of the \code{data} of the plot all numbers.
+compared, and each subject has the same weight. The matrix of ages in Dong
+et al. (2023, doi:10.1128/spectrum.01722-23, Fig. 3E-F) looks alike but
+shows something else: standardised mean similarities between samples of
+pigs at two ages, which are not said to be of the same pig.
+
+The number of subjects is written in the tiles for a factor of up to ten
+visits; else the caption gives its range, and column \code{n} of the
+\code{data} of the plot all numbers.
 
 Each distinct value of \code{time.col} is one visit, and nothing is
 interpolated. Uneven steps between visits are kept on numeric or date
@@ -122,7 +125,15 @@ plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
     ggplot2::labs(x = "Time (h)", y = "Time (h)",
         fill = "Mean Bray-Curtis dissimilarity")
 
-# How far 20 women are from their own earlier samples, week by week
+# The pairs of times with a mean of at most 0.2
+plotRecurrence(tse, dissimilarity = "bray", time.col = "Time.hr",
+    group = "StudyIdentifier", threshold = 0.2, level = "group",
+    min.n = 3) +
+    ggplot2::labs(x = "Time (h)", y = "Time (h)",
+        fill = "Mean Bray-Curtis dissimilarity of at most 0.2")
+
+# How far women are from their own earlier samples, week by week. Pairs of
+# weeks with fewer than 12 women are not drawn.
 data("temporalMicrobiome20", package = "miaTime")
 tse <- temporalMicrobiome20
 tse <- tse[, tse$day \%in\% seq(1, 36, by = 7)]
@@ -133,7 +144,7 @@ tse <- mia::addDissimilarity(tse, method = "bray",
     assay.type = "relabundance")
 tse$visit <- factor(tse$day)
 plotRecurrence(tse, dissimilarity = "bray", time.col = "visit",
-    group = "person_id", level = "group") +
+    group = "person_id", level = "group", min.n = 12) +
     ggplot2::labs(x = "Day", y = "Day",
         fill = "Mean Bray-Curtis dissimilarity")
 }

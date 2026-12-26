@@ -210,7 +210,7 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
 # One matrix with the means of .mean_recurrence(). The number of subjects is
 # in the tiles of up to ten visits, else its range is in the caption.
 #' @importFrom ggplot2 aes .data geom_text labs theme element_blank
-#'   element_text
+#'   element_text unit
 .plot_mean_recurrence <- function(d, subject, subjects, time, dissimilarity,
         time.col, threshold, min.n, ...) {
     df <- .mean_recurrence(d, subject, subjects, .time_numeric(time),
@@ -242,13 +242,19 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
             paste0(if (written) "Numbers: subjects with both visits." else
                 paste0("Means of ", paste(unique(range(pairs$n)),
                     collapse = " to "), " subjects."),
-                " Grey: the same visit."),
+                # The pairs above the threshold are light grey.
+                if (is.null(threshold)) " Grey" else " Dark grey",
+                ": the same visit."),
             if (hidden) paste("Not drawn: pairs of visits with fewer than",
                 min.n, "subjects.")), collapse = "\n")) +
         # Pairs that are not drawn are blank.
         theme(panel.grid = element_blank(),
             plot.caption = element_text(hjust = 0),
-            plot.caption.position = "plot")
+            plot.caption.position = "plot",
+            # Means are often close together, so their labels are long. A
+            # wider bar keeps them apart.
+            legend.key.width = if (is.null(threshold))
+                unit(3.2 * .base_size(), "pt"))
 }
 
 # For each pair of times x and y of the subjects, the mean dissimilarity

@@ -171,8 +171,8 @@
 #' # One sample a week: women with few pairs have points, not a box
 #' tse <- tse[, tse$day %in% seq(1, 36, by = 7)]
 #' tse <- mia::addDissimilarity(tse, method = "bray",
-#'     assay.type = "relabundance")
-#' plotIndividuality(tse, dissimilarity = "bray", group = "person_id",
+#'     assay.type = "relabundance", name = "weekly")
+#' plotIndividuality(tse, dissimilarity = "weekly", group = "person_id",
 #'     level = "subject") +
 #'     ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Woman (samples)")
 #'
