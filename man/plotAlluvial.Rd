@@ -101,7 +101,8 @@ is drawn at every time point. A feature without a row, or with a missing
 class, at a time point is \code{"missing"} there. A table of significant
 results only therefore shows the others as missing: give them a class of
 their own, such as \code{"unchanged"}. Rows can also be another unit, such
-as genes; then change the axis title with \code{labs(y = )}.
+as genes; then change the axis title with \code{labs(y = )}. Messages
+always say "features".
 
 The classes are drawn as they are given, and nothing is tested. Features
 near a threshold change class by chance, so moves between classes also
