@@ -166,7 +166,8 @@
 #'
 #' # How much of the abundance before did the lost species hold?
 #' plotFate(df, group = "subject", value = "abundance", facet.by = "arm") +
-#'     ggplot2::labs(x = "Subject", fill = "Fate", title = "Invented data")
+#'     ggplot2::labs(x = "Subject", y = "Share of the abundance before",
+#'         fill = "Fate", title = "Invented data")
 #'
 #' # The same subjects without a window during the course: regained species
 #' # count as kept, and transient ones are never seen. The table is in
@@ -305,9 +306,9 @@ setMethod("plotFate", signature = c(x = "DataFrame"),
     if (length(dup) > 0L) {
         stop("The table of fates has several rows for the feature '",
             x[["FeatureID"]][dup[1L]], "'", if (is.null(group))
-            "; if they are from several subjects, give the subject column in "
-            else paste0(" of '", subject[dup[1L]], "' in "), "'group'.",
-            call. = FALSE)
+            paste0("; if they are from several subjects, give the ",
+                "subject column in 'group'")
+            else paste0(" of '", subject[dup[1L]], "'"), ".", call. = FALSE)
     }
     fate <- as.character(x[["fate"]])
     unknown <- setdiff(fate, c(.fate_levels, "transient", NA))
