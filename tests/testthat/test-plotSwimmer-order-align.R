@@ -249,7 +249,7 @@ test_that("missing samples are found in aligned times", {
 test_that("align.to is checked", {
     expect_error(align(align.to = "none"), "'align.to'")
     toy$visit <- factor(paste0("v", c(3, 3, 1, 1, 1, 2, 2)))
-    expect_error(align(time.col = "visit"), "must be numeric, Date")
+    expect_error(align(toy, "visit"), "must be numeric, Date")
     toy$date <- as.Date("2024-01-01") + toy$ev
     expect_error(align(toy, align.to = "date"), "type of 'time.col'")
     toy$none <- NA_real_
