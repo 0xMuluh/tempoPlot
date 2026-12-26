@@ -1,3 +1,13 @@
+Changes in version 0.99.95 (2026-12-26)
++ plotIndividuality has state.col: the pairs of samples within subjects are
+  split by the states of the two samples, with the numbers of pairs and of
+  subjects in each row; time.col then keeps consecutive samples only
++ plotIndividuality has level = "subject": one box per subject, or points for
+  fewer than five pairs, sorted by the median, with the number of samples
++ plotRecurrence has level = "group": the mean dissimilarity within subjects
+  for each pair of visits, with the number of subjects; pairs of visits with
+  fewer than min.n subjects are not drawn
+
 Changes in version 0.99.94 (2026-12-26)
 + new function plotPhase: at what time of a day, a year or another cycle the
   rhythmic features peak, from the results of any rhythm analysis in rowData
