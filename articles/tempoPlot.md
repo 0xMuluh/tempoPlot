@@ -839,7 +839,7 @@ Session info
 `#> [13] IRanges_2.48.0                  S4Vectors_0.52.1               `\
 `#> [15] BiocGenerics_0.60.1             generics_0.1.4                 `\
 `#> [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              `\
-`#> [19] tempoPlot_0.99.98               knitr_1.53                     `\
+`#> [19] tempoPlot_0.99.99               knitr_1.53                     `\
 `#> [21] BiocStyle_2.42.0               `\
 `#> `\
 `#> loaded via a namespace (and not attached):`\

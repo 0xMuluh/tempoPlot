@@ -28,7 +28,7 @@
 - [`plotIntervals()`](https://0xmuluh.github.io/tempoPlot/reference/plotIntervals.md)
   : Plot time intervals of features
 - [`plotRmcorr()`](https://0xmuluh.github.io/tempoPlot/reference/plotRmcorr.md)
-  : Plot the repeated-measures correlation of two variables
+  : Plot repeated-measures correlations
 
 ## How does the composition change?
 
