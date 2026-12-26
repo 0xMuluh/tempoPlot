@@ -70,6 +70,54 @@
     })
 }
 
+# Column of each block of size keys in a legend below the plot, filled down
+# the columns in order: the fewest rows for which the columns fit in the
+# width of .legend_columns() and no block is split. width is that of the
+# longest label.
+.block_columns <- function(size, width) {
+    fit <- max(1, 90 %/% (width + 6))
+    for (rows in seq(max(size), sum(size))) {
+        column <- integer(length(size))
+        col <- 1L
+        used <- 0
+        for (i in seq_along(size)) {
+            if (used + size[i] > rows) {
+                col <- col + 1L
+                used <- 0
+            }
+            used <- used + size[i]
+            column[i] <- col
+        }
+        if (col <= fit) {
+            break
+        }
+    }
+    column
+}
+
+# Legend read down its columns of nrow keys, with the keys of a parent close
+# together. The levels in blank only fill up the columns below the plot, so
+# that a legend at the side, in one column, leaves them out.
+#' @importFrom ggplot2 guide_legend ggproto ggproto_parent theme unit
+.guide_blocks <- function(nrow, blank) {
+    legend <- guide_legend(theme = theme(legend.byrow = FALSE,
+        legend.key.spacing.y = unit(0, "pt")))
+    ggproto(NULL, legend, setup_params = function(self, params) {
+        if (params$direction == "horizontal") {
+            params$nrow <- nrow
+        } else {
+            keep <- !params$key$.value %in% blank
+            params$key <- params$key[keep, , drop = FALSE]
+            params$decor <- lapply(params$decor, function(d) {
+                d$data <- d$data[keep, , drop = FALSE]
+                d
+            })
+            params$ncol <- 1L
+        }
+        ggproto_parent(legend, self)$setup_params(params)
+    })
+}
+
 # Axis breaks at whole numbers, for counts, lags, visits and ranks. An axis
 # that starts at 1 has a break there and fewer others, such as 1, 5, 10.
 .whole_breaks <- function(limits) {
@@ -92,6 +140,26 @@
     colours <- c(.okabe_ito, .more_colours)
     if (n <= length(colours)) colours[seq_len(n)] else
         hcl.colors(n, "viridis")
+}
+
+# Five shades, dark to light, of each of five hues for the children of up to
+# five parents. The worst pair of all 25 and the grey of "Other" is 6.9 for
+# red-green and blue-yellow colour blindness, on the scale above. Red-green
+# colour blindness turns the fourth hue nearly grey and the fifth blue, so
+# the order in the stack and in the legend must carry the parent as well.
+.parent_shades <- list(
+    c("#0C1AA4", "#274CC4", "#456DDA", "#628AEE", "#7EA4FF"),
+    c("#694C01", "#876100", "#A5790E", "#D09E30", "#FDC34C"),
+    c("#0F4112", "#517550", "#668E65", "#7AA679", "#C3F4C1"),
+    c("#620143", "#7A2058", "#93386E", "#AC4F85", "#CA6AA0"),
+    c("#47077A", "#69419A", "#8364AF", "#AA91CF", "#E0CFFE"))
+
+# Colours of the children of each parent, n of them, at most five of five.
+# Few children take shades that are far apart.
+.palette_shades <- function(n) {
+    shades <- list(3L, c(2L, 4L), c(1L, 3L, 5L), c(1L, 2L, 4L, 5L), 1:5)
+    as.character(unlist(lapply(seq_along(n), function(i)
+        .parent_shades[[i]][shades[[n[i]]]])))
 }
 
 # The levels in grey ("Other", "missing") are left out of the palette. They
