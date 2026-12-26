@@ -10,6 +10,10 @@ reference:
   - plotGaps
   - plotCalendar
 
+- title: "How many subjects were exposed to a drug or diet?"
+  contents:
+  - plotExposure
+
 - title: "What happened to one subject?"
   contents:
   - plotTimeline
