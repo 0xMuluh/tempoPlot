@@ -303,6 +303,8 @@ test_that("every plot has a white panel", {
         colData = colData(x))
     line <- data.frame(lag = 1:3, t = 1:3, estimate = 1:3, lower = 0:2,
         upper = 2:4)
+    y <- x
+    assay(y, "strain") <- matrix("A", 5L, n, dimnames = dimnames(x))
     plots <- list(
         plotAlluvial = function() plotAlluvial(x, "state", "visit", "id"),
         plotCalendar = function() plotCalendar(x, "date"),
@@ -312,6 +314,8 @@ test_that("every plot has a white panel", {
         plotDirection = function() plotDirection(x, "day", "id", "PC"),
         plotExposure = function() plotExposure(x, "day", "id",
             data.frame(id = "s1", start = 2, end = 5), min.n = 1),
+        plotFate = function() plotFate(data.frame(FeatureID = "f1",
+            fate = "kept")),
         plotFeatureScatter = function() plotFeatureScatter(x, "mean",
             "variance"),
         plotFingerprint = function() plotFingerprint(x, "d", "visit", "id",
@@ -340,6 +344,7 @@ test_that("every plot has a white panel", {
         plotSpectrum = function() plotSpectrum(x, "score", "day", "id"),
         plotStates = function() plotStates(x, "state", "id"),
         plotStats = function() plotStats(x, "effect"),
+        plotStrains = function() plotStrains(y, "day", "id", "f1"),
         plotSubjectScatter = function() plotSubjectScatter(x, "mean", "sd",
             "id"),
         plotSurvival = function() plotSurvival(x, "day", "id",

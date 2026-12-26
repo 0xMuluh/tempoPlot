@@ -57,10 +57,18 @@ reference:
   - plotNoise
   - plotLagHeatmap
 
+- title: "Which features were kept, lost or gained after a perturbation?"
+  contents:
+  - plotFate
+
 - title: "What does a subject share with its partner?"
   contents:
   - plotPartner
   - plotOrigin
+
+- title: "Does a subject keep the strain of a species?"
+  contents:
+  - plotStrains
 
 - title: "Which features or subjects stand out?"
   contents:

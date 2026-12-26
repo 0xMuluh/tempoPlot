@@ -7,6 +7,7 @@ export(plotComposition)
 export(plotDOC)
 export(plotDirection)
 export(plotExposure)
+export(plotFate)
 export(plotFeatureScatter)
 export(plotFingerprint)
 export(plotGaps)
@@ -31,6 +32,7 @@ export(plotRuns)
 export(plotSpectrum)
 export(plotStates)
 export(plotStats)
+export(plotStrains)
 export(plotSubjectScatter)
 export(plotSurvival)
 export(plotSwimmer)
@@ -50,6 +52,7 @@ exportMethods(plotComposition)
 exportMethods(plotDOC)
 exportMethods(plotDirection)
 exportMethods(plotExposure)
+exportMethods(plotFate)
 exportMethods(plotFeatureScatter)
 exportMethods(plotFingerprint)
 exportMethods(plotGaps)
@@ -74,6 +77,7 @@ exportMethods(plotRuns)
 exportMethods(plotSpectrum)
 exportMethods(plotStates)
 exportMethods(plotStats)
+exportMethods(plotStrains)
 exportMethods(plotSubjectScatter)
 exportMethods(plotSurvival)
 exportMethods(plotSwimmer)
@@ -142,6 +146,7 @@ importFrom(ggplot2,
   geom_boxplot,
   geom_col,
   geom_density,
+  geom_errorbar,
   geom_histogram,
   geom_hline,
   geom_line,

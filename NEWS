@@ -1,3 +1,16 @@
+Changes in version 0.99.93 (2026-12-26)
++ new function plotFate: the features each subject kept, regained, lost and
+  gained over a perturbation, as stacked bars per subject or as means of
+  groups, from a table of fates; as numbers, shares of the features before
+  or shares of the abundance before
+
+Changes in version 0.99.92 (2026-12-26)
++ new function plotStrains: for each subject, whether the strain of a species
+  stays, changes or comes back, with one lane per strain, different marks for
+  samples that were not typed, species that were not detected and missing
+  samples, and the number of strain changes per species; partner.col colours
+  the strains by whether the partner, such as the mother, has them
+
 Changes in version 0.99.91 (2026-12-26)
 + new function plotExposure: the share of the subjects under observation who
   are on each drug or diet over time, from a table of courses, with the

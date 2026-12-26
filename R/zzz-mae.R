@@ -86,6 +86,12 @@ setMethod("plotDirection", signature = c(x = "MultiAssayExperiment"),
 setMethod("plotExposure", signature = c(x = "MultiAssayExperiment"),
     .mae_method(plotExposure))
 
+#' @rdname plotFate
+#' @template mae-experiment
+#' @export
+setMethod("plotFate", signature = c(x = "MultiAssayExperiment"),
+    .mae_method(plotFate))
+
 #' @rdname plotFeatureScatter
 #' @template mae-experiment
 #' @export
@@ -320,3 +326,9 @@ setMethod("plotOrigin", signature = c(x = "MultiAssayExperiment"),
 #' @export
 setMethod("plotNoise", signature = c(x = "MultiAssayExperiment"),
     .mae_method(plotNoise))
+
+#' @rdname plotStrains
+#' @template mae-experiment
+#' @export
+setMethod("plotStrains", signature = c(x = "MultiAssayExperiment"),
+    .mae_method(plotStrains))
