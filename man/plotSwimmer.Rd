@@ -159,6 +159,8 @@ row and not across them. Each subject can have one event in
 \code{align.to}. Subjects without it are not in the plot, so the plot
 cannot show whether a change after 0 also happens without the event. Far
 from 0, few subjects may have samples.
+Tiles are not cut at 0: the tile of the first sample after the event can
+begin before it, and the ticks show on which side each sample is.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
@@ -257,15 +259,16 @@ plotSwimmer(se, time.col = "week", group = "infant",
     ggplot2::labs(x = "Week", y = "Infant", colour = "Community type",
         linetype = "Event")
 
-# The same invented infants, in weeks since each of them was weaned
-se$weaned <- unname(c(A = 10, B = 8, C = 12)[se$infant])
+# The same invented infants, in weeks since the first solid food of each
+se$solids <- unname(c(A = 9, B = 7, C = 11)[se$infant])
 events <- data.frame(infant = c("A", "C"), start = c(3, 6),
     end = c(5, 8), label = "antibiotics")
 plotSwimmer(se, time.col = "week", group = "infant",
     colour.by = "type", events = events, layout = "tile",
-    align.to = "weaned") +
-    ggplot2::labs(x = "Weeks since weaning", y = "Infant",
-        fill = "Community type", title = "Invented infants, not data")
+    align.to = "solids") +
+    ggplot2::labs(x = "Weeks since the first solid food", y = "Infant",
+        fill = "Community type", linetype = "Event",
+        title = "Invented infants, not data")
 
 # Invented patients: days since an operation, which E did not have. The
 # new menu came on one date, which is another day for each patient
@@ -274,14 +277,12 @@ day <- as.Date("2024-03-01")
 patients <- data.frame(patient = rep(names(n), n),
     date = day + c(0, 4, 9, 15, 22, 2, 8, 14, 25, 5, 10, 13, 20, 28,
         3, 16, 21, 30, 1, 9, 18),
-    operation = day + rep(c(7, 12, 11, 18, NA), n),
-    ward = rep(c("east", "west", "east", "west", "east"), n))
+    operation = day + rep(c(7, 12, 11, 18, NA), n))
 se <- SummarizedExperiment::SummarizedExperiment(
     matrix(0, 1, nrow(patients)), colData = patients)
 plotSwimmer(se, time.col = "date", group = "patient",
-    colour.by = "ward", order.by = "ward", align.to = "operation",
+    align.to = "operation",
     events = data.frame(start = day + 17, label = "new menu")) +
     ggplot2::labs(x = "Days since the operation", y = "Patient",
-        colour = "Ward", fill = "Event",
-        title = "Invented patients, not data")
+        fill = "Event", title = "Invented patients, not data")
 }
