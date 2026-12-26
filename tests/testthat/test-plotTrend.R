@@ -1182,6 +1182,22 @@ test_that("n.table counts per interval when samples have their own times", {
     expect_equal(n_of(p), c(4, 0, 4, 0))
 })
 
+test_that("n.table works with one subject and with one time", {
+    # a is sampled at 0, 2 and 4: the last interval includes its end.
+    p <- plotTrend(leaving[, leaving$id == "a"], "y", "week", "id",
+        n.table = TRUE)
+    expect_equal(n_of(p), c(1, 0, 1, 1))
+    expect_equal(numbers(p)$x, 1:4 - 0.5)
+    expect_equal(drawn(p, "GeomSegment")[[1L]]$x, 0:4)
+    # At week 0, a, b and c of arm A and d of arm B.
+    expect_warning(p <- plotTrend(leaving[, leaving$week == 0], "y", "week",
+        "id", group.by = "arm", n.table = TRUE), "single sample")
+    expect_equal(n_of(p), c(3, 1))
+    expect_equal(numbers(p)$x, c(0, 0))
+    expect_length(drawn(p, "GeomSegment"), 0L)
+    expect_equal(as.numeric(layer_scales(p)$x$get_breaks()), 0)
+})
+
 test_that("n.table counts in each facet and works with events and fits", {
     crossover$y[1L] <- NA
     model <- data.frame(week = 0:3, estimate = 5, lower = -30, upper = 40)

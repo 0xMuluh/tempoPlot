@@ -186,10 +186,12 @@
 #' several samples and all are at least 1/15 of the time axis apart. Else,
 #' where nearly every sample has its own time, lines divide the table at the
 #' breaks of the time axis. Each number is then the subjects with at least one
-#' sample from the line on its left up to, but not at, the line on its right.
-#' It is not the number of subjects at one time, nor the number behind a point
-#' of a curve. A subject counts once per column, but in several columns if it
-#' is sampled again, so the columns do not add up to the number of subjects. A
+#' sample from the line on its left up to, but not at, the line on its right;
+#' the last column also includes the line on its right. With \code{period}, the
+#' columns are always the four quarters of the cycle. A number per interval is
+#' not the number of subjects at one time, nor the number behind a point of a
+#' curve. A subject counts once per column, but in several columns if it is
+#' sampled again, so the columns do not add up to the number of subjects. A
 #' subject whose group changes counts in each of its groups. The numbers do not
 #' tell why subjects are missing. Numbers that would overlap are left out; 0 is
 #' written as 0.

@@ -283,6 +283,55 @@ test_that("cumulative incidence by group has the numbers at risk", {
     expect_equal(shares(p, "dead"), c(0, 0))
 })
 
+test_that("subjects who are left out do not shift the competing events", {
+    # c, in the middle, is sick at its first sample. Of the other seven, two
+    # are sick at 2 and d is censored at 3; one of four is dead at 4, one of
+    # three sick at 5 and the last dead at 6.
+    late <- ill
+    late$sick[late$id == "c"] <- TRUE
+    p <- incidence(late)
+    df <- p$data[p$data$.event == "sick", ]
+    expect_equal(df$.time, c(0, 2, 3, 4, 5, 6))
+    expect_equal(df$.risk, c(7, 7, 5, 4, 3, 1))
+    expect_equal(df$.censored, c(0, 0, 1, 0, 1, 0))
+    expect_equal(df$.surv, c(0, 8, 8, 8, 13, 13) / 28)
+    expect_equal(shares(p, "dead"), c(0, 0, 0, 5, 5, 15) / 28)
+    # c has no group: five subjects in x, d and g without an event in y.
+    ill$arm[ill$id == "c"] <- NA
+    expect_message(p <- incidence(ill, group.by = "arm"),
+        "Removed 1 subjects with a missing 'arm'")
+    x <- p$data[p$data$.by == "x", ]
+    expect_equal(x$.time, rep(c(0, 2, 4, 5, 6), 2))
+    expect_equal(x$.risk, rep(c(5, 5, 3, 2, 1), 2))
+    expect_equal(x$.surv, c(0, 2, 2, 3, 3, 0, 0, 1, 1, 2) / 5)
+    y <- p$data[p$data$.by == "y", ]
+    expect_equal(y$.time, rep(c(0, 3, 5), 2))
+    expect_true(all(y$.surv == 0))
+})
+
+test_that("competing works with state exits, arrivals and losses", {
+    # s2 is dead 3 after its first sample, the others are followed for 5.
+    toy$dead <- c(NA, NA, NA, 4, 4, NA, NA, NA)
+    toy$followed <- c(5, 5, 5, 4, 4, 5, 5, 5)
+    curves <- function(...) plotSurvival(toy, "t", "id", competing = "dead",
+        end = "followed", ...)
+    # s3 leaves B at 4 and s1 leaves A at 5.
+    p <- curves(event = "state.exit", state.col = "state")
+    expect_equal(p$data$.time, rep(c(0, 3, 4, 5), 2))
+    expect_equal(shares(p, "state exit"), c(0, 0, 1, 2) / 3)
+    expect_equal(shares(p, "dead"), c(0, 1, 1, 1) / 3)
+    # s1 gets the feature at 2; s3 has it from the start.
+    p <- curves(event = "arrival", feature = "f")
+    expect_equal(p$data$.time, rep(c(0, 2, 3), 2))
+    expect_equal(shares(p, "arrival"), c(0, 1, 1) / 2)
+    expect_equal(shares(p, "dead"), c(0, 0, 1) / 2)
+    # Only s3 can lose it, at 4.
+    p <- curves(event = "loss", feature = "f")
+    expect_equal(p$data$.time, rep(c(0, 4), 2))
+    expect_equal(shares(p, "loss"), c(0, 1))
+    expect_equal(shares(p, "dead"), c(0, 0))
+})
+
 test_that("the first of the two events counts", {
     # a is sick at 12: dead at the same time counts as sick, at 11 as dead.
     ill$dead[ill$id == "a"] <- 12
