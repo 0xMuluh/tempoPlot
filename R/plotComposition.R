@@ -84,15 +84,19 @@
 #'
 #' "Other" is grey and holds the remaining features of all parents, so the
 #' height of a hue is the sum of the features drawn, not the total of the
-#' parent. For totals, agglomerate \code{x} to the parents. At most five
-#' parents of five features each are drawn, because more shades cannot be
-#' told apart; beyond that, an error asks for fewer features. For readers
-#' with red-green colour blindness the fourth hue is nearly grey and the
-#' fifth blue, so the parents are also told by their order, which is that
-#' of the legend. The colours follow the order and number of the features
-#' drawn, so a feature can have another colour in another plot. One hue per
-#' phylum with shades for its genera follows Dahl et al. (2022), with other
-#' colours.
+#' parent. For totals, agglomerate \code{x} to the parents. The colours
+#' follow the order and number of the features drawn, so a feature can have
+#' another colour in another plot. One hue per phylum with shades for its
+#' genera follows Dahl et al. (2022), with other colours.
+#'
+#' At most five parents of five features each are drawn, because more shades
+#' cannot be told apart; "unknown" counts as one of the five. Beyond that, an
+#' error asks for fewer features. Readers with red-green colour blindness can
+#' tell the first three hues apart (blue, gold and magenta), but to them the
+#' fourth (green) can look like the gold or the magenta, and the fifth
+#' (violet) like the blue or the magenta. With blue-yellow colour blindness,
+#' which is rare, gold and magenta can already look alike. The parents are
+#' then told only by their order, which is that of the legend.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -287,7 +291,9 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
     fewer <- "; draw fewer features with 'features' or 'top', or use a "
     if (length(n) > length(.parent_shades)) {
         stop("The features drawn have ", length(n), " different values of '",
-            parent.col, "', but at most ", length(.parent_shades),
+            parent.col, "'", if ("unknown" %in% names(n))
+                ", counting \"unknown\" for those without one",
+            ", but at most ", length(.parent_shades),
             " hues can be told apart", fewer, "coarser 'parent.col'.",
             call. = FALSE)
     }

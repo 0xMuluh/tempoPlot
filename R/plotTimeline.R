@@ -311,15 +311,15 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
 
 # The events ev with the place of their label on the axis lim, as in
 # .event_names(): its anchor (.x, .hjust) and extent in numbers (.from,
-# .to).
-.place_labels <- function(ev, lim, time) {
+# .to). A letter takes the part letter of the axis.
+.place_labels <- function(ev, lim, time, letter = 0.024) {
     end <- ev$start
     if ("end" %in% names(ev)) {
         end[!is.na(ev$end)] <- ev$end[!is.na(ev$end)]
     }
     start <- .time_numeric(ev$start)
     right <- start > mean(lim)
-    width <- 0.024 * diff(lim) * nchar(ev$label, "width")
+    width <- letter * diff(lim) * nchar(ev$label, "width")
     from <- ifelse(right, .time_numeric(end) - width, start)
     before <- from < lim[1L]
     after <- from + width > lim[2L] & !right
@@ -371,7 +371,11 @@ setMethod("plotTimeline", signature = c(x = "SummarizedExperiment"),
     # Labels that are not written take no space.
     label <- events$label
     events$label <- ifelse(is.na(label) | label == track, "", label)
-    events <- .place_labels(events, .timeline_limits(time, events), time)
+    # Long names of tracks make the panel narrower, so that a letter takes
+    # more of the axis: on 89 mm, names and panel share about 60 letters.
+    longest <- max(nchar(levels(events$.track), "width"))
+    events <- .place_labels(events, .timeline_limits(time, events), time,
+        letter = max(0.024, 1 / max(60 - longest, 20)))
     start <- .time_numeric(events$start)
     end <- .time_numeric(events[["end"]] %||% events$start)
     from <- pmin(start, events$.from)

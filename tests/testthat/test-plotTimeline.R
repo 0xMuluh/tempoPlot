@@ -251,6 +251,26 @@ test_that("plotTimeline writes labels within their track", {
     expect_equal(layer_data(strip, 1L)$y, c(1.5, 0.5) - 0.38)
 })
 
+test_that("plotTimeline leaves more room for labels beside long tracks", {
+    # Ten letters from 1 reach to 2.32 at 0.024 of the axis (5.5) each. The
+    # name of 23 letters leaves 37 of 60 to the panel: 1/37 each, to 2.49.
+    events <- data.frame(start = c(1, 2.4), track = "vancomycin",
+        label = c("first dose", "IV"))
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$y, c(0.5, 0.5))
+    events$track <- "piperacillin-tazobactam"
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$label, c("first dose", "IV"))
+    expect_equal(layer_data(strip, 2L)$y, c(1.5, 0.5))
+    # A name longer than the figure still gives a strip.
+    events$track <- strrep("a", 70L)
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$y, c(1.5, 0.5))
+})
+
 test_that("plotTimeline draws tracks at dates and visits", {
     days <- as.Date("2026-01-01") + 0:6
     se$date <- days[se$time]

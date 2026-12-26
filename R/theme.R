@@ -143,15 +143,19 @@
 }
 
 # Five shades, dark to light, of each of five hues for the children of up to
-# five parents. The worst pair of all 25 and the grey of "Other" is 6.9 for
-# red-green and blue-yellow colour blindness, on the scale above. Red-green
-# colour blindness turns the fourth hue nearly grey and the fifth blue, so
-# the order in the stack and in the legend must carry the parent as well.
+# five parents: blue, gold, magenta, green and violet. The worst pair of all
+# 25 and the grey of "Other" is 6.9 for red-green and blue-yellow colour
+# blindness, on the scale above, which is less than the 7.6 of the colours
+# above. For red-green colour blindness, shades of the first three hues are
+# at least 11.4 apart, but green is as close as 6.9 to gold and magenta, and
+# violet to blue and magenta. For blue-yellow, gold and magenta are 6.9
+# apart. So the order in the stack and in the legend must carry the parent
+# as well.
 .parent_shades <- list(
     c("#0C1AA4", "#274CC4", "#456DDA", "#628AEE", "#7EA4FF"),
     c("#694C01", "#876100", "#A5790E", "#D09E30", "#FDC34C"),
-    c("#0F4112", "#517550", "#668E65", "#7AA679", "#C3F4C1"),
     c("#620143", "#7A2058", "#93386E", "#AC4F85", "#CA6AA0"),
+    c("#0F4112", "#517550", "#668E65", "#7AA679", "#C3F4C1"),
     c("#47077A", "#69419A", "#8364AF", "#AA91CF", "#E0CFFE"))
 
 # Colours of the children of each parent, n of them, at most five of five.

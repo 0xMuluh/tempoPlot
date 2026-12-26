@@ -159,6 +159,11 @@ test_that("parent.col stops where colours cannot be told apart", {
             "5 shades"))
     expect_error(plotComposition(many, "t", top = 6, parent.col = "own"),
         "have 6 different values of 'own', but at most 5 hues")
+    # Features without a parent count as one.
+    rowData(many)$own[6L] <- NA
+    expect_error(plotComposition(many, "t", top = 6, parent.col = "own"),
+        paste("have 6 different values of 'own', counting \"unknown\" for",
+            "those without one, but at most 5 hues"))
     # Five of each can be drawn, and the default top is five.
     p <- plotComposition(many, "t", parent.col = "one")
     expect_identical(fills(p), c(.parent_shades[[1L]], "grey75"))
@@ -178,6 +183,34 @@ test_that(".palette_shades gives distinct colours, far apart for few", {
     for (s in .parent_shades) {
         expect_true(all(diff(light(s)) > 0))
     }
+})
+
+test_that("three parents differ with red-green colour blindness", {
+    # Simulated as in Machado et al. (2009), distances in OKLab x 100.
+    protan <- rbind(c(0.152286, 1.052583, -0.204868),
+        c(0.114503, 0.786281, 0.099216), c(-0.003882, -0.048116, 1.051998))
+    deutan <- rbind(c(0.367322, 0.860646, -0.227968),
+        c(0.280085, 0.672501, 0.047413), c(-0.011820, 0.042940, 0.968881))
+    to_lms <- rbind(c(0.4122214708, 0.5363325363, 0.0514459929),
+        c(0.2119034982, 0.6806995451, 0.1073969566),
+        c(0.0883024619, 0.2817188376, 0.6299787005))
+    to_lab <- rbind(c(0.2104542553, 0.7936177850, -0.0040720468),
+        c(1.9779984951, -2.4285922050, 0.4505937099),
+        c(0.0259040371, 0.7827717662, -0.8086757660))
+    # Smallest distance between the shades of two of the hues.
+    closest <- function(hues, vision) {
+        s <- grDevices::col2rgb(unlist(.parent_shades[hues])) / 255
+        rgb <- ifelse(s <= 0.04045, s / 12.92, ((s + 0.055) / 1.055)^2.4)
+        rgb <- pmin(pmax(vision %*% rgb, 0), 1)
+        d <- as.matrix(dist(100 * t(to_lab %*% (to_lms %*% rgb)^(1 / 3))))
+        hue <- rep(hues, each = 5L)
+        min(d[outer(hue, hue, "!=")])
+    }
+    expect_equal(closest(1:3, protan), 11.7, tolerance = 0.01)
+    expect_equal(closest(1:3, deutan), 11.4, tolerance = 0.01)
+    # The help says that the fourth and the fifth do not.
+    expect_equal(closest(1:5, protan), 6.9, tolerance = 0.01)
+    expect_equal(closest(1:5, deutan), 6.9, tolerance = 0.01)
 })
 
 test_that(".block_columns fills columns without splitting a block", {
