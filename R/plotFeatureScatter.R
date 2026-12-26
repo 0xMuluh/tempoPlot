@@ -46,6 +46,12 @@
 #'   subjects sampled at both times are kept, and a message says how many
 #'   were left out. (Default: \code{NULL}, all samples at each time)
 #'
+#' @param icc \code{Numeric vector}. Intraclass correlations, between 0 and 1,
+#'   at which to draw labelled guide lines, such as \code{c(0.5, 0.75)}. Needs
+#'   two numeric columns of \code{rowData(x)}: in \code{x.stat} the variance
+#'   between subjects and in \code{y.stat} the variance within subjects.
+#'   (Default: \code{NULL}, no lines)
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_point]{geom_point}}.
 #'
@@ -99,16 +105,56 @@
 #' depth, and means of raw counts also differ when the depth differs between
 #' the times: use relative or absolute abundances. No fit is drawn.
 #'
+#' @section Lines of intraclass correlation:
+#' The intraclass correlation (ICC) of a feature is the share of its variance
+#' that is between subjects, between / (between + within). With \code{icc},
+#' the features on a line have that ICC: \eqn{y = x (1 - icc) / icc}.
+#' Features below a line have a higher ICC: subjects differ, and each keeps
+#' its own level. Features above it vary more within subjects over time.
+#' \code{icc = 0.5} is the line of equal variances. The lines meet at zero, so
+#' axes that can show zero start there. A line that does not cross the range of
+#' the points is not drawn. On log axes, added with
+#' \code{scale_x_log10()} and \code{scale_y_log10()}, the lines are parallel.
+#' There, a feature with a variance of zero has no place and is at the edge of
+#' the plot.
+#'
+#' The two variances are computed before, for example by a one-way analysis of
+#' variance or a mixed model with a random effect of the subject. They must be
+#' variances in the same units, not standard deviations. Whether the two
+#' columns are such variances, and the right way round, cannot be seen from the
+#' numbers: with the columns swapped, the labels would be wrong. Negative
+#' values are an error; an estimate below zero of the variance between
+#' subjects is usually set to zero. The computed statistics, such as
+#' \code{"variance"}, mix both variances and cannot be used.
+#'
+#' The lines are guides, not tests. The ICC of few subjects or few samples is
+#' uncertain, and the plot does not show how uncertain. The variance within
+#' subjects includes measurement error, and that of rare features is mostly
+#' counting noise and zeros, so a low ICC is no proof of real change over time.
+#' The ICC depends on the scale (log, clr or raw), on the time between the
+#' samples and on how different the subjects are; compare it only within one
+#' design. Zou et al. (2026, Fig. 4B) draw genera with lines at 0.5 and 0.75,
+#' Lee et al. (2025, Fig. 3a) with lines at 0.25 and 0.75.
+#'
 #' @return
 #' A \code{ggplot} object.
 #'
 #' @references
+#' Lee MJ, et al. (2025). Longitudinal gut microbiota dynamics in Antarctic
+#' research mission crews. \emph{Frontiers in Microbiology} 16:1593617.
+#' doi:10.3389/fmicb.2025.1593617
+#'
 #' Taylor LR (1961). Aggregation, variance and the mean. \emph{Nature}
 #' 189:732-735.
 #'
 #' Sloan WT, et al. (2006). Quantifying the roles of immigration and chance
 #' in shaping prokaryote community structure. \emph{Environmental
 #' Microbiology} 8(4):732-740.
+#'
+#' Zou B, et al. (2026). Characteristics and longitudinal stability of gut
+#' microbiota in healthy individuals across different age groups.
+#' \emph{Current Research in Microbial Sciences} 10:100512.
+#' doi:10.1016/j.crmicr.2025.100512
 #'
 #' @name plotFeatureScatter
 #'
@@ -161,6 +207,33 @@
 #'     time.col = "visit", group = "subject_id",
 #'     group.by = "disease_subtype") +
 #'     ggplot2::labs(colour = "Disease")
+#'
+#' # Which genera are personal and stable? Variances of clr values between and
+#' # within subjects, from the first two samples of each subject (one-way
+#' # analysis of variance). Genera with the same signal in all these samples
+#' # are left out
+#' tse <- mia::transformAssay(hitchip1006, method = "clr", pseudocount = 1)
+#' visit <- ave(tse$time, tse$subject, FUN = rank)
+#' first <- tse[, visit == 1]
+#' second <- tse[, visit == 2]
+#' first <- first[, match(second$subject, first$subject)]
+#' a <- SummarizedExperiment::assay(first, "clr")
+#' b <- SummarizedExperiment::assay(second, "clr")
+#' within <- rowMeans((a - b)^2) / 2
+#' between <- apply((a + b) / 2, 1, var) - within / 2
+#' SummarizedExperiment::rowData(tse)$between <- pmax(between, 0)
+#' SummarizedExperiment::rowData(tse)$within <- within
+#' signal <- cbind(SummarizedExperiment::assay(first, "counts"),
+#'     SummarizedExperiment::assay(second, "counts"))
+#' tse <- tse[apply(signal, 1, var) > 0, ]
+#' p <- plotFeatureScatter(tse, x.stat = "between", y.stat = "within",
+#'     icc = c(0.25, 0.5, 0.75), alpha = 0.5) +
+#'     ggplot2::labs(x = "Variance between subjects",
+#'         y = "Variance within subjects")
+#' p
+#'
+#' # The same on log axes, where the lines are parallel
+#' p + ggplot2::scale_x_log10() + ggplot2::scale_y_log10()
 NULL
 
 #' @rdname plotFeatureScatter
@@ -171,9 +244,12 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
     function(x, x.stat, y.stat, assay.type = "counts",
             fit = c("none", "power", "neutral"), group.by = NULL,
             label = NULL, time.point = NULL, time.col = NULL,
-            group = NULL, ...) {
+            group = NULL, icc = NULL, ...) {
         fit <- match.arg(fit)
         .check_column(x, group.by)
+        if (!is.null(icc)) {
+            .check_icc(icc, fit, group.by, time.point)
+        }
         if (!is.null(time.point)) {
             if (missing(y.stat)) {
                 y.stat <- x.stat
@@ -191,6 +267,9 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
         }
         mat <- .get_assay(x, assay.type)
         .check_feature_stats(x, x.stat, y.stat, fit, mat)
+        if (!is.null(icc)) {
+            .check_variances(x, x.stat, y.stat)
+        }
         features <- rownames(x) %||% as.character(seq_len(nrow(x)))
         label <- .check_label(label, features)
         if (fit == "neutral") {
@@ -222,7 +301,7 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
             points <- points[!is.na(keep) & keep, , drop = FALSE]
         }
         .plot_feature_scatter(points, curves, x.stat, y.stat, fit,
-            group.by, label, ...)
+            group.by, label, icc, ...)
     }
 )
 
@@ -261,6 +340,56 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
     if (fit == "neutral" && any(mat != round(mat), na.rm = TRUE)) {
         stop("fit = \"neutral\" needs an 'assay.type' of counts.",
             call. = FALSE)
+    }
+}
+
+# Checks of the arguments used with icc.
+.check_icc <- function(icc, fit, group.by, time.point) {
+    if (!is.numeric(icc) || length(icc) == 0L || anyNA(icc) ||
+            any(icc <= 0 | icc >= 1)) {
+        stop("'icc' must be numbers above 0 and below 1.", call. = FALSE)
+    }
+    if (!is.null(time.point)) {
+        stop("'icc' cannot be used with 'time.point', which draws one ",
+            "statistic at two times and not two variances.", call. = FALSE)
+    }
+    if (fit != "none") {
+        stop("With 'icc', 'fit' must be \"none\".", call. = FALSE)
+    }
+    if (!is.null(group.by)) {
+        stop("With 'icc', 'group.by' must be NULL; the variances in ",
+            "rowData(x) are the same for all samples.", call. = FALSE)
+    }
+}
+
+# Error unless x.stat and y.stat can be the variances of each feature
+# between and within subjects. Warns when their names are the other way
+# round.
+#' @importFrom SummarizedExperiment rowData
+.check_variances <- function(x, x.stat, y.stat) {
+    if (any(c(x.stat, y.stat) %in% .computed_stats)) {
+        stop("'icc' needs two columns of rowData(x): 'x.stat' the variance ",
+            "between subjects and 'y.stat' the variance within subjects. ",
+            "The statistics computed from the assay are no such variances.",
+            call. = FALSE)
+    }
+    if (x.stat == y.stat) {
+        stop("With 'icc', 'x.stat' and 'y.stat' must be two different ",
+            "columns, the variances between and within subjects.",
+            call. = FALSE)
+    }
+    for (arg in c("x.stat", "y.stat")) {
+        if (any(rowData(x)[[get(arg)]] < 0, na.rm = TRUE)) {
+            stop("With 'icc', '", arg, "' must be a variance, but '",
+                get(arg), "' has negative values. Set negative estimates ",
+                "of a variance to zero first.", call. = FALSE)
+        }
+    }
+    if (grepl("within|intra", x.stat, ignore.case = TRUE) &&
+            grepl("between|inter", y.stat, ignore.case = TRUE)) {
+        warning("'x.stat' must be the variance between subjects and ",
+            "'y.stat' that within; '", x.stat, "' and '", y.stat,
+            "' look swapped, and the lines would be wrong.", call. = FALSE)
     }
 }
 
@@ -328,10 +457,11 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
 #'   scale_x_log10 scale_y_log10
 #' @importFrom utils modifyList
 .plot_feature_scatter <- function(points, curves, x.stat, y.stat, fit,
-        group.by, label = character(), ...) {
+        group.by, label = character(), icc = NULL, ...) {
     defaults <- if (fit == "none") list() else list(alpha = 0.4)
     p <- ggplot(points, aes(x = .data$.x, y = .data$.y,
             colour = if (!is.null(group.by)) .data$.by)) +
+        .icc_layers(icc) +
         do.call(geom_point, modifyList(defaults, list(...)))
     keys <- waiver()
     if (!is.null(curves)) {
@@ -359,6 +489,121 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
     p + .scale_categorical("colour", labels = keys) +
         labs(x = xlab, y = y.stat, colour = group.by) +
         .theme_tempoPlot()
+}
+
+# Lines of equal intraclass correlation with their labels, or NULL without
+# icc. They are computed when the plot is drawn, from the scales of the plot,
+# so that they are also right on log axes that are added later. The points are
+# drawn over them.
+#' @importFrom ggplot2 aes after_stat geom_label geom_path ggproto Stat unit
+.icc_layers <- function(icc) {
+    if (is.null(icc)) {
+        return(NULL)
+    }
+    icc <- sort(unique(icc))
+    stat <- function(compute) {
+        ggproto("StatIcc", Stat, required_aes = c("x", "y"),
+            compute_panel = function(data, scales) {
+                box <- list(x = .icc_range(scales$x),
+                    y = .icc_range(scales$y))
+                compute(.icc_lines(icc, scales, box), data, box)
+            })
+    }
+    list(
+        geom_path(stat = stat(function(lines, points, box) lines),
+            linetype = "dashed", colour = "grey40", na.rm = TRUE,
+            show.legend = FALSE),
+        geom_label(aes(label = after_stat(.data$label),
+                hjust = after_stat(.data$hjust)),
+            stat = stat(.icc_labels), size = .text_size(),
+            colour = "grey20", fill = "white", linewidth = 0,
+            label.padding = unit(1, "pt"), label.r = unit(0, "pt"),
+            na.rm = TRUE, show.legend = FALSE))
+}
+
+# Range of the values on the scale s, in the units of the axis. It starts at
+# zero where the axis can show it and the user has set no limits. A single
+# value on another axis gets some room.
+.icc_range <- function(s) {
+    r <- range(s$get_limits())
+    zero <- suppressWarnings(s$get_transformation()$transform(0))
+    if (is.null(s$limits) && is.finite(zero)) {
+        r <- range(r, zero)
+    }
+    if (diff(r) == 0) r + c(-0.5, 0.5) else r
+}
+
+# The line within = between * (1 - icc) / icc for each icc, inside the box of
+# the ranges of x and y. Computed in the units of the data and returned in
+# those of the axes, from zero outwards.
+.icc_lines <- function(icc, scales, box) {
+    tx <- scales$x$get_transformation()
+    ty <- scales$y$get_transformation()
+    along <- function(r) seq(r[1L], r[2L], length.out = 101L)
+    inside <- function(v, r) {
+        eps <- 1e-8 * diff(r)
+        is.finite(v) & v >= r[1L] - eps & v <= r[2L] + eps
+    }
+    parts <- lapply(seq_along(icc), function(i) {
+        slope <- (1 - icc[i]) / icc[i]
+        # Steps along both axes, so that the line ends at the edge it meets.
+        between <- sort(c(tx$inverse(along(box$x)),
+            ty$inverse(along(box$y)) / slope))
+        x <- suppressWarnings(tx$transform(between))
+        y <- suppressWarnings(ty$transform(between * slope))
+        keep <- inside(x, box$x) & inside(y, box$y)
+        # Nothing, or only a corner.
+        if (length(unique(signif(x[keep], 8L))) < 2L) {
+            return(NULL)
+        }
+        data.frame(x = x[keep], y = y[keep], group = i,
+            label = paste("ICC", format(icc[i], digits = 3L)))
+    })
+    # ggplot2 leaves out a layer without columns.
+    do.call(rbind, parts) %||% data.frame()
+}
+
+# One label on each line: as far out as possible, where it covers the fewest
+# points and no other label. The size, as shares of the panel, is that of a
+# label with some room at 89 mm. Labels are centred on their line, and moved
+# a little at the left and right edge so that they stay inside the panel.
+#' @importFrom stats approx
+.icc_labels <- function(lines, points, box) {
+    if (nrow(lines) == 0L) {
+        return(lines)
+    }
+    size <- c(x = 0.125, y = 0.055)
+    share <- function(v, r) (v - r[1L]) / diff(r)
+    px <- share(points$x, box$x)
+    py <- share(points$y, box$y)
+    used <- matrix(numeric(), 0L, 2L)
+    parts <- lapply(split(lines, lines$group), function(d) {
+        ux <- share(d$x, box$x)
+        uy <- share(d$y, box$y)
+        far <- cumsum(c(0, sqrt(diff(ux)^2 + diff(uy)^2)))
+        at <- max(far) * seq(1, 0.4, by = -0.02)
+        cx <- approx(far, ux, at, ties = "ordered")$y
+        cy <- approx(far, uy, at, ties = "ordered")$y
+        hjust <- 0.5 + 4 * (pmin(cx - 0.05, 0) + pmax(cx - 0.95, 0))
+        # Lower left corners of the possible labels.
+        left <- cx - hjust * size[["x"]]
+        low <- cy - size[["y"]] / 2
+        covers <- function(x, y, w = 0, h = 0) {
+            vapply(seq_along(at), function(i) {
+                sum(x + w >= left[i] & x <= left[i] + size[["x"]] &
+                    y + h >= low[i] & y <= low[i] + size[["y"]],
+                    na.rm = TRUE)
+            }, numeric(1L))
+        }
+        cost <- covers(px, py) + (length(px) + 1) *
+            covers(used[, 1L], used[, 2L], size[["x"]], size[["y"]])
+        i <- which.min(cost)
+        used <<- rbind(used, c(left[i], low[i]))
+        data.frame(x = box$x[1L] + cx[i] * diff(box$x),
+            y = box$y[1L] + cy[i] * diff(box$y), group = d$group[1L],
+            label = d$label[1L], hjust = hjust[i])
+    })
+    do.call(rbind, parts)
 }
 
 # Names of the features in label, at the x and y of the plot. They keep clear
