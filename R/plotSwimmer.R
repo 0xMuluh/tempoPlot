@@ -91,10 +91,11 @@
 #'
 #' \code{events} of all subjects are drawn behind the tiles, so that they
 #' hide no sample: bands in grey with black edges, and black lines. They are
-#' seen above, between and below the rows, and where a row is blank. Their
-#' lines are broken at the height of the ticks, so that every black mark
-#' there is a sample. Events of single subjects are drawn over the tiles of
-#' their row, as boxes and markers.
+#' seen above, between and below the rows, and where a row is blank. Lines at
+#' the time of a sample could hide its tick, so lines are broken at the height
+#' of the ticks; only the edges of a band of visits, which lie between visits,
+#' are not. Events of single subjects are drawn over the tiles of their row,
+#' as boxes and markers.
 #'
 #' Between two samples, a tile shows the value of the nearest one, not a
 #' measurement: the place where the colour changes is not the time of the
@@ -191,14 +192,6 @@
 #'     colour.by = "type", events = events) +
 #'     ggplot2::labs(x = "Week", y = "Infant", colour = "Community type",
 #'         linetype = "Event")
-#'
-#' # Temporary: events behind many rows
-#' events <- data.frame(start = c(7, 14, 28, 40), end = c(NA, 21, 29, NA),
-#'     label = c("visit", "diet", "travel", NA))
-#' plotSwimmer(tse, time.col = "day", group = "person_id",
-#'     colour.by = "enterotype", max.gap = 1, events = events,
-#'     layout = "tile") +
-#'     ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
 NULL
 
 #' @rdname plotSwimmer
@@ -449,8 +442,9 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
 # Events that cross all rows, behind the tiles, so that they hide no sample:
 # grey bands with black edges, and lines. label sets the line type. The lines
 # are covered in white at the height of the ticks, in the rows of df, as a
-# tick on a line would not be seen. The grey is drawn over the cover, which
-# would else be a gap in the band.
+# tick on a line would not be seen; the edges of a band of visits lie between
+# visits, where no tick can be. The grey is drawn over the cover, which would
+# else be a gap in the band.
 #' @importFrom ggplot2 aes .data geom_rect geom_vline
 .events_behind_tiles <- function(events, df) {
     bands <- events$bands
@@ -466,8 +460,9 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
             inherit.aes = FALSE, linewidth = 0.3, ...)
     }
     # Without NULL, which would drop the class of times in c().
-    lines <- unique(do.call(c, Filter(length,
-        list(bands$.start, bands$.end, markers$.start))))
+    lines <- unique(do.call(c, Filter(length, c(
+        if (!is.factor(bands$start)) list(bands$.start, bands$.end),
+        list(markers$.start)))))
     # From the rows of df, so that each panel covers its own subjects.
     n <- nrow(df)
     cover <- df[rep(seq_len(n), length(lines)), , drop = FALSE]
@@ -476,8 +471,8 @@ setMethod("plotSwimmer", signature = c(x = "SummarizedExperiment"),
         if (!is.null(markers)) geom_vline(aes(xintercept = .data$.start,
             linetype = if (labelled) .data$label), data = markers,
             colour = "black", linewidth = 0.3),
-        .tile_ticks(cover, aes(x = .data$.line), colour = "white",
-            linewidth = 0.9),
+        if (length(lines)) .tile_ticks(cover, aes(x = .data$.line),
+            colour = "white", linewidth = 0.9),
         if (!is.null(bands)) band(fill = "grey50", colour = NA, alpha = 0.3))
 }
 

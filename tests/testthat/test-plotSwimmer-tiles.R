@@ -295,6 +295,10 @@ test_that("bands cover their first and last visit", {
     # A single visit is a line in the middle of its tile.
     expect_equal(as.numeric(layer_data(p, 3L)$xintercept), 1)
     expect_identical(layer_scales(p)$x$get_limits(), paste0("v", 1:4))
+    # The edges lie between visits, so that only the line at v1 is covered.
+    expect_equal(unique(as.numeric(tiles(p)$xmin)), 1)
+    expect_identical(sum(geoms(swim(visits, "visit",
+        events = events[1:2, ])) == "GeomTile"), 2L)
     # On the row of one subject.
     events$id <- "a"
     ld <- layer_data(swim(visits, "visit", events = events), 4L)
