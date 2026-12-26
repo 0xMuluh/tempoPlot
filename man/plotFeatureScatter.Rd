@@ -171,7 +171,7 @@ subjects includes measurement error, and that of rare features is mostly
 counting noise and zeros, so a low ICC is no proof of real change over time.
 The ICC depends on the scale (log, clr or raw), on the time between the
 samples and on how different the subjects are; compare it only within one
-design. Zou et al. (2025, Fig. 4B) draw genera with lines at 0.5 and 0.75,
+design. Zou et al. (2026, Fig. 4B) draw genera with lines at 0.5 and 0.75,
 Lee et al. (2025, Fig. 3a) with lines at 0.25 and 0.75.
 }
 
@@ -260,7 +260,7 @@ Sloan WT, et al. (2006). Quantifying the roles of immigration and chance
 in shaping prokaryote community structure. \emph{Environmental
 Microbiology} 8(4):732-740.
 
-Zou B, et al. (2025). Characteristics and longitudinal stability of gut
+Zou B, et al. (2026). Characteristics and longitudinal stability of gut
 microbiota in healthy individuals across different age groups.
 \emph{Current Research in Microbial Sciences} 10:100512.
 doi:10.1016/j.crmicr.2025.100512
