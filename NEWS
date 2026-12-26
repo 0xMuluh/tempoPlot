@@ -1,3 +1,10 @@
+Changes in version 0.99.102 (2026-12-26)
++ plotTimeline: a column track in events draws one row per drug or type of
+  event, so that events at the same time do not cover each other
++ plotComposition has parent.col: features are coloured by their parent,
+  such as the phylum, with one hue per parent and shades for its features,
+  which are stacked and listed together
+
 Changes in version 0.99.101 (2026-12-26)
 + plotPath has reference: samples such as healthy donors are drawn as a grey
   background behind the paths, with the region that holds 90% of them

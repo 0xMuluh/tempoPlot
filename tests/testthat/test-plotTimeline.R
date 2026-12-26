@@ -172,3 +172,146 @@ test_that("plotTimeline writes the labels of events beside them", {
         events = data.frame(start = 2))
     expect_length(p[[2L]]$layers, 1L)
 })
+
+# Drug A at 1 to 3, and B twice, at 2 to 4 and 3 to 5; an event at 4 without
+# an end and one without a track. The axis is 0.5 to 6.
+courses <- data.frame(track = c("B", "A", "B", "culture", NA),
+    start = c(2, 1, 3, 4, 2), end = c(4, 3, 5, NA, NA))
+
+test_that("plotTimeline draws one row for each track of events", {
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = courses)
+    strip <- p[[2L]]
+    y <- ggplot_build(strip)$layout$panel_params[[1L]]$y
+    # From the top: A, B with two rows, culture and other.
+    expect_equal(y$get_labels(), c("A", "B", "culture", "other"))
+    expect_equal(as.numeric(y$breaks), c(4.5, 3, 1.5, 0.5))
+    expect_equal(y$limits, c(0, 5))
+    # Lines between the tracks.
+    expect_equal(layer_data(strip, 1L)$yintercept, c(4, 2, 1))
+    # The courses of B overlap, so both are seen, on rows 2 and 3.
+    ld <- layer_data(strip, 2L)
+    expect_equal(ld$xmin, c(2, 1, 3))
+    expect_equal(ld$xmax, c(4, 3, 5))
+    expect_equal((ld$ymin + ld$ymax) / 2, c(3.5, 4.5, 2.5))
+    expect_true(all(ld$ymax - ld$ymin < 1))
+    # Events without an end are lines.
+    ld <- layer_data(strip, 3L)
+    expect_equal(ld$x, c(4, 2))
+    expect_equal((ld$y + ld$yend) / 2, c(1.5, 0.5))
+    # No labels, no text.
+    expect_length(strip$layers, 3L)
+})
+
+test_that("plotTimeline orders tracks by level and packs their events", {
+    events <- data.frame(start = c(1, 3, 3.5), end = c(2, 3.4, 5),
+        track = factor("B", levels = c("C", "B", "A")))
+    events$track[2L] <- "A"
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    y <- ggplot_build(strip)$layout$panel_params[[1L]]$y
+    expect_equal(y$get_labels(), c("B", "A"))
+    # The two courses of B do not meet, so they share its row.
+    ld <- layer_data(strip, 2L)
+    expect_equal((ld$ymin + ld$ymax) / 2, c(1.5, 0.5, 1.5))
+    # Courses that touch would look like one.
+    events$start[3L] <- 2
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    ld <- layer_data(strip, 2L)
+    expect_equal((ld$ymin + ld$ymax) / 2, c(2.5, 0.5, 1.5))
+    # One track has no line between tracks. Two events at one time are
+    # both seen, also bands that start and end at the same time.
+    one <- data.frame(start = c(2, 2), end = c(2, 2), track = "A")
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = one)[[2L]]
+    expect_length(strip$layers, 1L)
+    ld <- layer_data(strip, 1L)
+    expect_equal((ld$ymin + ld$ymax) / 2, c(1.5, 0.5))
+    expect_identical(ld$colour, rep("grey50", 2L))
+})
+
+test_that("plotTimeline writes labels within their track", {
+    events <- data.frame(start = c(1, 1.5, 4), end = c(3, NA, 5),
+        track = c("A", "A", "B"), label = c("IV", NA, "B"))
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    # A label that repeats its track is not written, nor is NA.
+    ld <- layer_data(strip, 4L)
+    expect_identical(ld$label, "IV")
+    expect_equal(ld$x, 1)
+    expect_equal(ld$y, 2.5)
+    # Labels that would meet take another row: 24 letters at 0.024 of the
+    # axis (5.5) reach from 1 to 4.2, beyond the event at 4.
+    events <- data.frame(start = c(1, 4), track = "A",
+        label = c(strrep("a", 24L), NA))
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 1L)$x, c(1, 4))
+    expect_equal(layer_data(strip, 1L)$y, c(1.5, 0.5) - 0.38)
+})
+
+test_that("plotTimeline leaves more room for labels beside long tracks", {
+    # Ten letters from 1 reach to 2.32 at 0.024 of the axis (5.5) each. The
+    # name of 23 letters leaves 37 of 60 to the panel: 1/37 each, to 2.49.
+    events <- data.frame(start = c(1, 2.4), track = "vancomycin",
+        label = c("first dose", "IV"))
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$y, c(0.5, 0.5))
+    events$track <- "piperacillin-tazobactam"
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$label, c("first dose", "IV"))
+    expect_equal(layer_data(strip, 2L)$y, c(1.5, 0.5))
+    # A name longer than the figure still gives a strip.
+    events$track <- strrep("a", 70L)
+    strip <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$y, c(1.5, 0.5))
+})
+
+test_that("plotTimeline draws tracks at dates and visits", {
+    days <- as.Date("2026-01-01") + 0:6
+    se$date <- days[se$time]
+    events <- data.frame(start = days[c(1, 2)], end = days[c(3, 5)],
+        track = c("A", "B"), label = c("x", "y"))
+    strip <- plotTimeline(se, "date", "subject", subject = "a",
+        events = events)[[2L]]
+    expect_equal(layer_data(strip, 2L)$xmax, as.numeric(days[c(3, 5)]))
+    v <- se[, se$subject == "b"]
+    v$visit <- factor(c("V1", "V2", "V4"), levels = paste0("V", 1:4))
+    p <- plotTimeline(v, "visit", events = data.frame(
+        start = c("V1", "V3"), end = c("V2", NA), track = c("A", "B")))
+    ld <- layer_data(p[[2L]], 2L)
+    expect_equal(c(ld$xmin, ld$xmax), c(1, 2), ignore_attr = TRUE)
+    expect_equal(layer_data(p[[2L]], 3L)$x, 3, ignore_attr = TRUE)
+    expect_identical(x_range(p[[2L]]), c(0.5, 4.5))
+})
+
+test_that("plotTimeline without tracks draws one strip as before", {
+    events <- data.frame(start = c(1, 2), end = c(3, 4),
+        label = c("a", "b"))
+    old <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)[[2L]]
+    events$track <- NA
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)
+    expect_equal(layer_data(p[[2L]], 1L), layer_data(old, 1L))
+    expect_equal(layer_data(p[[2L]], 2L), layer_data(old, 2L))
+    y <- ggplot_build(p[[2L]])$layout$panel_params[[1L]]$y
+    expect_equal(y$get_labels(), "events")
+    # Tracks of other subjects take no row.
+    events$track <- c("A", "B")
+    events$subject <- c("a", "b")
+    p <- plotTimeline(se, "time", "subject", subject = "a",
+        events = events)
+    y <- ggplot_build(p[[2L]])$layout$panel_params[[1L]]$y
+    expect_equal(y$get_labels(), "A")
+    # The column that identifies subjects is no track.
+    se$track <- se$subject
+    p <- plotTimeline(se, "time", "track", subject = "a",
+        events = data.frame(track = "a", start = 2))
+    y <- ggplot_build(p[[2L]])$layout$panel_params[[1L]]$y
+    expect_equal(y$get_labels(), "events")
+})

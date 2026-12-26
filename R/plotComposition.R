@@ -55,6 +55,12 @@
 #'   \code{NULL} never breaks them. A time between two breaks draws no
 #'   area; bars show it. (Default: \code{NULL})
 #'
+#' @param parent.col \code{Character scalar}. Specifies the column from
+#'   \code{rowData(x)} that contains the parent of each feature, such as
+#'   the phylum of a genus. Each parent has its own hue and its features
+#'   are shades of it, stacked next to each other. If \code{NULL}, each
+#'   feature has its own hue. (Default: \code{NULL})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_bar]{geom_col}} or
 #'   \code{\link[ggplot2:geom_ribbon]{geom_ribbon}}.
@@ -70,8 +76,35 @@
 #' \code{as.relative = TRUE}, have no composition and are left out with a
 #' message.
 #'
+#' With \code{parent.col}, the parents are stacked, and listed in the
+#' legend, in the order of their first feature in the selection, so the
+#' parent of the most abundant feature is on top. Features without a parent
+#' form the group "unknown", below the others. Within a parent, the
+#' features keep the order of the selection, from dark to light.
+#'
+#' "Other" is grey and holds the remaining features of all parents, so the
+#' height of a hue is the sum of the features drawn, not the total of the
+#' parent. For totals, agglomerate \code{x} to the parents. The colours
+#' follow the order and number of the features drawn, so a feature can have
+#' another colour in another plot. One hue per phylum with shades for its
+#' genera follows Dahl et al. (2022), with other colours.
+#'
+#' At most five parents of five features each are drawn, because more shades
+#' cannot be told apart; "unknown" counts as one of the five. Beyond that, an
+#' error asks for fewer features. Readers with red-green colour blindness can
+#' tell the first three hues apart (blue, gold and magenta), but to them the
+#' fourth (green) can look like the gold or the magenta, and the fifth
+#' (violet) like the blue or the magenta. With blue-yellow colour blindness,
+#' which is rare, gold and magenta can already look alike. The parents are
+#' then told only by their order, which is that of the legend.
+#'
 #' @return
 #' A \code{ggplot} object.
+#'
+#' @references
+#' Dahl EM, et al. (2022). microshades: an R package for improving color
+#' accessibility and organization of microbiome data. \emph{Microbiology
+#' Resource Announcements} 11(11):e00795-22. doi:10.1128/mra.00795-22
 #'
 #' @name plotComposition
 #'
@@ -82,6 +115,12 @@
 #' plotComposition(tse, time.col = "Time_hr_num",
 #'     group = "StudyIdentifier", top = 8, layout = "area") +
 #'     ggplot2::labs(x = "Time (h)", fill = "Species")
+#'
+#' # The same species in the colours of their phyla
+#' plotComposition(tse, time.col = "Time_hr_num",
+#'     group = "StudyIdentifier", top = 8, layout = "area",
+#'     parent.col = "Phylum") +
+#'     ggplot2::labs(x = "Time (h)", fill = "Species by phylum")
 #'
 #' # Biomass of each species, relative abundance times optical density,
 #' # as a stream
@@ -130,11 +169,12 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
             features = NULL, top = 5, as.relative = TRUE,
             layout = c("bar", "area", "stream"),
             level = c("subject", "group"), group.by = NULL, max.gap = NULL,
-            ...) {
+            parent.col = NULL, ...) {
         layout <- match.arg(layout)
         level <- match.arg(level)
         .check_longitudinal(x, time.col, group)
         .check_column(x, group.by)
+        .check_column(x, parent.col, where = "rowData")
         .check_flag(as.relative)
         .check_composition_level(level, group.by)
         x <- .drop_without_total(x, assay.type, as.relative)
@@ -143,6 +183,12 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
             mat <- prop.table(mat, 2L)
         }
         mat <- .sum_other(mat, features, top)
+        parents <- NULL
+        if (!is.null(parent.col)) {
+            parents <- .feature_parents(x, rownames(mat), parent.col)
+            mat <- mat[c(names(parents),
+                intersect("Other", rownames(mat))), , drop = FALSE]
+        }
 
         cols <- unique(c(time.col, group, group.by))
         cd <- as.data.frame(colData(x)[, cols, drop = FALSE],
@@ -159,7 +205,13 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
             df <- .stack_composition(df, time.col, panel, layout, max.gap)
         }
         ylab <- if (as.relative) "Relative abundance" else assay.type
-        .plot_composition(df, time.col, panel, layout, max.gap, ylab, ...)
+        scale <- if (is.null(parents)) {
+            .scale_categorical("fill", grey = .state_greys()["Other"])
+        } else {
+            .scale_parents(parents, parent.col, "Other" %in% rownames(mat))
+        }
+        .plot_composition(df, time.col, panel, layout, max.gap, ylab,
+            scale = scale, ...)
     }
 )
 
@@ -214,6 +266,85 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
     lab <- rownames(mat)
     lab[!lab %in% keep] <- "Other"
     rowsum(mat, factor(lab, levels = c(keep, "Other")))
+}
+
+# Parent of each of features, except "Other", in the column parent.col of
+# rowData(x): a factor named by feature, sorted by parent. Parents are in the
+# order of their first feature, those of NA or "" are "unknown", the last.
+#' @importFrom SummarizedExperiment rowData
+#' @importFrom stats setNames
+.feature_parents <- function(x, features, parent.col) {
+    features <- setdiff(features, "Other")
+    parent <- as.character(rowData(x)[[parent.col]])[
+        match(features, rownames(x))]
+    parent[is.na(parent) | !nzchar(parent)] <- "unknown"
+    lv <- unique(parent)
+    lv <- c(setdiff(lv, "unknown"), intersect("unknown", lv))
+    parent <- setNames(factor(parent, levels = lv), features)
+    .check_shades(table(parent), parent.col)
+    parent[order(parent)]
+}
+
+# Error when n, the number of features of each parent, needs more hues or
+# shades than .parent_shades has.
+.check_shades <- function(n, parent.col) {
+    fewer <- "; draw fewer features with 'features' or 'top', or use a "
+    if (length(n) > length(.parent_shades)) {
+        stop("The features drawn have ", length(n), " different values of '",
+            parent.col, "'", if ("unknown" %in% names(n))
+                ", counting \"unknown\" for those without one",
+            ", but at most ", length(.parent_shades),
+            " hues can be told apart", fewer, "coarser 'parent.col'.",
+            call. = FALSE)
+    }
+    shades <- length(.parent_shades[[1L]])
+    if (any(n > shades)) {
+        i <- which.max(n)
+        stop(n[[i]], " of the features drawn have '", parent.col, "' ",
+            names(n)[i], ", but at most ", shades, " shades of a hue can ",
+            "be told apart", fewer, "finer 'parent.col'.", call. = FALSE)
+    }
+}
+
+# Fill scale for parents, from .feature_parents(), and "Other" if other. The
+# legend has the name of each parent above its features. These names, and
+# the blanks that fill up a column, are levels without data, whose keys
+# ggplot2 leaves empty.
+#' @importFrom stats setNames
+.scale_parents <- function(parents, parent.col, other) {
+    blocks <- split(names(parents), parents)
+    n <- lengths(blocks)
+    colours <- setNames(.palette_shades(n), names(parents))
+    heading <- names(blocks)
+    heading[heading == "unknown"] <- paste("unknown", parent.col)
+    # No name of a feature starts with a line break.
+    text <- c(setNames(as.list(names(parents)), names(parents)),
+        setNames(lapply(heading, function(h) bquote(bold(.(h)))),
+            paste0("\r", names(blocks), recycle0 = TRUE)))
+    blocks <- unname(Map(c, paste0("\r", names(blocks), recycle0 = TRUE),
+        blocks))
+    if (other) {
+        colours <- c(colours, .state_greys()["Other"])
+        text$Other <- paste("Other, any", parent.col)
+        heading <- c(heading, text$Other)
+        blocks <- c(blocks, "Other")
+    }
+    size <- lengths(blocks)
+    column <- .block_columns(size,
+        max(nchar(c(names(parents), heading), "width")))
+    keys <- lapply(split(blocks, column), unlist, use.names = FALSE)
+    nrow <- max(lengths(keys))
+    blank <- character()
+    for (i in seq_len(length(keys) - 1L)) {
+        fill <- strrep("\n", length(blank) + seq_len(nrow - length(keys[[i]])))
+        blank <- c(blank, fill)
+        keys[[i]] <- c(keys[[i]], fill)
+    }
+    text[blank] <- ""
+    limits <- unlist(keys, use.names = FALSE)
+    .scale_categorical("fill", grey = colours, limits = limits,
+        labels = function(breaks) as.expression(unname(text[breaks])),
+        guide = .guide_blocks(nrow, blank))
 }
 
 # Stack the features at each time of a panel, the first on top as in
@@ -271,11 +402,13 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
         .width = (upper - lower) * unit)
 }
 
-# grey gives the colour of the level that is the remainder.
+# grey gives the colour of the level that is the remainder, and scale all
+# colours and the legend.
 #' @importFrom ggplot2 ggplot aes .data geom_col geom_ribbon facet_wrap
 #'   vars labs scale_x_discrete theme element_blank
 .plot_composition <- function(df, time.col, panel, layout, max.gap, ylab,
-        grey = .state_greys()["Other"], ...) {
+        grey = .state_greys()["Other"],
+        scale = .scale_categorical("fill", grey = grey), ...) {
     if (layout == "bar") {
         p <- ggplot(df, aes(x = .data[[time.col]], y = .data$.value,
             fill = .data$.feature))
@@ -293,7 +426,7 @@ setMethod("plotComposition", signature = c(x = "SummarizedExperiment"),
                 group = interaction(.data$.feature, .data$.segment))) +
             geom_ribbon(...)
     }
-    p <- p + .scale_categorical("fill", grey = grey) +
+    p <- p + scale +
         labs(x = time.col, y = ylab, fill = "feature") +
         .theme_tempoPlot()
     if (layout == "stream") {
