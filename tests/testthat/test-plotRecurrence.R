@@ -86,3 +86,135 @@ test_that("plotRecurrence colours dissimilarities on viridis", {
         "#440154"))
     expect_identical(p$theme$legend.position, "bottom")
 })
+
+# Subjects a, b and c at visits 1 to 3; c misses visit 3. The samples are
+# points on a line, so their dissimilarities are differences.
+cohort <- SummarizedExperiment(
+    assays = list(counts = matrix(1, 1L, 8L)),
+    colData = DataFrame(id = c("a", "a", "a", "b", "b", "b", "c", "c"),
+        v = factor(c("V1", "V2", "V3", "V3", "V2", "V1", "V1", "V2"))))
+colnames(cohort) <- paste0("c", 1:8)
+at <- c(0, 1, 5, 30, 23, 20, 50, 58)
+S4Vectors::metadata(cohort)$d <- dist(setNames(at, colnames(cohort)))
+# V1 to V2: 1, 3, 8. V1 to V3: 5, 10. V2 to V3: 4, 7.
+mean_plot <- function(x = cohort, time.col = "v", min.n = 2, ...) {
+    plotRecurrence(x, "d", time.col, "id", level = "group", min.n = min.n,
+        ...)
+}
+tile <- function(p, x, y) p$data[p$data$x == x & p$data$y == y, ]
+
+test_that("plotRecurrence averages subjects for each pair of visits", {
+    p <- mean_plot()
+    expect_identical(nrow(p$data), 9L)
+    expect_equal(tile(p, 1, 2)$dissimilarity, 4)
+    expect_equal(tile(p, 2, 1)$dissimilarity, 4)
+    expect_equal(tile(p, 1, 3)$dissimilarity, 7.5)
+    expect_equal(tile(p, 2, 3)$dissimilarity, 5.5)
+    expect_equal(tile(p, 1, 2)$n, 3)
+    expect_equal(tile(p, 1, 3)$n, 2)
+    # A visit with itself has no value and is grey.
+    same <- p$data$x == p$data$y
+    expect_identical(is.na(p$data$dissimilarity), same)
+    ld <- layer_data(p, 1L)
+    expect_true(all(ld$fill[same] == "grey50"))
+    expect_false(any(ld$fill[!same] == "grey50"))
+    # Numbers of subjects, white on the dark half of the colours.
+    text <- layer_data(p, 2L)
+    expect_identical(nrow(text), 6L)
+    expect_equal(text$label[text$x == 1 & text$y == 2], 3)
+    expect_equal(text$colour[text$x == 1 & text$y == 2], "white")
+    expect_equal(text$colour[text$x == 1 & text$y == 3], "black")
+    expect_s3_class(p$facet, "FacetNull")
+    expect_identical(p$labels$fill, "mean d")
+    expect_match(p$labels$caption, "subjects with both visits")
+    expect_no_match(p$labels$caption, "Not drawn")
+    expect_match(p$labels$caption, " Grey: the same visit", fixed = TRUE)
+    # The bar is wider than that of one matrix per subject.
+    width <- function(p) as.numeric(calc_element("legend.key.width",
+        p$theme))
+    expect_equal(width(p) / width(plotRecurrence(cohort, "d", "v", "id")),
+        2)
+})
+
+test_that("plotRecurrence draws no mean of too few subjects", {
+    p <- mean_plot(min.n = 3)
+    # Only V1 and V2 have three subjects.
+    expect_setequal(paste(p$data$x, p$data$y), c("1 1", "1 2", "2 1", "2 2"))
+    expect_match(p$labels$caption, "fewer than 3 subjects")
+    expect_error(mean_plot(min.n = 4), "'min.n' = 4")
+    expect_error(mean_plot(min.n = 0), "'min.n'")
+    expect_error(plotRecurrence(cohort, "d", "v", "id", level = "all"))
+    # An unknown dissimilarity is left out of the mean and of its number.
+    m <- as.matrix(S4Vectors::metadata(cohort)$d)
+    m["c7", "c8"] <- m["c8", "c7"] <- NA
+    S4Vectors::metadata(cohort)$d <- m
+    p <- mean_plot(cohort)
+    expect_equal(tile(p, 1, 2)$dissimilarity, 2)
+    expect_equal(tile(p, 1, 2)$n, 2)
+})
+
+test_that("plotRecurrence averages the chosen subjects", {
+    p <- mean_plot(subjects = c("b", "a", "a"))
+    expect_equal(tile(p, 1, 2)$dissimilarity, 2)
+    expect_true(all(p$data$n == 2))
+    p <- mean_plot(min.n = 1, subjects = "c")
+    expect_equal(tile(p, 1, 2)$dissimilarity, 8)
+    expect_identical(nrow(p$data), 4L)
+    # Subjects with one visit are in no pair.
+    expect_warning(p <- mean_plot(min.n = 1, subjects = c("a", "s"),
+        x = local({
+            cohort$id[7:8] <- c("s", "r")
+            cohort
+        })), "single sample")
+    expect_equal(tile(p, 1, 2)$n, 1)
+})
+
+test_that("plotRecurrence compares means with the threshold", {
+    p <- mean_plot(threshold = 5.5)
+    ld <- layer_data(p, 1L)
+    v <- p$data$dissimilarity
+    # V1 and V2 (4), V2 and V3 (5.5), on both sides.
+    expect_identical(sum(ld$fill == "#0072B2"), 4L)
+    expect_true(all(ld$fill[which(v > 5.5)] == "grey80"))
+    expect_identical(p$labels$fill, "mean d <= 5.5")
+    expect_match(p$labels$caption, " Dark grey: the same visit", fixed = TRUE)
+    text <- layer_data(p, 2L)
+    expect_identical(sum(text$colour == "white"), 4L)
+})
+
+test_that("plotRecurrence keeps uneven times and pools none", {
+    cohort$t <- c(0, 1, 5)[as.integer(cohort$v)]
+    p <- mean_plot(cohort, "t")
+    # Edges of 0, 1 and 5: -0.5, 0.5, 3, 7.
+    expect_equal(tile(p, 1, 5)$xmin, 0.5)
+    expect_equal(tile(p, 1, 5)$ymax, 7)
+    # The numbers are in the caption only.
+    expect_length(p$layers, 1L)
+    expect_match(p$labels$caption, "Means of 2 to 3 subjects", fixed = TRUE)
+    cohort$date <- as.Date("2020-01-01") + cohort$t
+    p <- mean_plot(cohort, "date")
+    expect_s3_class(p$data$xmin, "Date")
+    expect_equal(tile(p, as.Date("2020-01-01"),
+        as.Date("2020-01-02"))$dissimilarity, 4)
+    # One day later for b: its samples meet those of a at no pair of times.
+    b <- cohort$id == "b"
+    cohort$t[b] <- cohort$t[b] + 100
+    expect_error(mean_plot(cohort, "t", min.n = 3), "factor of visits")
+    p <- mean_plot(cohort, "t", min.n = 2)
+    expect_equal(tile(p, 0, 1)$dissimilarity, mean(c(1, 8)))
+    expect_identical(nrow(p$data), 4L)
+})
+
+test_that("plotRecurrence writes numbers for up to ten visits", {
+    n <- function(k) {
+        x <- SummarizedExperiment(matrix(1, 1L, 2 * k),
+            colData = DataFrame(id = rep(c("a", "b"), each = k),
+                v = factor(rep(seq_len(k), 2))))
+        colnames(x) <- paste0("c", seq_len(2 * k))
+        S4Vectors::metadata(x)$d <- dist(setNames(seq_len(2 * k)^2,
+            colnames(x)))
+        length(mean_plot(x)$layers)
+    }
+    expect_identical(n(10), 2L)
+    expect_identical(n(11), 1L)
+})
