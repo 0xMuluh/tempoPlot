@@ -129,7 +129,9 @@ the prevalence at each time. Not combined with \code{baseline},
 length, in \code{time.col} units, to show daily or seasonal patterns;
 each cycle is drawn as its own line. Cycles start at time 0, which for
 \code{Date} and \code{POSIXct} times is 1970-01-01 (UTC), a Thursday.
-Not combined with \code{events} or a \code{fit} table.
+The times of \code{events} and of a \code{fit} table are then numbers
+from 0 to \code{period}, the time within one cycle. For \code{POSIXct}
+times and \code{period = 24}, these are the hours of the day in UTC.
 (Default: \code{NULL})}
 
 \item{events}{\code{data.frame}. Events or intervals to mark, one per
@@ -139,10 +141,17 @@ visits), relative to the event with \code{align.to}: interventions
 such as antibiotic courses, or the time intervals where groups differ,
 as estimated by MetaLonDA or SplinectomeR. Rows with an \code{end} are
 drawn as grey bands, the others as dashed vertical lines, with their
-label at the top. Events apply to all subjects, unless they have the
-\code{group} column and \code{facet.by} is \code{group}: then each
-event is drawn in the panel of its subject. To draw time relative to an
-event of each subject, use \code{align.to}. (Default: \code{NULL})}
+label at the top. Events apply to all panels, unless they have the
+\code{facet.by} column: then each event is drawn in the panel of its
+value, such as the treatments of each sequence of a crossover trial, or
+of its subject where \code{facet.by} is \code{group}. Events of values
+that are not in the data are removed with a message; events of unknown
+subjects are kept, in panels without data. With \code{period}, an event
+with its \code{end} before its \code{start} runs over the end of the
+cycle, such as a night from 22 to 6. It is drawn as two bands, with the
+label on the longer one. To draw time relative to an event of each
+subject, use \code{align.to}.
+(Default: \code{NULL})}
 
 \item{align.to}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} with the time of an event for each subject, such as
@@ -193,6 +202,18 @@ of the factor.
 Labelled \code{events} set the y scale, for room above the data, and
 \code{period} sets the x scale. A scale added to the plot replaces
 them, so give that scale an \code{expand} or \code{limits}.
+
+Bands and curves on wrapped time come from \code{events} and \code{fit}
+as they are given: \code{plotTrend()} neither fits a rhythm nor tests it.
+All cycles are drawn over each other, so a change from cycle to cycle is
+hard to see; draw it without \code{period}. To look for the length of a
+cycle, use \code{\link{plotSpectrum}}.
+
+Panels per sequence of a crossover trial show the values under each
+treatment and whether they return to the start in the washout. They do not
+estimate the effect of the treatment, which needs a model with treatment,
+period and sequence. The mean at each time is over the samples at that
+time, so subjects who drop out change it.
 
 A trend of \code{y} within a window raises the rolling variance and
 autocorrelation by itself. Dakos et al. (2012) therefore remove slow
@@ -314,6 +335,45 @@ plotTrend(tse, y = "Acetate", time.col = "Time_hr_num",
     group = "StudyIdentifier", group.by = "StudyIdentifier",
     events = events) +
     ggplot2::labs(x = "Time (h)", colour = NULL, fill = NULL)
+
+# Simulated daily rhythm: six people sampled every three hours for two
+# days, with the night from 22 to 6 and a cosinor curve with its 95\%
+# confidence interval, both in hours of the day. The people do not differ
+# here; with real data, use a mixed model with an effect of each person
+set.seed(1)
+cd <- expand.grid(hour = seq(0, 45, by = 3), person = paste0("P", 1:6))
+cd$diversity <- 3 + 0.4 * cos(2 * pi * (cd$hour - 15) / 24) +
+    rnorm(nrow(cd), sd = 0.2)
+tse <- SummarizedExperiment::SummarizedExperiment(
+    colData = S4Vectors::DataFrame(cd))
+model <- lm(diversity ~ cos(2 * pi * hour / 24) + sin(2 * pi * hour / 24),
+    data = cd)
+curve <- data.frame(hour = seq(0, 24, by = 0.5))
+curve <- cbind(curve, predict(model, curve, interval = "confidence"))
+names(curve)[2:4] <- c("estimate", "lower", "upper")
+plotTrend(tse, y = "diversity", time.col = "hour", group = "person",
+    period = 24, fit = curve,
+    events = data.frame(start = 22, end = 6, label = "night")) +
+    ggplot2::labs(x = "Hour of the day", y = "Diversity")
+
+# Simulated crossover trial: each sequence of treatments has its own
+# panel and its own bands
+cd <- expand.grid(week = seq(0, 14, by = 2), person = paste0("P", 1:12))
+cd$sequence <- ifelse(cd$person \%in\% paste0("P", 1:6), "Inulin first",
+    "Placebo first")
+start <- ifelse(cd$sequence == "Inulin first", 2, 10)
+cd$butyrate <- 10 + rnorm(nrow(cd)) +
+    4 * (cd$week > start & cd$week <= start + 4)
+tse <- SummarizedExperiment::SummarizedExperiment(
+    colData = S4Vectors::DataFrame(cd))
+events <- data.frame(
+    sequence = c("Inulin first", "Inulin first", "Placebo first",
+        "Placebo first"),
+    start = c(2, 10, 2, 10), end = c(6, 14, 6, 14),
+    label = c("inulin", "placebo", "placebo", "inulin"))
+plotTrend(tse, y = "butyrate", time.col = "week", group = "person",
+    facet.by = "sequence", smooth = "mean", events = events) +
+    ggplot2::labs(x = "Week", y = "Butyrate (mM)")
 }
 \references{
 Bokulich NA, et al. (2018). q2-longitudinal: longitudinal and
