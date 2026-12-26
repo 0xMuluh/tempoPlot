@@ -118,9 +118,9 @@ day 29 for another, they do not meet in a tile: first make a factor of
 visits with one sample per subject and visit, such as with
 [`cut()`](https://rdrr.io/r/base/cut.html). When subjects miss visits,
 the means are over different subjects, so a small difference between two
-tiles can come from who was sampled. The colours run from the smallest
-to the largest mean, so read the numbers of the legend before calling
-two tiles different. The mean does not show how much the subjects
+tiles can come from who was sampled. The colours of the means start at
+0, the dissimilarity of two equal samples, so means that are close
+together look alike. The mean does not show how much the subjects
 differ, and it is not a test; draw them with `level = "subject"`.
 
 ## Examples

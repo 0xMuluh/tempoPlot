@@ -92,7 +92,8 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
   `Character scalar`. How to draw missing samples: break the lane
   (`"break"`), join the samples around them with a dashed line and mark
   missed visits with open circles (`"show"`), or remove subjects with
-  any missing sample (`"drop"`). (Default: `"break"`)
+  any missing sample (`"drop"`), whose number is then in the caption.
+  (Default: `"break"`)
 
 - events:
 
@@ -123,9 +124,9 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
   with the type of `time.col`. Time is then drawn relative to the event,
   marked by a dashed line at 0, in days for `Date` and hours for
   `POSIXct` times. The column must have one value per subject. Subjects
-  without the event (`NA`) are left out with a message, together with
-  their `events`. Not available for visits or for a
-  `MultiAssayExperiment`. (Default: `NULL`)
+  without the event (`NA`) are left out, together with their `events`; a
+  message and the caption give their number. Not available for visits or
+  for a `MultiAssayExperiment`. (Default: `NULL`)
 
 ## Value
 

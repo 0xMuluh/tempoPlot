@@ -39,7 +39,9 @@ plotTimeline(x, ..., experiment = 1L)
 
   additional arguments passed to
   [`plotComposition`](https://0xmuluh.github.io/tempoPlot/reference/plotComposition.md),
-  such as `features`, `top`, `as.relative` or `layout`.
+  such as `features`, `top`, `as.relative`, `layout` or `parent.col`,
+  the column of `rowData(x)` with the parent of each feature, such as
+  its phylum. Features of one parent then have shades of one hue.
 
 - time.col:
 

@@ -151,9 +151,10 @@ With `level = "subject"`, the subjects are sorted by the median of their
 pairs, the most stable at the top, in each panel, as in Flores et al.
 (2014, doi:10.1186/s13059-014-0531-y, Fig. 2). The number of samples of
 each subject is in brackets. Subjects without two samples to compare are
-left out with a message. The order depends on the sampling: a subject
-followed for longer, or with longer steps between samples, can look more
-variable. Names that would overlap are left out.
+left out; a message and the caption give their number. The order depends
+on the sampling: a subject followed for longer, or with longer steps
+between samples, can look more variable. Names that would overlap are
+left out.
 
 In both of these plots, a row with fewer than five pairs has a point for
 each pair, not a box or violin. The points are half transparent, so that

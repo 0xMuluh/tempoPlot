@@ -13,7 +13,7 @@ tile per sample, coloured by its state or value."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.103</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.104</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -132,8 +132,8 @@ sample; otherwise <code>NULL</code> never breaks lanes. (Default: <code>NULL</co
 <dd><p><code>Character scalar</code>. How to draw missing samples:
 break the lane (<code>"break"</code>), join the samples around them with a
 dashed line and mark missed visits with open circles (<code>"show"</code>),
-or remove subjects with any missing sample (<code>"drop"</code>).
-(Default: <code>"break"</code>)</p></dd>
+or remove subjects with any missing sample (<code>"drop"</code>), whose
+number is then in the caption. (Default: <code>"break"</code>)</p></dd>
 
 
 <dt id="arg-events">events<a class="anchor" aria-label="anchor" href="#arg-events"></a></dt>
@@ -168,9 +168,9 @@ the start of a treatment, with the type of <code>time.col</code>. Time is
 then drawn relative to the event, marked by a dashed line at 0, in days
 for <code>Date</code> and hours for <code>POSIXct</code> times. The column must
 have one value per subject. Subjects without the event (<code>NA</code>) are
-left out with a message, together with their <code>events</code>. Not
-available for visits or for a <code>MultiAssayExperiment</code>.
-(Default: <code>NULL</code>)</p></dd>
+left out, together with their <code>events</code>; a message and the caption
+give their number. Not available for visits or for a
+<code>MultiAssayExperiment</code>. (Default: <code>NULL</code>)</p></dd>
 
 </dl></div>
     <div class="section level2">

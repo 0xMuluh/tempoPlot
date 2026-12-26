@@ -836,11 +836,11 @@ Session info
 `#>  [7] SingleCellExperiment_1.36.0     MultiAssayExperiment_1.40.1    `\
 `#>  [9] SummarizedExperiment_1.44.1     Biobase_2.74.1                 `\
 `#> [11] GenomicRanges_1.66.0            Seqinfo_1.4.0                  `\
-`#> [13] IRanges_2.48.0                  S4Vectors_0.52.1               `\
+`#> [13] IRanges_2.48.0                  S4Vectors_0.52.2               `\
 `#> [15] BiocGenerics_0.60.1             generics_0.1.4                 `\
 `#> [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              `\
-`#> [19] tempoPlot_0.99.103              knitr_1.53                     `\
-`#> [21] BiocStyle_2.42.0               `\
+`#> [19] tempoPlot_0.99.104              knitr_1.53                     `\
+`#> [21] BiocStyle_2.42.1               `\
 `#> `\
 `#> loaded via a namespace (and not attached):`\
 `#>   [1] RColorBrewer_1.1-3          shape_1.4.6.1              `\
