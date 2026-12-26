@@ -107,13 +107,13 @@
 #'
 #' The region of the \code{reference} samples is where a Gaussian kernel
 #' estimate of their density is highest, cut at the level that leaves at
-#' least 90% of them inside. The width of the kernel is chosen by
-#' leave-one-out likelihood. The region can have several parts, and it ends
-#' at the smallest and largest values of the reference samples. The legend gives
-#' the number of samples and of their subjects; each sample counts once, so
-#' subjects with more samples weigh more. With fewer than 20 reference
-#' samples only the points are drawn, with a message. The time of a
-#' reference sample is used only to break the path of its subject there.
+#' least 90% of them inside. The kernel is narrower where the samples are
+#' dense. The region can have several parts, and it ends at the smallest and
+#' largest values of the reference samples. The legend gives the number of
+#' samples and of their subjects; each sample counts once, so subjects with
+#' more samples weigh more. With fewer than 20 reference samples only the
+#' points are drawn, with a message. The time of a reference sample is used
+#' only to break the path of its subject there.
 #'
 #' The region describes the reference samples and is no test. One reference
 #' sample in ten lies outside it, so a path that leaves it is not unusual by
@@ -420,74 +420,77 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 }
 
 # Outline of the smallest region that holds at least share of the points
-# (x, y) by a Gaussian kernel estimate of their density: a table of .x, .y
-# and the closed line .piece. NULL if x or y is constant.
+# (x, y) by a kernel estimate of their density: a table of .x, .y and the
+# closed line .piece. NULL if x or y is constant.
+#
+# Each point has its own kernel width (Abramson 1982): that of a first
+# estimate times the root of its mean density over the density at the point.
+# With one width for all, the region either covers the empty space beside a
+# dense band or breaks into islands where points are sparse. The first
+# estimate has half the width of the normal reference rule for two dimensions
+# (Scott 1992), which suits one round cloud.
 #' @importFrom grDevices contourLines
-#' @importFrom stats dnorm
+#' @importFrom stats IQR sd
 .density_region <- function(x, y, share) {
     if (sd(x) == 0 || sd(y) == 0) {
         return(NULL)
     }
-    bw <- .region_bandwidth(x, y, share)
-    # Four grid steps per bandwidth, over the whole kernel of each point.
-    grid <- function(v, bw) seq(min(v) - 4 * bw, max(v) + 4 * bw,
-        length.out = max(101, ceiling(4 * diff(range(v)) / bw) + 33))
-    gx <- grid(x, bw[1L])
-    gy <- grid(y, bw[2L])
-    z <- tcrossprod(dnorm(outer(gx, x, "-") / bw[1L]),
-        dnorm(outer(gy, y, "-") / bw[2L]))
-    # With zero at the edges, every contour is closed.
-    z[c(1L, nrow(z)), ] <- 0
-    z[, c(1L, ncol(z))] <- 0
-    at <- .interpolate(gx, gy, z, x, y)
+    width <- function(v) {
+        s <- c(sd(v), IQR(v) / 1.34)
+        rep(min(s[s > 0]) * length(v)^(-1 / 6) / 2, length(v))
+    }
+    # At least a hundredth of the range, so that the grid stays small.
+    wide <- function(w, v) pmax(w, diff(range(v)) / 100)
+    first <- .density_grid(x, y, wide(width(x), x), wide(width(y), y))
+    at <- .interpolate(first, x, y)
+    scale <- sqrt(exp(mean(log(at))) / at)
+    d <- .density_grid(x, y, wide(width(x) * scale, x),
+        wide(width(y) * scale, y))
+    at <- .interpolate(d, x, y)
     # The level is between the last point inside and the next one.
     inside <- sort(at, decreasing = TRUE)[
         ceiling(round(share * length(x), 6))]
     outside <- at[at < inside]
     level <- (inside + if (length(outside) > 0L) max(outside) else 0) / 2
-    pieces <- contourLines(gx, gy, z, levels = level)
+    # With zero at the edges, every contour is closed.
+    d$z[c(1L, nrow(d$z)), ] <- 0
+    d$z[, c(1L, ncol(d$z))] <- 0
+    pieces <- contourLines(d$x, d$y, d$z, levels = level)
     do.call(rbind, lapply(seq_along(pieces), function(i) data.frame(
         .x = pmin(pmax(pieces[[i]]$x, min(x)), max(x)),
         .y = pmin(pmax(pieces[[i]]$y, min(y)), max(y)), .piece = i)))
 }
 
-# Bandwidths for x and y: those of the normal reference rule for two
-# dimensions (Scott 1992), which suit one round cloud, times the factor from
-# 1/4 to 1 that suits the points, so that the region of a long, bent or
-# divided cloud does not cover the empty space beside it. The factor has the
-# largest likelihood when each point is left out of its own density; a
-# uniform density with the weight 1 - share stands for outliers. At least a
-# hundredth of the range, so that the grid stays small.
-#' @importFrom stats IQR sd
-.region_bandwidth <- function(x, y, share) {
-    rule <- vapply(list(x, y), function(v) {
-        s <- c(sd(v), IQR(v) / 1.34)
-        min(s[s > 0]) * length(v)^(-1 / 6)
-    }, numeric(1L))
-    size <- c(diff(range(x)), diff(range(y)))
-    # A thousand points are enough to choose one number.
-    i <- unique(round(seq(1, length(x), length.out = min(length(x), 1000))))
-    d2 <- outer(x[i], x[i], "-")^2 / rule[1L]^2 +
-        outer(y[i], y[i], "-")^2 / rule[2L]^2
-    diag(d2) <- Inf
-    factors <- seq(1, 0.25, by = -0.05)
-    fit <- vapply(factors, function(f) {
-        others <- rowSums(exp(-d2 / (2 * f^2))) /
-            ((length(i) - 1) * 2 * pi * f^2)
-        sum(log(share * others + (1 - share) * prod(rule / size)))
-    }, numeric(1L))
-    pmax(rule * factors[which.max(fit)], size / 100)
+# Density z of the points (x, y) on a grid of x and y that reaches beyond
+# them, from Gaussian kernels with the widths wx and wy of each point. There
+# are three steps of the grid in the narrowest kernel.
+#' @importFrom stats dnorm median
+.density_grid <- function(x, y, wx, wy) {
+    grid <- function(v, w) {
+        ends <- range(v) + c(-4, 4) * median(w)
+        seq(ends[1L], ends[2L],
+            length.out = max(101, ceiling(3 * diff(ends) / min(w))))
+    }
+    kernel <- function(g, v, w) {
+        w <- rep(w, each = length(g))
+        dnorm(outer(g, v, "-") / w) / w
+    }
+    gx <- grid(x, wx)
+    gy <- grid(y, wy)
+    list(x = gx, y = gy,
+        z = tcrossprod(kernel(gx, x, wx), kernel(gy, y, wy)))
 }
 
-# Values at the points (x, y) of z, given on the grid gx by gy, by bilinear
-# interpolation.
-.interpolate <- function(gx, gy, z, x, y) {
-    i <- findInterval(x, gx, all.inside = TRUE)
-    j <- findInterval(y, gy, all.inside = TRUE)
-    u <- (x - gx[i]) / (gx[i + 1L] - gx[i])
-    v <- (y - gy[j]) / (gy[j + 1L] - gy[j])
-    (1 - v) * ((1 - u) * z[cbind(i, j)] + u * z[cbind(i + 1L, j)]) +
-        v * ((1 - u) * z[cbind(i, j + 1L)] + u * z[cbind(i + 1L, j + 1L)])
+# Values of the density d of .density_grid() at the points (x, y), by
+# bilinear interpolation.
+.interpolate <- function(d, x, y) {
+    i <- findInterval(x, d$x, all.inside = TRUE)
+    j <- findInterval(y, d$y, all.inside = TRUE)
+    u <- (x - d$x[i]) / (d$x[i + 1L] - d$x[i])
+    v <- (y - d$y[j]) / (d$y[j + 1L] - d$y[j])
+    z <- function(a, b) d$z[cbind(i + a, j + b)]
+    (1 - v) * ((1 - u) * z(0L, 0L) + u * z(1L, 0L)) +
+        v * ((1 - u) * z(0L, 1L) + u * z(1L, 1L))
 }
 
 # Axis titles of the components of a reducedDim checked by
