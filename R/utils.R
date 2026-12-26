@@ -360,13 +360,13 @@
 # markers (rows without end). Events with a group column are drawn on the
 # row of their subject when y.levels gives the subject rows, bottom to
 # top; the others span the whole plot. label sets the fill, or the
-# linetype of markers that span the plot, in a legend titled "event"; with
-# text = TRUE, the events stay grey and the labels are written at the top
-# instead, ending at their event in the right half of the times x so that
-# they stay inside the plot. Returns a list of layers, empty without events
-# of that kind.
+# linetype of markers that span the plot, in a legend titled "event", which
+# needs events from .name_unlabelled(); with text = TRUE, the events stay
+# grey and the labels are written at the top instead, ending at their event
+# in the right half of the times x so that they stay inside the plot.
+# Returns a list of layers, empty without events of that kind.
 #' @importFrom ggplot2 aes .data geom_point geom_rect geom_vline geom_text
-#'   labs
+#'   labs scale_linetype_discrete
 #' @importFrom stats setNames
 .events_layer <- function(events, what = c("bands", "markers"),
         group = NULL, y.levels = NULL, text = FALSE, x = NULL) {
@@ -411,8 +411,36 @@
     }
     aesthetic <- if (what == "markers" && !rows) "linetype" else "fill"
     list(layer,
+        # Events without a label are the last key; see .name_unlabelled().
+        if (legend && aesthetic == "linetype" && is.factor(ev$label))
+            scale_linetype_discrete(limits = .levels_of(ev$label),
+                guide = .guide_names()),
         if (legend) do.call(labs, setNames(list("event"), aesthetic)),
         if (text && labelled) .event_labels(ev, what, x))
+}
+
+# Name of the events without a label in a legend.
+.no_label <- "no label"
+
+# Events checked by .check_events(), for a legend of their labels. Those
+# without a label (NA or "") are named .no_label if others have one: ggplot2
+# does not draw lines whose line type is missing. label is then a factor with
+# that name last, else it stays as it is. Without any label, the column is
+# removed, so that all events have the plain style.
+.name_unlabelled <- function(events) {
+    label <- events[["label"]]
+    none <- is.na(label) | !nzchar(label)
+    if (!any(none)) {
+        return(events)
+    }
+    if (all(none)) {
+        events$label <- NULL
+        return(events)
+    }
+    lv <- setdiff(sort(unique(label[!none])), .no_label)
+    label[none] <- .no_label
+    events$label <- factor(label, levels = c(lv, .no_label))
+    events
 }
 
 # Visits are drawn at their level codes.
@@ -420,7 +448,7 @@
 
 # Labels of the events ev at the top of the plot: those in the right half
 # of the times x end at their event (bands: at its end), so that they stay
-# inside the plot.
+# inside the plot. NULL if none of the events has a label.
 #' @importFrom ggplot2 aes .data geom_text
 .event_labels <- function(ev, what, x) {
     right <- ev$.start >
@@ -430,6 +458,10 @@
         ev$.x[right] <- ev$.end[right]
     }
     ev$.hjust <- ifelse(right, 1.05, -0.05)
+    ev <- ev[!is.na(ev$label), , drop = FALSE]
+    if (nrow(ev) == 0L) {
+        return(NULL)
+    }
     geom_text(aes(x = .data$.x, y = Inf, label = .data$label,
         hjust = .data$.hjust), data = ev, inherit.aes = FALSE, vjust = 1.5,
         size = .text_size(), colour = "grey30")
