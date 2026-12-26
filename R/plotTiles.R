@@ -192,13 +192,14 @@
 #' # mean 0 and standard deviation 1. Do the other two bioreactors keep the
 #' # order?
 #' tse <- mia::transformAssay(minimalgut, method = "relabundance")
-#' tse <- tse[, tse$Time.hr %in% seq(24, 456, by = 48)]
+#' tse$day <- tse$Time.hr / 24
+#' tse <- tse[, tse$day %in% seq(1, 19, by = 2)]
 #' tse <- mia::transformAssay(tse, assay.type = "relabundance",
 #'     method = "standardize", MARGIN = "rows", name = "z")
-#' plotTiles(tse, time.col = "Time.hr", group = "StudyIdentifier",
+#' plotTiles(tse, time.col = "day", group = "StudyIdentifier",
 #'     assay.type = "z", order.by = "peak",
 #'     features = mia::getTop(tse, top = 10, assay.type = "relabundance")) +
-#'     ggplot2::labs(x = "Time (h)", fill = "Standardised abundance")
+#'     ggplot2::labs(x = "Time (days)", fill = "Standardised abundance")
 NULL
 
 #' @rdname plotTiles
