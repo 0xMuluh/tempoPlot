@@ -344,9 +344,9 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
 # A table of numbers as the last panel of a plot of shares, so that the plot
 # stays one ggplot with one time axis; also used by plotExposure(). numbers
 # has a row per number .n at the time .x of the curve .by, in the panel
-# .part. Each curve is one row of the table, coloured with by, and row.names
-# are written on the y axis. The other panels show the shares from 0 to top,
-# with breaks at at. Facets and the time axis are left to the caller.
+# .part. Each curve is one row of the table, coloured with by, and row.names,
+# if any, are written on the y axis. The other panels show the shares from 0
+# to top, with breaks at at. Facets and the time axis are left to the caller.
 #' @importFrom ggplot2 aes .data geom_rect geom_text scale_y_continuous theme
 #'   unit
 .number_table <- function(numbers, by, row.names, heading = NULL, top = 1,
@@ -373,11 +373,13 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
         if (!is.null(heading)) geom_text(aes(x = ends[1L], y = -1,
             label = heading), data = part, inherit.aes = FALSE,
             hjust = -0.05, size = .text_size(), colour = "grey30"),
-        # Only the rows of the table are below zero.
+        # Limits are widened before breaks are asked for, so those of the
+        # shares are a little below zero; the rows start at -1.
         scale_y_continuous(
-            limits = function(l) if (min(l) >= 0) c(0, top) else
+            limits = function(l) if (min(l) > -0.5) c(0, top) else
                 c(-n - 0.5, -0.5),
-            breaks = function(l) if (min(l) >= 0) at else -row,
+            breaks = function(l) if (min(l) > -0.5) at else
+                if (is.null(row.names)) numeric() else -row,
             labels = function(b) ifelse(b %in% -row,
                 row.names[match(b, -row)], label(b))),
         theme(panel.spacing.y = unit(0.4 * size, "pt"),

@@ -156,7 +156,7 @@
 #' n <- 40
 #' patients <- data.frame(patient = paste0("P", seq_len(n)),
 #'     conditioning = rep(c("full", "reduced"), each = n / 2),
-#'     transplant = as.Date("2024-01-01") + sample(0:200, n))
+#'     transplant = as.Date("2024-01-01") + sample(0:60, n))
 #' patients$admission <- patients$transplant - sample(5:9, n, TRUE)
 #' patients$discharge <- patients$transplant + sample(12:32, n, TRUE)
 #' # One sample at admission and one ten days after the transplant
@@ -185,8 +185,16 @@
 #'         y = "Share of patients in hospital", colour = "Conditioning",
 #'         title = "Simulated patients")
 #'
+#' # The same patients by date, all drugs in one panel: the share of those in
+#' # hospital on the day
+#' plotExposure(tse, time.col = "date", group = "patient", events = drugs,
+#'     observed = c("admission", "discharge"), layout = "overlay") +
+#'     ggplot2::labs(x = "Date", y = "Share of patients in hospital",
+#'         colour = "Drug", title = "Simulated patients")
+#'
 #' # Simulated visits: a diet from visit 2 to visit 4 and an antibiotic at
-#' # visit 3 only. Six of the 16 people leave the study early
+#' # visit 3 only. Two people leave after visit 3, so the share on the diet
+#' # rises at visit 4, although nobody has started it
 #' n <- rep(c(5, 4, 3), c(10, 4, 2))
 #' people <- data.frame(person = rep(paste0("P", 1:16), n),
 #'     visit = factor(sequence(n)))
@@ -537,7 +545,7 @@ setMethod("plotExposure", signature = c(x = "SummarizedExperiment"),
     p <- p + scale +
         facet_wrap(vars(.data$.part), ncol = 1L, scales = "free_y") +
         .theme_tempoPlot() +
-        .number_table(numbers, by, if (by) levels(numbers$.by) else "",
+        .number_table(numbers, by, if (by) levels(numbers$.by),
             top = max(top, at), at = at,
             label = function(b) paste0(round(100 * b, 6), "%"),
             panels = length(panels), check.overlap = is.factor(df$.time)) +

@@ -62,6 +62,9 @@ test_that("plotExposure draws a step around each time", {
     expect_equal(limits[1:2], list(c(0, 1), c(0, 1)))
     labels <- ggplot_build(p)$layout$panel_params[[1L]]$y$get_labels()
     expect_identical(as.character(labels), c("0%", "50%", "100%"))
+    # The row of numbers has no name without groups.
+    table <- ggplot_build(p)$layout$panel_params[[3L]]$y
+    expect_length(table$get_labels(), 0L)
 })
 
 test_that("plotExposure writes the numbers under observation", {
