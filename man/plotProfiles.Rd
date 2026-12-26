@@ -113,18 +113,18 @@ With \code{highlight} and \code{clust.col = NULL}, a line is the series of
 one feature in one subject, and nothing is averaged. \code{scale = FALSE}
 shows the values of the assay, such as relative abundances, and with them
 which features took over; \code{scale = TRUE} scales each line in its own
-panel, which shows shapes only. With clusters, the mean of the cluster is
-black. A value without a neighbour to join is a point. The legend gives
-the number of grey features drawn; lines at the same height, such as those
-at zero, cover each other. The colours only point out the features named:
-features chosen because they changed in the same data are no evidence
-that they changed more than others.
+panel, which shows shapes only. With clusters, the mean of each cluster
+is a black line. A value without a neighbour to join is a point. The
+legend gives the number of grey features drawn; lines at the same height,
+such as those at zero, cover each other. The colours only point out the
+features named: features chosen because they changed in the same data are
+no evidence that they changed more than others.
 
 Coloured series over grey ones are used for mutations in evolving
-bacterial populations, one panel per population or host: those of one
-clade in Good et al. (2017, doi:10.1038/nature24287, Fig 3a) and those
-that rose above a frequency of 95\% in Frazão et al. (2022,
-doi:10.1038/s41467-022-33412-8, Figs 2 and 3).
+bacterial populations: those of one clade per panel, all in the same
+population, in Good et al. (2017, doi:10.1038/nature24287, Fig 3a), and
+those that rose above a frequency of 95\%, with one panel per mouse, in
+Frazão et al. (2022, doi:10.1038/s41467-022-33412-8, Figs 2 and 3).
 
 The panels of clusters follow the trajectory clusters of Bodein et al. (2019,
 doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the
@@ -159,6 +159,14 @@ plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
     highlight = c("Bacteroides xylanisolvens", "Eubacterium siraeum",
         "Akkermansia muciniphila", "Blautia hydrogenotrophica")) +
     ggplot2::labs(x = "Time (h)", y = "Relative abundance",
+        colour = "Species")
+
+# Two of them in the clusters of the first figure
+plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
+    assay.type = "relabundance",
+    highlight = c("Bacteroides xylanisolvens",
+        "Blautia hydrogenotrophica")) +
+    ggplot2::labs(x = "Time (h)", y = "Scaled mean relative abundance",
         colour = "Species")
 }
 \references{
