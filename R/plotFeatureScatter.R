@@ -133,7 +133,7 @@
 #' counting noise and zeros, so a low ICC is no proof of real change over time.
 #' The ICC depends on the scale (log, clr or raw), on the time between the
 #' samples and on how different the subjects are; compare it only within one
-#' design. Zou et al. (2025, Fig. 4B) draw genera with lines at 0.5 and 0.75,
+#' design. Zou et al. (2026, Fig. 4B) draw genera with lines at 0.5 and 0.75,
 #' Lee et al. (2025, Fig. 3a) with lines at 0.25 and 0.75.
 #'
 #' @return
@@ -151,7 +151,7 @@
 #' in shaping prokaryote community structure. \emph{Environmental
 #' Microbiology} 8(4):732-740.
 #'
-#' Zou B, et al. (2025). Characteristics and longitudinal stability of gut
+#' Zou B, et al. (2026). Characteristics and longitudinal stability of gut
 #' microbiota in healthy individuals across different age groups.
 #' \emph{Current Research in Microbial Sciences} 10:100512.
 #' doi:10.1016/j.crmicr.2025.100512
@@ -505,8 +505,7 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
             linetype = "dashed", colour = "grey40", na.rm = TRUE,
             show.legend = FALSE),
         geom_label(aes(label = after_stat(.data$label),
-                hjust = after_stat(.data$hjust),
-                vjust = after_stat(.data$vjust)),
+                hjust = after_stat(.data$hjust)),
             stat = stat(.icc_labels), size = .text_size(),
             colour = "grey20", fill = "white", linewidth = 0,
             label.padding = unit(1, "pt"), label.r = unit(0, "pt"),
@@ -556,15 +555,15 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
 }
 
 # One label on each line: as far out as possible, where it covers the fewest
-# points and no other label. The size of a label is that at 89 mm, as shares
-# of the panel. hjust and vjust are the place in the panel, which keeps the
-# label inside.
+# points and no other label. The size, as shares of the panel, is that of a
+# label with some room at 89 mm. Labels are centred on their line, and moved
+# a little at the left and right edge so that they stay inside the panel.
 #' @importFrom stats approx
 .icc_labels <- function(lines, points, box) {
     if (nrow(lines) == 0L) {
         return(lines)
     }
-    size <- c(x = 0.18, y = 0.08)
+    size <- c(x = 0.125, y = 0.055)
     share <- function(v, r) (v - r[1L]) / diff(r)
     px <- share(points$x, box$x)
     py <- share(points$y, box$y)
@@ -576,9 +575,10 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
         at <- max(far) * seq(1, 0.4, by = -0.02)
         cx <- approx(far, ux, at, ties = "ordered")$y
         cy <- approx(far, uy, at, ties = "ordered")$y
+        hjust <- 0.5 + 4 * (pmin(cx - 0.05, 0) + pmax(cx - 0.95, 0))
         # Lower left corners of the possible labels.
-        left <- cx * (1 - size[["x"]])
-        low <- cy * (1 - size[["y"]])
+        left <- cx - hjust * size[["x"]]
+        low <- cy - size[["y"]] / 2
         covers <- function(x, y, w = 0, h = 0) {
             vapply(seq_along(at), function(i) {
                 sum(x + w >= left[i] & x <= left[i] + size[["x"]] &
@@ -592,7 +592,7 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
         used <<- rbind(used, c(left[i], low[i]))
         data.frame(x = box$x[1L] + cx[i] * diff(box$x),
             y = box$y[1L] + cy[i] * diff(box$y), group = d$group[1L],
-            label = d$label[1L], hjust = cx[i], vjust = cy[i])
+            label = d$label[1L], hjust = hjust[i])
     })
     do.call(rbind, parts)
 }

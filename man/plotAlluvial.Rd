@@ -3,8 +3,10 @@
 \name{plotAlluvial}
 \alias{plotAlluvial}
 \alias{plotAlluvial,SummarizedExperiment-method}
+\alias{plotAlluvial,data.frame-method}
+\alias{plotAlluvial,DataFrame-method}
 \alias{plotAlluvial,MultiAssayExperiment-method}
-\title{Plot flows of subjects between states over time}
+\title{Plot flows of subjects or features between states over time}
 \usage{
 plotAlluvial(x, ...)
 
@@ -18,34 +20,54 @@ plotAlluvial(x, ...)
   ...
 )
 
+\S4method{plotAlluvial}{data.frame}(
+  x,
+  state.col,
+  time.col,
+  feature.col = "feature",
+  min.flow = 1,
+  missing = c("show", "drop"),
+  ...
+)
+
+\S4method{plotAlluvial}{DataFrame}(x, ...)
+
 \S4method{plotAlluvial}{MultiAssayExperiment}(x, ..., experiment = 1L)
 }
 \arguments{
 \item{x}{a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
-object.}
+object, or a \code{data.frame} or \code{DataFrame} with one row per
+feature and time point.}
 
 \item{...}{additional arguments passed to
 \code{\link[ggalluvial:geom_flow]{ggalluvial::geom_flow}}.}
 
 \item{state.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains the state of each sample, such as a
-community type or the dominant taxon.}
+community type or the dominant taxon. For a table \code{x}, the column
+with the class of each feature at each time point, such as its direction
+of change or its network module.}
 
 \item{time.col}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that contains the time points shared by the subjects:
-numeric, \code{Date}, \code{POSIXct} or, best, a factor of visits.
-Each distinct time is one axis.}
+\code{colData(x)}, or of a table \code{x}, that contains the time points
+shared by the subjects or features: numeric, \code{Date},
+\code{POSIXct} or, best, a factor of visits. Each distinct time is one
+axis.}
 
 \item{group}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that identifies subjects.}
 
 \item{min.flow}{\code{Integer scalar}. Hides the paths through all time
-points followed by fewer subjects than this. (Default: \code{1})}
+points followed by fewer subjects, or features, than this.
+(Default: \code{1})}
 
 \item{missing}{\code{Character scalar}. Draws time points without a
 sample or a state as a \code{"missing"} stratum (\code{"show"}) or
-removes the subjects that have them (\code{"drop"}).
+removes the subjects, or features, that have them (\code{"drop"}).
 (Default: \code{"show"})}
+
+\item{feature.col}{\code{Character scalar}. For a table \code{x}, the
+column of feature names. (Default: \code{"feature"})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -57,6 +79,8 @@ A \code{ggplot} object.
 \description{
 \code{plotAlluvial()} draws the state of each subject at each time
 point as stacked strata and the subjects moving between states as flows.
+From a table of features, it draws the features moving between classes,
+such as increased, decreased and unchanged.
 }
 \details{
 Requires the ggalluvial package. Subjects that follow the same states
@@ -67,6 +91,35 @@ To see which moves between two visits are common, whatever the rest of
 the path, use \code{\link{plotTransitionMatrix}} with
 \code{layout = "visits"}.
 }
+\section{Flows of features}{
+
+With a table, the unit is the feature: the height of a stratum is the
+number of features in a class at that time, and that of a flow the number
+of features on the same path. Every feature counts the same, whether it is
+abundant or rare. The total is the features in the table, and each of them
+is drawn at every time point. A feature without a row, or with a missing
+class, at a time point is \code{"missing"} there. A table of significant
+results only therefore shows the others as missing: give them a class of
+their own, such as \code{"unchanged"}. Rows can also be another unit, such
+as genes; then change the axis title with \code{labs(y = )}.
+
+The classes are drawn as they are given, and nothing is tested. Features
+near a threshold change class by chance, so moves between classes also
+occur when nothing happens. "Unchanged" often means that no change was
+detected, and more features change class when there are more samples or
+reads. Classes against the first time point say whether a change lasts;
+classes against the time before say whether it goes on. Modules found
+separately at each time have arbitrary names: match them between the times
+first, or members that stay together look as if they had moved. Which
+features are in a class is not shown; \code{\link{plotTiles}} names them
+when its \code{effect} is a column of classes.
+
+Mansfeld et al. (2020, Fig. 5b) draw genes that are up-regulated,
+down-regulated or not changed at each time after an infection. Rebollar et
+al. (2017, Fig. 4) draw bacterial taxa of soil that move between network
+modules over a season.
+}
+
 \examples{
 # Dominant genus at the first three samples of each subject
 data("hitchip1006", package = "miaTime")
@@ -78,4 +131,51 @@ tse$visit <- factor(tse$visit)
 plotAlluvial(tse, state.col = "dominant", time.col = "visit",
     group = "subject") +
     ggplot2::labs(x = "Sample", y = "Subjects", fill = "Dominant genus")
+
+# Do common genera stay common? Share of 20 women with each genus in their
+# first sample of each week
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20
+profiled <- !is.na(colSums(SummarizedExperiment::assay(tse)))
+tse <- tse[, profiled & tse$day \%in\% 1:28]
+tse$week <- (tse$day - 1) \%/\% 7 + 1
+tse <- tse[, order(tse$day)]
+tse <- tse[, !duplicated(paste(tse$person_id, tse$week))]
+found <- t(SummarizedExperiment::assay(tse) > 0)
+share <- apply(found, 2, function(v) tapply(v, tse$week, mean))
+df <- data.frame(feature = rep(colnames(share), each = nrow(share)),
+    week = factor(rep(rownames(share), ncol(share))),
+    found = cut(share, c(-1, 0, 0.5, 0.999, 1), labels = c("no woman",
+        "up to half", "more than half", "all women")))
+plotAlluvial(df, state.col = "found", time.col = "week") +
+    ggplot2::labs(x = "Week", y = "Genera", fill = "Found in")
+
+# INVENTED classes, no real data: change of 150 genera against the day
+# before an antibiotic. Twelve have no result on the last day
+set.seed(1)
+classes <- c("increased", "unchanged", "decreased")
+day3 <- sample(classes, 150, TRUE, c(0.2, 0.3, 0.5))
+back <- function(class, chance) {
+    ifelse(runif(150) < chance, "unchanged", class)
+}
+day14 <- back(day3, 0.4)
+day60 <- back(day14, 0.5)
+day60[1:12] <- NA
+df <- data.frame(feature = paste("genus", 1:150),
+    day = rep(c(3, 14, 60), each = 150),
+    change = factor(c(day3, day14, day60), levels = classes))
+plotAlluvial(df, state.col = "change", time.col = "day") +
+    ggplot2::labs(x = "Days after the antibiotic", y = "Genera",
+        fill = "Change from baseline", title = "Invented data")
+}
+\references{
+Mansfeld BN, et al. (2020). Developmentally regulated activation of defense
+allows for rapid inhibition of infection in age-related resistance to
+Phytophthora capsici in cucumber fruit. \emph{BMC Genomics} 21:628.
+doi:10.1186/s12864-020-07040-9
+
+Rebollar EA, et al. (2017). Seasonal changes in a maize-based polyculture of
+central Mexico reshape the co-occurrence networks of soil bacterial
+communities. \emph{Frontiers in Microbiology} 8:2478.
+doi:10.3389/fmicb.2017.02478
 }

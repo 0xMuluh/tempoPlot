@@ -81,8 +81,13 @@ test_that("each icc line has one label on it, inside the plot", {
     expect_identical(lab$label, c("ICC 0.25", "ICC 0.5", "ICC 0.75"))
     expect_equal(lab$y / lab$x, c(3, 1, 1 / 3))
     expect_true(all(lab$x > 0 & lab$x <= 4 & lab$y > 0 & lab$y <= 4))
-    expect_equal(lab$hjust, lab$x / 4)
-    expect_equal(lab$vjust, lab$y / 4)
+    # Centred on the line, except at the left and right edge.
+    share <- lab$x / 4
+    middle <- share >= 0.05 & share <= 0.95
+    expect_true(any(middle))
+    expect_equal(lab$hjust[middle], rep(0.5, sum(middle)))
+    expect_true(all(lab$hjust[share < 0.05] < 0.5))
+    expect_true(all(lab$hjust[share > 0.95] > 0.5))
     expect_identical(layer_data(scatter(icc = 1 / 3), 2L)$label, "ICC 0.333")
 })
 

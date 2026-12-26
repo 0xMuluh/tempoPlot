@@ -113,11 +113,14 @@
 #' tse <- tse[, order(tse$day)]
 #' tse <- tse[, !duplicated(paste(tse$person_id, tse$week))]
 #' found <- t(SummarizedExperiment::assay(tse) > 0)
+#' found <- found[, colSums(found) > 0]
 #' share <- apply(found, 2, function(v) tapply(v, tse$week, mean))
 #' df <- data.frame(feature = rep(colnames(share), each = nrow(share)),
 #'     week = factor(rep(rownames(share), ncol(share))),
-#'     found = cut(share, c(-1, 0, 0.5, 0.999, 1), labels = c("no woman",
-#'         "up to half", "more than half", "all women")))
+#'     found = cut(share, c(0, 1e-9, 0.5, 1, Inf), right = FALSE,
+#'         labels = c("no woman", "less than half", "half or more",
+#'             "all women")))
+#' df$found <- factor(df$found, levels = rev(levels(df$found)))
 #' plotAlluvial(df, state.col = "found", time.col = "week") +
 #'     ggplot2::labs(x = "Week", y = "Genera", fill = "Found in")
 #'
