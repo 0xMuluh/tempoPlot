@@ -36,7 +36,8 @@
 #'   values of which each is one window. With \code{state.col} or
 #'   \code{level = "subject"}, it holds the sampling times, and of the pairs
 #'   within subjects only those of consecutive samples are kept; if
-#'   \code{NULL}, all are. (Default: \code{NULL})
+#'   \code{NULL}, all are. The samples before and after one without a state
+#'   are not consecutive. (Default: \code{NULL})
 #'
 #' @param facet.by \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that splits the pairs into panels. Only pairs of
@@ -73,9 +74,10 @@
 #' states, in either order in time; for more, it is the same state or
 #' different states. Pairs of samples of different subjects stay as a
 #' reference. Kiely et al. (2018, doi:10.1080/19490976.2018.1448742, Fig. 2)
-#' compare pairs of samples of a patient in this way, by the inflammation at
-#' both visits. Samples without a state are left out of all pairs, with a
-#' message. Three things limit what the figure shows:
+#' compare pairs of samples of a patient by the inflammation at both visits,
+#' and also tell the two directions of a change apart. Samples without a
+#' state are left out of all pairs, with a message. Three things limit what
+#' the figure shows:
 #' \itemize{
 #'   \item The pairs of one subject are not independent, and a subject with
 #'   many samples gives most of them. Compare the numbers of subjects, not of
@@ -98,7 +100,8 @@
 #' variable. Names that would overlap are left out.
 #'
 #' In both of these plots, a row with fewer than five pairs has a point for
-#' each pair, not a box or violin.
+#' each pair, not a box or violin. The points are half transparent, so that
+#' equal values look darker.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -127,6 +130,22 @@
 #'     ggplot2::labs(x = "Age (years)", y = "Bray-Curtis dissimilarity",
 #'         colour = "Subjects", fill = "Subjects")
 #'
+#' # Do two consecutive samples of a person differ more when the BMI group
+#' # changed in between?
+#' plotIndividuality(tse, dissimilarity = "bray", group = "subject",
+#'     state.col = "bmi_group", time.col = "time", facet.by = "sex") +
+#'     ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Subjects")
+#'
+#' # With three groups, each pair of groups has a row. The few underweight
+#' # samples count as lean.
+#' tse$bmi <- tse$bmi_group
+#' levels(tse$bmi) <- list(lean = c("underweight", "lean"),
+#'     overweight = "overweight",
+#'     obese = c("obese", "severeobese", "morbidobese"))
+#' plotIndividuality(tse, dissimilarity = "bray", group = "subject",
+#'     layout = "violin", state.col = "bmi", time.col = "time") +
+#'     ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Subjects")
+#'
 #' # Do the communities of a person differ more when only one of two
 #' # consecutive samples is from a time with chicken in the diet?
 #' data("Kumaraswamy2024", package = "miaTime")
@@ -137,17 +156,20 @@
 #'     state.col = "chicken", time.col = "timepoint") +
 #'     ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Subjects")
 #'
-#' # By sex
-#' plotIndividuality(tse, dissimilarity = "bray", group = "subject",
-#'     state.col = "chicken", time.col = "timepoint", facet.by = "sex") +
-#'     ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Subjects")
-#'
 #' # Which of 20 women have a stable community?
 #' data("temporalMicrobiome20", package = "miaTime")
 #' tse <- temporalMicrobiome20
 #' # Samples without a profile
 #' empty <- is.na(colSums(SummarizedExperiment::assay(tse, "counts")))
 #' tse <- mia::transformAssay(tse[, !empty], method = "relabundance")
+#' tse <- mia::addDissimilarity(tse, method = "bray",
+#'     assay.type = "relabundance")
+#' plotIndividuality(tse, dissimilarity = "bray", group = "person_id",
+#'     level = "subject") +
+#'     ggplot2::labs(x = "Bray-Curtis dissimilarity", y = "Woman (samples)")
+#'
+#' # One sample a week: women with few pairs have points, not a box
+#' tse <- tse[, tse$day %in% seq(1, 36, by = 7)]
 #' tse <- mia::addDissimilarity(tse, method = "bray",
 #'     assay.type = "relabundance")
 #' plotIndividuality(tse, dissimilarity = "bray", group = "person_id",
@@ -354,7 +376,10 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
         k <- which(upper.tri(diag(nlevels(state)), diag = TRUE),
             arr.ind = TRUE)
         k <- k[order(k[, 1L] != k[, 2L], k[, 1L]), , drop = FALSE]
-        kinds <- paste(levels(state)[k[, 1L]], "-", levels(state)[k[, 2L]])
+        # No sign between the states that could be read as a direction.
+        a <- levels(state)[k[, 1L]]
+        b <- levels(state)[k[, 2L]]
+        kinds <- ifelse(a == b, paste("both", a), paste(a, "and", b))
         kind <- match(paste(pmin(s[, 1L], s[, 2L]), pmax(s[, 1L], s[, 2L])),
             paste(k[, 1L], k[, 2L]))
     } else {
@@ -422,7 +447,8 @@ setMethod("plotIndividuality", signature = c(x = "SummarizedExperiment"),
                 outlier.alpha = 0.4)), list(...)))
     }
     if (any(df$.few)) {
-        p <- p + geom_point(data = df[df$.few, , drop = FALSE])
+        # Pairs with nearly equal values can be told from one pair.
+        p <- p + geom_point(data = df[df$.few, , drop = FALSE], alpha = 0.5)
     }
     if (kinds) {
         p <- p + geom_text(aes(x = -Inf, y = .data$.row,

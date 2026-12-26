@@ -108,8 +108,8 @@ at <- c(7, 0, 1, 3, 100, 120, 200, 205, 300)
 S4Vectors::metadata(states)$d <- dist(setNames(at, colnames(states)))
 row_plot <- function(x = states, ...) plotIndividuality(x, "d", "id", ...)
 values <- function(p, row) sort(p$data$dissimilarity[p$data$.row == row])
-kinds <- c("within, flare - flare", "within, well - well",
-    "within, flare - well", "between")
+kinds <- c("within, both flare", "within, both well",
+    "within, flare and well", "between")
 layer_of <- function(p, geom) {
     is <- vapply(p$layers, function(l) inherits(l$geom, geom), logical(1))
     if (any(is)) layer_data(p, which(is))
@@ -133,7 +133,9 @@ test_that("plotIndividuality splits within pairs by the states", {
     # Boxes from five pairs, points below.
     box <- layer_of(p, "GeomBoxplot")
     expect_equal(sort(box$xmiddle), c(4, median(values(p, "between"))))
-    expect_equal(sort(layer_of(p, "GeomPoint")$x), c(2, 5, 7))
+    points <- layer_of(p, "GeomPoint")
+    expect_equal(sort(points$x), c(2, 5, 7))
+    expect_true(all(points$alpha == 0.5))
     expect_null(p$labels$caption)
     p <- row_plot(state.col = "s", layout = "violin", group.by = "arm")
     expect_identical(rev(levels(p$data$.row))[4:5],
@@ -192,10 +194,10 @@ test_that("plotIndividuality has same and different of many states", {
     states$s <- factor(c("w", "w", "f", "f", "w", "f", "w", "m", "f"),
         levels = c("w", "m", "f", "unused"))
     p <- row_plot(states, state.col = "s")
-    expect_identical(rev(levels(p$data$.row)), c("within, w - w",
-        "within, m - m", "within, f - f", "within, w - m", "within, w - f",
-        "within, m - f", "between"))
-    expect_equal(values(p, "within, w - m"), 5)
+    expect_identical(rev(levels(p$data$.row)), c("within, both w",
+        "within, both m", "within, both f", "within, w and m",
+        "within, w and f", "within, m and f", "between"))
+    expect_equal(values(p, "within, w and m"), 5)
 })
 
 test_that("plotIndividuality counts the state pairs of each panel", {
