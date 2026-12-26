@@ -17,7 +17,8 @@
 #'   \code{colData(x)} that identifies subjects.
 #'
 #' @param features \code{Character vector}. The species to draw, row names
-#'   of \code{x}, one panel each in this order.
+#'   of \code{x}, one panel each in this order. A species without a strain
+#'   call in any subject drawn has no panel, with a message.
 #'
 #' @param strain.type \code{Character scalar}. Specifies the assay with the
 #'   name of the strain of each species in each sample, a character matrix.
@@ -57,12 +58,12 @@
 #' seen in the subject: the first strains of two subjects need not be the
 #' same strain. A subject can have at most 12 strains of a species.
 #'
-#' In the middle of the row, an open circle is a sample with the species but
-#' without a strain name (not typed), and a cross is a sample without the
-#' species (not detected). At low coverage a strain cannot be
-#' typed, so an open circle never means that a strain was lost, and a species
-#' that was not detected may still be there. Where nothing is drawn, there
-#' is no sample.
+#' An open circle is a sample with the species but without a strain name (not
+#' typed), and a cross is a sample without the species (not detected). In
+#' subjects with several strains they are between the lanes, on none of them.
+#' At low coverage a strain cannot be typed, so an open circle never means
+#' that a strain was lost, and a species that was not detected may still be
+#' there. Where nothing is drawn, there is no sample.
 #'
 #' A thick solid line joins the same strain in consecutive samples of a
 #' subject. A thin dashed line joins it to the next sample that shows it
@@ -80,8 +81,9 @@
 #'
 #' With \code{partner.col}, a strain is the partner's when any sample of the
 #' partner has a strain of that name, whatever its time. This does not prove
-#' a transmission or its direction. A partner without a strain call of the
-#' species is \code{"partner not typed"}.
+#' a transmission or its direction. \code{"partner: no strain call"} means
+#' that no sample of the partner has a strain name for the species, whether
+#' it was not typed or not detected.
 #'
 #' The plot does not decide what the same strain is. This is done before, by
 #' clustering all samples together or by sequence typing, and the cut-off
@@ -133,8 +135,8 @@
 #' # detected and a space is a day without a sample
 #' day <- c(1, 3, 7, 14, 30, 60, 90)
 #' longum <- c("AAAAAAA", "-BBB?BB", "CC DDD ", "?EEF-EE", "--GG GG",
-#'     "HIIHJJ ")
-#' coli <- c("KK?LLLL", "MMMMM-M", "NN NNN ", "KKPPPQQ", "?R-R RR",
+#'     "HI?HJJ ")
+#' coli <- c("KK?LLLL", "MMMMM-M", "NN NNN ", "KKP-PQQ", "?R-R RR",
 #'     "ST?T-T ")
 #' code <- rbind("B. longum" = unlist(strsplit(longum, "")),
 #'     "E. coli" = unlist(strsplit(coli, "")))
@@ -239,7 +241,7 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
         })
         .check_strain_calls(marks)
         .plot_strains(marks, .subject_order(df, time.col), time.col,
-            .line_rule(df[[time.col]], max.gap), !is.null(partner), ...) +
+            .line_rule(df, time.col, max.gap), !is.null(partner), ...) +
             labs(x = time.col, y = group)
     }
 )
@@ -291,15 +293,17 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
 
 # The samples df of one species f, sorted by subject and time, without the
 # subjects that have no strain call, with a message. For the calls, .lane
-# numbers the strains of the subject by first appearance and .offset is the
-# height of the lane in the row, as the bands of plotSwimmer(). partner is a
-# list with the strains of the partner of each sample, or NULL; .colour is
-# the lane, or whether the partner has the strain.
+# numbers the strains of the subject by first appearance. .offset is the
+# height in the row, of the lane or, without a call, between the lanes.
+# partner is a list with the strains of the partner of each sample, or NULL;
+# .colour is the lane, or whether the partner has the strain.
 #' @importFrom stats ave
 .strain_lanes <- function(df, f, partner = NULL) {
     call <- !is.na(df$.strain)
     keep <- df$.subject %in% df$.subject[call]
-    if (!all(keep)) {
+    if (!any(call)) {
+        message("No strain of '", f, "' in the subjects drawn: no panel.")
+    } else if (!all(keep)) {
         message("Subjects without a strain of '", f, "', left out of its ",
             "panel: ", length(unique(df$.subject[!keep])), ".")
     }
@@ -311,21 +315,30 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
     }
     lane <- ave(match(df$.strain, unique(df$.strain))[call],
         df$.subject[call], FUN = function(v) match(v, unique(v)))
-    n <- ave(lane, df$.subject[call], FUN = max)
+    df$.lane[call] <- as.integer(lane)
+    n <- ave(ifelse(call, df$.lane, 0L), df$.subject, FUN = max)
     if (any(n > 12L)) {
         i <- which(n > 12L)[1L]
-        stop("'", df$.subject[call][i], "' has ", n[i], " strains of '", f,
+        stop("'", df$.subject[i], "' has ", n[i], " strains of '", f,
             "'; at most 12 can be told apart by colour.", call. = FALSE)
     }
-    df$.lane[call] <- as.integer(lane)
-    df$.offset[call] <- ifelse(n > 1L, 0.3 - 0.6 * (lane - 1) /
-        pmax(n - 1, 1), 0)
+    df$.offset <- .lane_offset(df$.lane, n)
     df$.colour[call] <- if (is.null(partner)) .ordinal(lane) else
         mapply(function(s, own) {
-            if (all(is.na(own))) "partner not typed" else
+            if (all(is.na(own))) "partner: no strain call" else
                 if (s %in% own) "partner's strain" else "other strain"
         }, df$.strain[call], partner[call], USE.NAMES = FALSE)
     df[keep, , drop = FALSE]
+}
+
+# Height in the row of the lanes of a subject with n strains, from 0.3 to
+# -0.3. The lanes leave one line free, after the first half of them, for the
+# samples without a call, whose lane is NA. A single strain and these samples
+# share the middle of the row.
+.lane_offset <- function(lane, n) {
+    half <- ceiling(n / 2)
+    line <- ifelse(is.na(lane), half + 1, lane + (lane > half))
+    ifelse(n > 1, 0.3 - 0.6 * (line - 1) / n, 0)
 }
 
 # 1st, 2nd, 3rd, 4th to 12th.
@@ -358,18 +371,20 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
 }
 
 # The gaps that lines do not cross, for the caption, or NULL.
-.line_rule <- function(time, max.gap) {
+.line_rule <- function(df, time.col, max.gap) {
+    time <- df[[time.col]]
     if (is.factor(time) && (is.null(max.gap) || max.gap < 2)) {
         return("No line crosses a visit without a sample.")
     }
     if (is.null(max.gap)) {
         return(NULL)
     }
-    unit <- if (is.factor(time)) " visits" else
-        if (inherits(time, "Date")) " days" else
-        if (inherits(time, "POSIXct")) " hours"
-    paste0("No line where samples are more than ", format(max.gap), unit,
-        " apart.")
+    # The unit of numbers is not known, so the column is named.
+    apart <- if (is.factor(time)) " visits apart." else
+        if (inherits(time, "Date")) " days apart." else
+        if (inherits(time, "POSIXct")) " hours apart." else
+        paste0(" apart in '", time.col, "'.")
+    paste0("No line where samples are more than ", format(max.gap), apart)
 }
 
 # Lines between the samples of df with the same strain, in the next sample
@@ -442,7 +457,7 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
 
     colours <- if (!partner) .ordinal(seq_len(max(calls$.lane))) else
         c("partner's strain", "other strain",
-            if ("partner not typed" %in% calls$.colour) "partner not typed")
+            intersect("partner: no strain call", calls$.colour))
     # The colour legend has the points only, and all of its levels.
     points <- modifyList(list(size = 2,
         show.legend = c(colour = TRUE, shape = FALSE)), list(...))
@@ -469,7 +484,7 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
             labels = function(b) rows$.subject[match(b, rows$.row)],
             guide = guide_axis(check.overlap = TRUE),
             expand = expansion(add = 0.1)) +
-        .scale_categorical("colour", grey = "partner not typed",
+        .scale_categorical("colour", grey = "partner: no strain call",
             limits = colours, guide = .guide_names(order = 1)) +
         facet_wrap(vars(.data$.panel),
             scales = if (same) "fixed" else "free_y") +
@@ -495,8 +510,8 @@ setMethod("plotStrains", signature = c(x = "SummarizedExperiment"),
     p
 }
 
-# Samples without a strain call, in the middle of the row, and their legend,
-# whose last key is empty (shape 32, a space): no sample.
+# Samples without a strain call, on a line without a strain, and their
+# legend, whose last key is empty (shape 32, a space): no sample.
 #' @importFrom ggplot2 aes .data geom_point labs scale_shape_manual
 .no_strain <- function(others, time.col) {
     shapes <- c("not typed" = 21, "not typed or not detected" = 21,

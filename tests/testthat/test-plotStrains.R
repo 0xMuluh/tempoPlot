@@ -107,11 +107,27 @@ test_that("plotStrains orders lanes and colours by first appearance", {
     assay(x, "strain")[] <- c(A = "z", B = "a")[assay(x, "strain")]
     expect_equal(calls(plot_toy(x)), d)
     expect_equal(lines_of(plot_toy(x)), lines_of(plot_toy()))
-    # Three strains have three lanes, the second in the middle.
+    # Three strains have three lanes, and the third of four lines is free.
     p <- plot_toy(strain_se(c(s1 = "CBAAB")))
-    expect_equal(as.numeric(calls(p)$y), c(1.3, 1, 0.7, 0.7, 1))
+    expect_equal(as.numeric(calls(p)$y), c(1.3, 1.1, 0.7, 0.7, 1.1))
     expect_identical(p$scales$get_scales("colour")$get_limits(),
         c("1st", "2nd", "3rd"))
+})
+
+test_that("plotStrains draws samples without a call on no strain's lane", {
+    p <- plot_toy(strain_se(c(s1 = "ABC?C")))
+    expect_equal(as.numeric(calls(p)$y), c(1.3, 1.1, 0.7, 0.7))
+    expect_equal(as.numeric(others(p)$x), 4)
+    expect_equal(as.numeric(others(p)$y), 0.9)
+    p <- plot_toy(strain_se(c(s1 = "ABCD-")))
+    expect_equal(as.numeric(calls(p)$y), c(1.3, 1.15, 0.85, 0.7))
+    expect_equal(as.numeric(others(p)$y), 1)
+    # The lanes and the free line are evenly spaced over the row.
+    for (n in 2:12) {
+        y <- .lane_offset(c(seq_len(n), NA), n)
+        expect_equal(sort(y), seq(-0.3, 0.3, length.out = n + 1))
+        expect_false(is.unsorted(-y[seq_len(n)]))
+    }
 })
 
 test_that("plotStrains colours strains by the partner", {
@@ -128,14 +144,14 @@ test_that("plotStrains colours strains by the partner", {
     expect_identical(calls(p)$colour, .okabe_ito[c(1, 1, 2, 1)])
 
     # The lanes stay those of the order of appearance. Partners need no time,
-    # and one without a call is not typed.
-    x <- strain_se(c(a = "AB", b = "CC", m = "BB", n = "??"))
+    # and one without a call, not typed or not detected, has its own colour.
+    x <- strain_se(c(a = "AB", b = "CC", m = "BB", n = "?-"))
     x$t[x$id %in% c("m", "n")] <- NA
     x$partner <- c(a = "m", b = "n")[x$id]
     p <- plot_toy(x, "t", partner.col = "partner")
     d <- p$data[order(p$data$id, p$data$t), ]
     expect_identical(d$.colour, c("other strain", "partner's strain",
-        "partner not typed", "partner not typed"))
+        "partner: no strain call", "partner: no strain call"))
     expect_equal(d$.offset, c(0.3, -0.3, 0, 0))
     grey <- calls(p)$colour[calls(p)$y == 1]
     expect_identical(unique(grey), .na_colour)
@@ -170,7 +186,7 @@ test_that("plotStrains breaks lines at gaps in numbers, dates and hours", {
     expect_equal(lines_of(plot_toy(x, "t"))$x, c(0, 1, 5))
     p <- plot_toy(x, "t", max.gap = 3)
     expect_equal(lines_of(p)$x, c(0, 5))
-    expect_match(p$labels$caption, "more than 3 apart")
+    expect_match(p$labels$caption, "more than 3 apart in 't'\\.")
     x$date <- as.Date("2024-02-27") + x$t
     p <- plot_toy(x, "date", max.gap = 3)
     expect_equal(lines_of(p)$x, as.numeric(x$date[c(1, 3)]))
@@ -201,6 +217,14 @@ test_that("plotStrains has one panel per species with its own subjects", {
         "Subjects without a strain of 'two', left out of its panel: 1.")
     expect_identical(titles(p)[2L], "two\n0 strain changes in 1 subject")
     expect_true(p$facet$params$free$y)
+    # Rows 2 and 1 in the first panel, 3 in the second; one line, between
+    # the two rows of the first.
+    rows <- unique(p$data[c("id", ".row")])
+    expect_identical(as.character(rows$id), c("a", "b", "a"))
+    expect_equal(rows$.row, c(2, 1, 3))
+    d <- layer_data(p, layers_of(p, "GeomHline"))
+    expect_equal(d$yintercept, 1.5)
+    expect_equal(as.integer(d$PANEL), 1L)
     labels <- lapply(ggplot_build(p)$layout$panel_params, function(v) {
         lab <- v$y$get_labels()
         sort(lab[!is.na(lab)])
@@ -210,6 +234,23 @@ test_that("plotStrains has one panel per species with its own subjects", {
     expect_length(layers_of(p, "GeomPoint"), 1L)
     expect_null(p$scales$get_scales("shape"))
     expect_match(p$labels$caption, "Blank: no sample")
+})
+
+test_that("plotStrains has no panel for a species without a strain call", {
+    x <- strain_se(c(a = "AB", b = "CC"), c(a = "??", b = "?-"),
+        species = c("one", "two"))
+    text <- capture_messages(p <- plot_toy(x, features = c("two", "one")))
+    expect_identical(text,
+        "No strain of 'two' in the subjects drawn: no panel.\n")
+    expect_identical(titles(p), "one\n1 strain change in 2 subjects")
+})
+
+test_that("plotStrains draws a single visit without lines", {
+    x <- strain_se(c(a = "A", b = "A", c = "A"))
+    expect_warning(p <- plot_toy(x), "3 subjects with a single sample")
+    expect_equal(sort(as.numeric(calls(p)$y)), 1:3)
+    expect_length(layers_of(p, "GeomSegment"), 0L)
+    expect_identical(titles(p), "sp\n0 strain changes in 3 subjects")
 })
 
 test_that("plotStrains draws one subject and keeps the level order", {
@@ -250,6 +291,10 @@ test_that("plotStrains checks its input", {
     expect_error(plot_toy(assay.type = "strain"), "must be numeric")
     expect_error(plot_toy(partner.col = "none"), "'partner.col'")
     expect_error(plot_toy(max.gap = 0), "'max.gap'")
+    x <- toy
+    x$t[2L] <- 1L
+    expect_error(plot_toy(x, "t"),
+        "duplicated subject-time pairs; 1 found, the first for 's1' at 1")
     x <- toy
     assay(x, "counts")[1L, 1L] <- -1
     expect_error(plot_toy(x), "non-negative")
