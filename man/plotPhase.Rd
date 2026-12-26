@@ -184,9 +184,9 @@ plotPhase(res, peak = "peak_time", period = 24, p.col = "q",
         title = "Invented results, not data")
 
 # Invented results of two groups of mice, with one row per taxon and group
-groups <- rbind(cbind(res, feeding = "at any time"),
-    cbind(res, feeding = "at night only"))
-second <- groups$feeding == "at night only"
+groups <- rbind(cbind(res, feeding = "fed at any time"),
+    cbind(res, feeding = "fed at night only"))
+second <- groups$feeding == "fed at night only"
 groups$peak_time[second] <- (15 + rnorm(140, sd = 2)) \%\% 24
 groups$q[second] <- 10^(-3 * runif(140))
 plotPhase(groups, peak = "peak_time", period = 24, p.col = "q",

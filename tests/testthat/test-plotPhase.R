@@ -275,9 +275,9 @@ test_that("plotPhase draws one feature", {
 })
 
 test_that("plotPhase has rings at squares of whole numbers", {
-    expect_equal(.square_breaks(c(0, 1.08^2)), c(0, 1))
-    expect_equal(.square_breaks(c(0, 9)), c(0, 1, 4, 9))
-    expect_equal(.square_breaks(c(0, 36)), c(0, 4, 16, 36))
+    expect_equal(.square_breaks(c(0, 1.08^2)), 1)
+    expect_equal(.square_breaks(c(0, 9)), c(1, 4, 9))
+    expect_equal(.square_breaks(c(0, 36)), c(4, 16, 36))
 })
 
 test_that("plotPhase reads rowData and a MultiAssayExperiment", {

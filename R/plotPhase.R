@@ -527,7 +527,7 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
         .theme_tempoPlot() +
         # A round panel leaves room at its side, but not below.
         theme(axis.ticks.theta = element_blank(),
-            axis.ticks.length.theta = unit(4 * size, "pt"),
+            axis.ticks.length.theta = unit(2.5 * size, "pt"),
             legend.position = if (is.null(facet.by)) "right" else "bottom",
             plot.caption = element_text(hjust = 0),
             plot.caption.position = "plot")
@@ -541,9 +541,10 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
 }
 
 # Squares of whole numbers, which are evenly spaced on a square-root scale,
-# such as 0, 1, 4 and 9 or 0, 4, 16 and 36.
+# such as 1, 4 and 9 or 4, 16 and 36. The centre needs no 0, which would
+# stand beside the time on the left of a small panel.
 .square_breaks <- function(limits) {
     to <- floor(round(sqrt(max(limits)), 6))
     at <- unique(round(pretty(c(0, to), 3)))
-    at[at <= to]^2
+    at[at > 0 & at <= to]^2
 }
