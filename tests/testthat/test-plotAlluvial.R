@@ -169,6 +169,12 @@ test_that("plotAlluvial checks a table", {
     expect_error(plotAlluvial(changes, "change", "none"), "'time.col'")
     expect_error(plotAlluvial(changes, "change", "t", feature.col = "genus"),
         "'feature.col' must be one column name of 'x'")
+    # The argument of the other method is not passed on, also if 'x' has a
+    # column "feature".
+    expect_error(plotAlluvial(changes, "change", "t", group = "feature"),
+        "'group' is for a SummarizedExperiment; in a table, 'feature.col'")
+    expect_error(plotAlluvial(DataFrame(changes), "change", "t",
+        group = "feature"), "'group' is for a SummarizedExperiment")
     expect_error(plotAlluvial(changes, "change", "t", min.flow = 0),
         "'min.flow'")
     expect_error(plotAlluvial(rbind(changes, changes[2, ]), "change", "t"),

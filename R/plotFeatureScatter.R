@@ -367,10 +367,15 @@ setMethod("plotFeatureScatter", signature = c(x = "SummarizedExperiment"),
 # round.
 #' @importFrom SummarizedExperiment rowData
 .check_variances <- function(x, x.stat, y.stat) {
-    if (any(c(x.stat, y.stat) %in% .computed_stats) || x.stat == y.stat) {
+    if (any(c(x.stat, y.stat) %in% .computed_stats)) {
         stop("'icc' needs two columns of rowData(x): 'x.stat' the variance ",
             "between subjects and 'y.stat' the variance within subjects. ",
             "The statistics computed from the assay are no such variances.",
+            call. = FALSE)
+    }
+    if (x.stat == y.stat) {
+        stop("With 'icc', 'x.stat' and 'y.stat' must be two different ",
+            "columns, the variances between and within subjects.",
             call. = FALSE)
     }
     for (arg in c("x.stat", "y.stat")) {

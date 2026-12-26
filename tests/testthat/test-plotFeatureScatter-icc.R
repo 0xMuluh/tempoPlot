@@ -140,7 +140,7 @@ test_that("icc needs two variances", {
     expect_error(scatter(icc = 0.5, y.stat = "variance"),
         "'icc' needs two columns of rowData")
     expect_error(scatter(icc = 0.5, y.stat = "between"),
-        "'icc' needs two columns of rowData")
+        "'x.stat' and 'y.stat' must be two different columns")
     expect_error(scatter(icc = 0.5, x.stat = "negative"),
         "'x.stat' must be a variance, but 'negative' has negative values")
     expect_warning(scatter(icc = 0.5, x.stat = "within",

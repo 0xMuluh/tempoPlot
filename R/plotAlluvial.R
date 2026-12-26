@@ -57,7 +57,8 @@
 #' class, at a time point is \code{"missing"} there. A table of significant
 #' results only therefore shows the others as missing: give them a class of
 #' their own, such as \code{"unchanged"}. Rows can also be another unit, such
-#' as genes; then change the axis title with \code{labs(y = )}.
+#' as genes; then change the axis title with \code{labs(y = )}. Messages
+#' always say "features".
 #'
 #' The classes are drawn as they are given, and nothing is tested. Features
 #' near a threshold change class by chance, so moves between classes also
@@ -177,6 +178,12 @@ setMethod("plotAlluvial", signature = c(x = "data.frame"),
         missing <- match.arg(missing)
         if (!requireNamespace("ggalluvial", quietly = TRUE)) {
             stop("plotAlluvial() requires the ggalluvial package.",
+                call. = FALSE)
+        }
+        # Else it would go to the geom, and another column could be counted.
+        if ("group" %in% ...names()) {
+            stop("'group' is for a SummarizedExperiment; in a table, ",
+                "'feature.col' names the column of features.",
                 call. = FALSE)
         }
         .check_table_columns(x, state.col = state.col, time.col = time.col,
