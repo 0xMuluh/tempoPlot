@@ -61,6 +61,10 @@ reference:
   - plotPartner
   - plotOrigin
 
+- title: "Does a subject keep the strain of a species?"
+  contents:
+  - plotStrains
+
 - title: "Which features or subjects stand out?"
   contents:
   - plotStats

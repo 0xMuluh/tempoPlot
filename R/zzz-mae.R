@@ -314,3 +314,9 @@ setMethod("plotOrigin", signature = c(x = "MultiAssayExperiment"),
 #' @export
 setMethod("plotNoise", signature = c(x = "MultiAssayExperiment"),
     .mae_method(plotNoise))
+
+#' @rdname plotStrains
+#' @template mae-experiment
+#' @export
+setMethod("plotStrains", signature = c(x = "MultiAssayExperiment"),
+    .mae_method(plotStrains))
