@@ -7,6 +7,7 @@ export(plotComposition)
 export(plotDOC)
 export(plotDirection)
 export(plotExposure)
+export(plotFate)
 export(plotFeatureScatter)
 export(plotFingerprint)
 export(plotGaps)
@@ -50,6 +51,7 @@ exportMethods(plotComposition)
 exportMethods(plotDOC)
 exportMethods(plotDirection)
 exportMethods(plotExposure)
+exportMethods(plotFate)
 exportMethods(plotFeatureScatter)
 exportMethods(plotFingerprint)
 exportMethods(plotGaps)
@@ -87,6 +89,7 @@ exportMethods(plotTrend)
 exportMethods(plotTurnover)
 exportMethods(plotVolcano)
 importClassesFrom(MultiAssayExperiment,MultiAssayExperiment)
+importClassesFrom(S4Vectors,DataFrame)
 importFrom(MultiAssayExperiment,
   experiments,
   sampleMap
@@ -141,6 +144,7 @@ importFrom(ggplot2,
   geom_boxplot,
   geom_col,
   geom_density,
+  geom_errorbar,
   geom_histogram,
   geom_hline,
   geom_line,

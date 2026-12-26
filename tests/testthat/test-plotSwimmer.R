@@ -314,6 +314,8 @@ test_that("every plot has a white panel", {
         plotDirection = function() plotDirection(x, "day", "id", "PC"),
         plotExposure = function() plotExposure(x, "day", "id",
             data.frame(id = "s1", start = 2, end = 5), min.n = 1),
+        plotFate = function() plotFate(data.frame(FeatureID = "f1",
+            fate = "kept")),
         plotFeatureScatter = function() plotFeatureScatter(x, "mean",
             "variance"),
         plotFingerprint = function() plotFingerprint(x, "d", "visit", "id",
