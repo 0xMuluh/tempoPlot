@@ -56,7 +56,7 @@ test_that("plotStrains draws calls, samples without a call and no sample", {
     o <- others(p)
     expect_equal(as.numeric(o$x), c(4, 2))
     expect_equal(as.numeric(o$y), c(3, 2))
-    expect_equal(o$shape, c(21, 124))
+    expect_equal(o$shape, c(21, 4))
     # Nothing at visit 2 of s3, in row 1.
     expect_equal(as.numeric(d$x[d$y == 1]), c(1, 3))
     # The key has an empty mark for no sample.
@@ -65,7 +65,7 @@ test_that("plotStrains draws calls, samples without a call and no sample", {
         c("not typed", "not detected", "blank: no sample"))
     expect_equal(scale$map("blank: no sample"), 32, ignore_attr = TRUE)
     key <- get_guide_data(p, "shape")
-    expect_equal(key$shape, c(21, 124, 32), ignore_attr = TRUE)
+    expect_equal(key$shape, c(21, 4, 32), ignore_attr = TRUE)
 })
 
 test_that("plotStrains joins the same strain, dashed when interrupted", {
@@ -237,7 +237,7 @@ test_that("plotStrains takes empty names as no call and uses detection", {
     expect_message(p <- plot_toy(detection = 10),
         "not above 'detection', drawn as strains: 8.")
     expect_equal(nrow(calls(p)), 8L)
-    expect_equal(others(p)$shape, c(124, 124))
+    expect_equal(others(p)$shape, c(4, 4))
 })
 
 test_that("plotStrains checks its input", {
