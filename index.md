@@ -78,8 +78,10 @@ follows a full analysis of a human cohort and of the bioreactors.
 |  | [`plotSurvival()`](https://0xmuluh.github.io/tempoPlot/reference/plotSurvival.md) |
 |  | [`plotLandscape()`](https://0xmuluh.github.io/tempoPlot/reference/plotLandscape.md) |
 |  | [`plotSpectrum()`](https://0xmuluh.github.io/tempoPlot/reference/plotSpectrum.md) |
+|  | [`plotPhase()`](https://0xmuluh.github.io/tempoPlot/reference/plotPhase.md) |
 |  | [`plotNoise()`](https://0xmuluh.github.io/tempoPlot/reference/plotNoise.md) |
 |  | [`plotLagHeatmap()`](https://0xmuluh.github.io/tempoPlot/reference/plotLagHeatmap.md) |
+| Which features were kept, lost or gained after a perturbation? | [`plotFate()`](https://0xmuluh.github.io/tempoPlot/reference/plotFate.md) |
 | What does a subject share with its partner? | [`plotPartner()`](https://0xmuluh.github.io/tempoPlot/reference/plotPartner.md) |
 |  | [`plotOrigin()`](https://0xmuluh.github.io/tempoPlot/reference/plotOrigin.md) |
 | Does a subject keep the strain of a species? | [`plotStrains()`](https://0xmuluh.github.io/tempoPlot/reference/plotStrains.md) |

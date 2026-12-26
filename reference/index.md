@@ -78,10 +78,17 @@
   : Plot the density landscape of a variable
 - [`plotSpectrum()`](https://0xmuluh.github.io/tempoPlot/reference/plotSpectrum.md)
   : Plot the power spectrum of a series
+- [`plotPhase()`](https://0xmuluh.github.io/tempoPlot/reference/plotPhase.md)
+  : Plot at what time of a cycle features peak
 - [`plotNoise()`](https://0xmuluh.github.io/tempoPlot/reference/plotNoise.md)
   : Plot the noise colour of features per subject
 - [`plotLagHeatmap()`](https://0xmuluh.github.io/tempoPlot/reference/plotLagHeatmap.md)
   : Plot lagged correlations of features with a target
+
+## Which features were kept, lost or gained after a perturbation?
+
+- [`plotFate()`](https://0xmuluh.github.io/tempoPlot/reference/plotFate.md)
+  : Plot which features each subject kept, regained, lost and gained
 
 ## What does a subject share with its partner?
 
