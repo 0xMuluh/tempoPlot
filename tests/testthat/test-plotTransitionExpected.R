@@ -147,8 +147,9 @@ test_that("ratios that cannot differ from 1 give a warning", {
     # In y, all transitions end in A.
     expect_warning(expected(both, facet.by = "arm"),
         "where 'arm' is y; the ratios there are 1")
-    # Without enough samples there is nothing to count.
-    expect_error(expected(from[, 1L]), "consecutive")
+    # Without states there is nothing to count.
+    from$state <- factor(NA, levels = c("A", "B"))
+    expect_error(expected(from), "consecutive")
 })
 
 test_that("transitions across gaps are left out of the totals", {
