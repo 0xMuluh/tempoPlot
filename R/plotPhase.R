@@ -7,8 +7,9 @@
 #'
 #' @param x a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 #'   object, with the results of a rhythm analysis in \code{rowData(x)}, or a
-#'   \code{data.frame} of results from any tool, with one row per feature or,
-#'   with \code{facet.by}, per feature and group.
+#'   \code{data.frame} or \code{\link[S4Vectors:DataFrame-class]{DataFrame}}
+#'   of results from any tool, with one row per feature or, with
+#'   \code{facet.by}, per feature and group.
 #'
 #' @param peak \code{Character scalar}. Specifies the column holding the peak
 #'   time of each feature: numbers from 0 to \code{period}, counted from the
@@ -43,7 +44,8 @@
 #'
 #' @param bins \code{Integer scalar}. Number of sectors of equal width. The
 #'   first is centred on time 0 or, with \code{sampled}, on the first sampled
-#'   time of the cycle. Not used with \code{strength}. (Default: \code{12})
+#'   time of the cycle. A peak time on the edge of two sectors counts in the
+#'   later one. Not used with \code{strength}. (Default: \code{12})
 #'
 #' @param night \code{Numeric vector} of length 2. The start and the end of
 #'   darkness, from 0 to \code{period}, drawn in grey. A night from 18 to 6
@@ -60,16 +62,17 @@
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_tile]{geom_rect}}, or with \code{strength} to
-#'   \code{\link[ggplot2:geom_point]{geom_point}}. Both take the main colour
-#'   as \code{fill} and the outline as \code{colour}.
+#'   \code{\link[ggplot2:geom_point]{geom_point}}. In both, \code{fill} is
+#'   the main colour and \code{color} the outline; \code{colour} would be
+#'   read as \code{colour.by}.
 #'
 #' @details
 #' Time runs clockwise, with 0 at the top. The radius of the sectors is on a
 #' square-root scale, so that the area follows the number of features, also
 #' for each colour within a sector. The outer colours of a sector therefore
 #' look thinner than an inner one of the same number: compare areas, not
-#' widths. The distance of points from the centre is on a linear scale from
-#' 0. All panels have the same scale.
+#' widths. The distance of points from the centre is on a linear scale. The
+#' centre is 0 in both, without a label. All panels have the same scale.
 #'
 #' A fit gives every feature a peak time, also those without a rhythm. So
 #' only features with \code{p.col} below \code{threshold} are drawn, and the
@@ -168,9 +171,11 @@
 #' groups$peak_time[second] <- (15 + rnorm(140, sd = 2)) %% 24
 #' groups$q[second] <- 10^(-3 * runif(140))
 #' plotPhase(groups, peak = "peak_time", period = 24, p.col = "q",
-#'     facet.by = "feeding", night = c(12, 24), feature.col = "taxon") +
+#'     colour.by = "phylum", facet.by = "feeding", bins = 6,
+#'     night = c(12, 24), sampled = seq(0, 20, by = 4),
+#'     feature.col = "taxon") +
 #'     ggplot2::labs(x = "Peak time (h after lights on)", y = "Taxa",
-#'         title = "Invented results, not data")
+#'         fill = "Phylum", title = "Invented results, not data")
 #'
 #' # Results in rowData: invented months of the peak in the year, counted
 #' # from 1 January, of 60 marine taxa
@@ -194,7 +199,7 @@ setMethod("plotPhase", signature = c(x = "SummarizedExperiment"),
         .require_column(x, peak, where = "rowData")
         .check_column(x, p.col, where = "rowData")
         .check_column(x, strength, where = "rowData")
-        .check_column(x, colour.by, where = "rowData")
+        .check_phase_colour(colour.by, names(rowData(x)), "rowData(x)")
         .check_column(x, facet.by, where = "rowData")
         .check_column(x, feature.col, where = "rowData")
         cols <- unique(c(peak, p.col, strength, colour.by, facet.by,
@@ -215,8 +220,8 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
             night = NULL, sampled = NULL, feature.col = NULL, ...) {
         .check_table_columns(x, peak = peak, null = FALSE)
         .check_table_columns(x, p.col = p.col, strength = strength,
-            colour.by = colour.by, facet.by = facet.by,
-            feature.col = feature.col)
+            facet.by = facet.by, feature.col = feature.col)
+        .check_phase_colour(colour.by, names(x), "'x'")
         if (nrow(x) == 0L) {
             stop("'x' has no features.", call. = FALSE)
         }
@@ -270,6 +275,27 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
                 caption = paste(caption[nzchar(caption)], collapse = "\n"))
     }
 )
+
+#' @rdname plotPhase
+#' @importClassesFrom S4Vectors DataFrame
+#' @importFrom methods setMethod
+#' @export
+setMethod("plotPhase", signature = c(x = "DataFrame"),
+    function(x, ...) {
+        plotPhase(as.data.frame(x, optional = TRUE), ...)
+    }
+)
+
+# Error unless colour.by is NULL or one of the columns cols of where. R also
+# reads an argument colour as colour.by, so the hint names the others.
+.check_phase_colour <- function(colour.by, cols, where) {
+    if (!is.null(colour.by) &&
+            !(.is_one_name(colour.by) && colour.by %in% cols)) {
+        stop("'colour.by' must be NULL or one column name of ", where,
+            "; for one fixed colour use fill = \"...\", and for the outline ",
+            "color = \"...\".", call. = FALSE)
+    }
+}
 
 # Errors for columns of the table x whose values plotPhase() cannot draw.
 .check_phase_columns <- function(x, peak, p.col, strength, colour.by) {
@@ -517,7 +543,7 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
         (if (sectors) scale_y_sqrt(limits = c(0, rim^2), expand = c(0, 0),
             breaks = .square_breaks, guide = guide) else
             scale_y_continuous(limits = c(0, rim), expand = c(0, 0),
-                guide = guide)) +
+                breaks = .breaks_above_0, guide = guide)) +
         # Clockwise, with time 0 at the top.
         coord_radial(start = 2 * pi * from / period, expand = FALSE) +
         (if (is.null(colour.by)) NULL else if (is.factor(df$.colour))
@@ -541,10 +567,17 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
 }
 
 # Squares of whole numbers, which are evenly spaced on a square-root scale,
-# such as 1, 4 and 9 or 4, 16 and 36. The centre needs no 0, which would
-# stand beside the time on the left of a small panel.
+# such as 1, 4 and 9 or 4, 16 and 36. The centre has no 0, as in
+# .breaks_above_0().
 .square_breaks <- function(limits) {
     to <- floor(round(sqrt(max(limits)), 6))
     at <- unique(round(pretty(c(0, to), 3)))
     at[at > 0 & at <= to]^2
+}
+
+# Breaks of a linear radius. The centre needs no 0, which would stand beside
+# the time on the left of a small panel.
+.breaks_above_0 <- function(limits) {
+    at <- pretty(c(0, max(limits)))
+    at[at > 0 & at <= max(limits)]
 }

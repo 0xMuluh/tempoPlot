@@ -107,6 +107,8 @@ test_that("plotPhase draws points at the distance of 'strength'", {
     expect_equal(r[1L], 0)
     expect_equal(r[3L], 2 * r[2L])
     expect_identical(p$labels$y, "size")
+    # The rim is at 1.08 * 5. As for sectors, the centre has no label.
+    expect_equal(b$layout$panel_params[[1L]]$r$get_breaks(), 1:5)
     expect_no_warning(draw(p))
 
     # A strength of 0 for all features.
@@ -175,6 +177,10 @@ test_that("plotPhase counts a time between two sectors in the later one", {
     p <- plot_all(x, period = 1, bins = 10)
     expect_equal(p$data$.xmin, c(-0.05, 0.05, 0.15, 0.25))
     expect_equal(p$data$.n, c(1, 1, 1, 1))
+    # With 12 sectors of 2 h, 1 is in the one at 2, and 23 in the one at 0.
+    p <- plot_all(data.frame(peak = c(1, 23)))
+    expect_equal(p$data$.xmin, c(-1, 1))
+    expect_equal(p$data$.n, c(1, 1))
 })
 
 test_that("plotPhase wraps peak times outside the cycle", {
@@ -264,6 +270,13 @@ test_that("plotPhase passes on ...", {
     d <- features(plot_all(strength = "size", size = 5))
     expect_identical(unique(d$size), 5)
     expect_identical(unique(d$colour), "white")
+    # R reads 'colour' as 'colour.by'; the error names the other arguments.
+    expect_error(plot_all(colour = "black"),
+        "'colour.by' .* of 'x'; .* fill = .* outline color = ")
+    se <- SummarizedExperiment(list(counts = matrix(1, 6, 2)),
+        rowData = DataFrame(toy))
+    expect_error(plot_all(se, colour = "black"),
+        "'colour.by' .* of rowData\\(x\\); .* fill = .* outline color = ")
 })
 
 test_that("plotPhase draws one feature", {
@@ -278,6 +291,19 @@ test_that("plotPhase has rings at squares of whole numbers", {
     expect_equal(.square_breaks(c(0, 1.08^2)), 1)
     expect_equal(.square_breaks(c(0, 9)), c(1, 4, 9))
     expect_equal(.square_breaks(c(0, 36)), c(4, 16, 36))
+})
+
+test_that("plotPhase takes a DataFrame as a data.frame", {
+    # A column name that is not a valid name in R is kept.
+    names(toy)[names(toy) == "p"] <- "adj. p"
+    p <- plotPhase(DataFrame(toy, check.names = FALSE), "peak", 24, "adj. p",
+        colour.by = "phylum", bins = 4)
+    expect_equal(p$data, plotPhase(toy, "peak", 24, "adj. p",
+        colour.by = "phylum", bins = 4)$data)
+    # A, A in the sector at 0, A and B in the one at 6, B in the one at 12.
+    expect_equal(p$data$.n[order(p$data$.xmin, p$data$.from)], c(2, 1, 1, 1))
+    expect_identical(p$labels$caption,
+        "5 of 6 tested features with adj. p < 0.05")
 })
 
 test_that("plotPhase reads rowData and a MultiAssayExperiment", {
