@@ -80,6 +80,12 @@ setMethod("plotDOC", signature = c(x = "MultiAssayExperiment"),
 setMethod("plotDirection", signature = c(x = "MultiAssayExperiment"),
     .mae_method(plotDirection))
 
+#' @rdname plotExposure
+#' @template mae-experiment
+#' @export
+setMethod("plotExposure", signature = c(x = "MultiAssayExperiment"),
+    .mae_method(plotExposure))
+
 #' @rdname plotFeatureScatter
 #' @template mae-experiment
 #' @export

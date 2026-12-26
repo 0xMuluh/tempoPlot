@@ -318,49 +318,73 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
         if (whole) scale_x_continuous(breaks = .whole_breaks)
 }
 
-# The numbers at risk as a second panel, so that the plot stays one ggplot
-# with one time axis: a row of numbers per curve at the breaks of the axis,
-# named on the y axis, below a heading if there are groups.
-#' @importFrom ggplot2 aes .data geom_rect geom_text facet_grid vars theme
-#'   element_blank unit scale_x_continuous scale_y_continuous
+# The numbers at risk as a second panel: a row of numbers per curve at the
+# breaks of the time axis, below a heading if there are groups.
+#' @importFrom ggplot2 facet_grid vars theme element_blank
+#'   scale_x_continuous
 .risk_table <- function(df, by, whole) {
     limits <- c(0, max(df$.time))
     x <- if (whole) .whole_breaks(limits) else pretty(limits)
     x <- x[x >= 0 & x <= limits[2L]]
     curves <- split(df, df$.by, drop = TRUE)
-    row <- seq_along(curves) + by
-    n <- max(row)
     risk <- data.frame(.part = "risk",
         .by = factor(rep(names(curves), each = length(x)),
             levels = levels(df$.by)),
         .x = rep(x, times = length(curves)),
-        .y = -rep(row, each = length(x)),
         .n = unlist(lapply(curves, .at_risk, x), use.names = FALSE))
-    row.label <- if (by) names(curves) else "at risk"
+    list(
+        .number_table(risk, by, if (by) names(curves) else "at risk",
+            heading = if (by) "number at risk"),
+        scale_x_continuous(breaks = x),
+        facet_grid(rows = vars(.data$.part), scales = "free_y"),
+        theme(strip.text.y = element_blank(),
+            strip.background = element_blank()))
+}
+
+# A table of numbers as the last panel of a plot of shares, so that the plot
+# stays one ggplot with one time axis; also used by plotExposure(). numbers
+# has a row per number .n at the time .x of the curve .by, in the panel
+# .part. Each curve is one row of the table, coloured with by, and row.names,
+# if any, are written on the y axis. The other panels show the shares from 0
+# to top, with breaks at at. Facets and the time axis are left to the caller.
+#' @importFrom ggplot2 aes .data geom_rect geom_text scale_y_continuous theme
+#'   unit
+.number_table <- function(numbers, by, row.names, heading = NULL, top = 1,
+        at = seq(0, 1, 0.25), label = function(b) format(b, trim = TRUE),
+        panels = 1L, check.overlap = FALSE) {
+    curve <- as.character(numbers$.by)
+    row <- seq_along(unique(curve)) + !is.null(heading)
+    n <- max(row)
+    numbers$.y <- -row[match(curve, unique(curve))]
+    # Both ends of the panel, in the class of the times; the axis of visits
+    # has no infinite positions and ends 0.6 from the first and last.
+    ends <- if (is.factor(numbers$.x)) c(0.4, nlevels(numbers$.x) + 0.6) else
+        .time_restore(c(-Inf, Inf), numbers$.x)
+    part <- numbers[1L, ".part", drop = FALSE]
     size <- .base_size()
     list(
         # Covers the grid lines behind the numbers.
-        geom_rect(aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf),
-            data = data.frame(.part = "risk"), inherit.aes = FALSE,
-            fill = "white"),
+        geom_rect(aes(xmin = ends[1L], xmax = ends[2L], ymin = -Inf,
+            ymax = Inf), data = part, inherit.aes = FALSE, fill = "white"),
         geom_text(aes(x = .data$.x, y = .data$.y, label = .data$.n,
-            colour = if (by) .data$.by), data = risk, inherit.aes = FALSE,
-            size = .text_size(), show.legend = FALSE),
-        if (by) geom_text(aes(x = -Inf, y = -1, label = "number at risk"),
-            data = data.frame(.part = "risk"), inherit.aes = FALSE,
+            colour = if (by) .data$.by), data = numbers,
+            inherit.aes = FALSE, size = .text_size(), show.legend = FALSE,
+            check_overlap = check.overlap),
+        if (!is.null(heading)) geom_text(aes(x = ends[1L], y = -1,
+            label = heading), data = part, inherit.aes = FALSE,
             hjust = -0.05, size = .text_size(), colour = "grey30"),
-        scale_x_continuous(breaks = x),
+        # Limits are widened before breaks are asked for, so those of the
+        # shares are a little below zero; the rows start at -1.
         scale_y_continuous(
-            limits = function(l) if (max(l) > 0) c(0, 1) else
+            limits = function(l) if (min(l) > -0.5) c(0, top) else
                 c(-n - 0.5, -0.5),
-            breaks = function(l) if (max(l) > 0) seq(0, 1, 0.25) else -row,
+            breaks = function(l) if (min(l) > -0.5) at else
+                if (is.null(row.names)) numeric() else -row,
             labels = function(b) ifelse(b %in% -row,
-                row.label[match(b, -row)], format(b, trim = TRUE))),
-        facet_grid(rows = vars(.data$.part), scales = "free_y"),
-        theme(strip.text.y = element_blank(),
-            strip.background = element_blank(),
-            panel.spacing.y = unit(0.4 * size, "pt"),
-            panel.heights = unit(c(1, 1.4 * size * n), c("null", "pt"))))
+                row.names[match(b, -row)], label(b))),
+        theme(panel.spacing.y = unit(0.4 * size, "pt"),
+            panel.heights = unit(c(rep(1, panels), 1.4 * size * n),
+                rep(c("null", "pt"), c(panels, 1L)))))
 }
 
 # Number at risk at the times t from the rows of one curve of

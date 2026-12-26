@@ -1,3 +1,8 @@
+Changes in version 0.99.91 (2026-12-26)
++ new function plotExposure: the share of the subjects under observation who
+  are on each drug or diet over time, from a table of courses, with the
+  number under observation below the curves
+
 Changes in version 0.99.90 (2026-12-26)
 + plotStates changed: with uneven numeric times or dates, ticks mark the
   sampled times, the numbers of subjects are at these times, and the first

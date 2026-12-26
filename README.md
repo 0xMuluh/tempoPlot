@@ -58,6 +58,7 @@ human cohort and of the bioreactors.
 | When were samples taken? | `plotSwimmer()` |
 | | `plotGaps()` |
 | | `plotCalendar()` |
+| How many subjects were exposed to a drug or diet? | `plotExposure()` |
 | What happened to one subject? | `plotTimeline()` |
 | How does a value change over time? | `plotTrend()` |
 | | `plotTimeEffect()` |
