@@ -60,7 +60,7 @@
 ## Are there states and rhythms?
 
 - [`plotTransitionMatrix()`](https://0xmuluh.github.io/tempoPlot/reference/plotTransitionMatrix.md)
-  : Plot transitions between states
+  : Plot transitions between states, pooled or visit by visit
 - [`plotAlluvial()`](https://0xmuluh.github.io/tempoPlot/reference/plotAlluvial.md)
   : Plot flows of subjects between states over time
 - [`plotStates()`](https://0xmuluh.github.io/tempoPlot/reference/plotStates.md)

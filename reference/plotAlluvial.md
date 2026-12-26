@@ -81,6 +81,11 @@ Requires the ggalluvial package. Subjects that follow the same states
 through all time points form one flow. The state `"Other"` comes after
 the named states and before `"missing"`; both are grey.
 
+To see which moves between two visits are common, whatever the rest of
+the path, use
+[`plotTransitionMatrix`](https://0xmuluh.github.io/tempoPlot/reference/plotTransitionMatrix.md)
+with `layout = "visits"`.
+
 ## Examples
 
 ``` r
