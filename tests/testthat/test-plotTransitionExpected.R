@@ -148,7 +148,7 @@ test_that("cells with less than one expected transition are pale", {
     # B 2.4, B to A 1.4, B to B 0.6.
     x <- pairs(rep(c("AA", "AB", "BB"), c(7L, 1L, 2L)), c("A", "B"))
     p <- expected(x)
-    tiles <- layer_data(p, 1L)
+    expect_no_warning(tiles <- layer_data(p, 1L))
     # A to A, A to B and B to B; states are at 1 and 2 from the left, and
     # from the bottom B is at 1.
     alpha <- function(from, to) as.numeric(tiles$alpha[
@@ -159,6 +159,10 @@ test_that("cells with less than one expected transition are pale", {
     # Its ratio is the largest, but the numbers are not white.
     expect_equal(cell(p$data, "B", "B"), 2 / 0.6)
     expect_identical(cell(p$data, "B", "B", ".text"), "grey40")
+    # The scale ends at the ratio from A to B, 1 / 2.4, and so does B to B.
+    ends <- function(p) ggplot_build(p)$plot$scales$get_scales("fill")$limits
+    expect_equal(ends(p), log2(c(1 / 2.4, 2.4)))
+    expect_equal(cell(p$data, "B", "B", ".log"), log2(2.4))
     # The 0 from B to A, with 1.4 expected, keeps the blue edge.
     expect_identical(unclass(layer_data(p, 2L)$colour), "#0072B2")
     expect_match(p$labels$caption, "Pale with grey numbers: less than 1",
@@ -169,8 +173,17 @@ test_that("cells with less than one expected transition are pale", {
     expect_true(all(layer_data(even, 1L)$alpha == 1))
     expect_no_match(even$labels$caption, "Pale")
     # A 0 with less than one expected has a pale edge: B to B, 1 / 3.
-    p <- expected(pairs(c("AA", "AB", "BA"), c("A", "B")))
-    expect_identical(unclass(layer_data(p, 2L)$colour), "#A6CEE4")
+    expect_no_warning(p <- expected(pairs(c("AA", "AB", "BA"),
+        c("A", "B"))))
+    expect_no_warning(zero <- layer_data(p, 2L))
+    expect_identical(unclass(zero$colour), "#A6CEE4")
+    # B to A: 1 x 24 / 25 expected, written as 1.0, so it is not pale.
+    df <- expected(pairs(c(rep("AA", 23L), "AB", "BA"), c("A", "B")))$data
+    expect_identical(cell(df, "B", "A", ".label"), "1\n(1.0)")
+    expect_equal(cell(df, "B", "A", ".alpha"), 1)
+    # If all are pale, with 1 / 3 expected, the scale ends at their ratios.
+    p <- expected(pairs(c("AB", "BC", "CA"), c("A", "B", "C")))
+    expect_equal(ends(p), log2(c(1 / 3, 3)))
 })
 
 test_that("one panel and samples without a panel are handled", {

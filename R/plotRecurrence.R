@@ -69,10 +69,8 @@
 #' over different subjects, so a small difference between two tiles can come
 #' from who was sampled. The colours of the means start at 0, the
 #' dissimilarity of two equal samples, so means that are close together look
-#' alike. To spread them, add a scale with other limits, such as
-#' \code{ggplot2::scale_fill_viridis_c(limits = c(0.2, 0.4))}. The mean does
-#' not show how much the subjects differ, and it is not a test; draw them with
-#' \code{level = "subject"}.
+#' alike. The mean does not show how much the subjects differ, and it is not a
+#' test; draw them with \code{level = "subject"}.
 #'
 #' @return
 #' A \code{ggplot} object.
@@ -179,12 +177,12 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
 #'   scale_x_continuous scale_y_continuous theme
 #' @importFrom utils modifyList
 .plot_recurrence <- function(df, dissimilarity, time.col, group, threshold,
-        levels, ..., limits = NULL) {
+        levels, ..., .limits = NULL) {
     p <- ggplot(df, aes(xmin = .data$xmin, xmax = .data$xmax,
         ymin = .data$ymin, ymax = .data$ymax))
     if (is.null(threshold)) {
         p <- p + geom_rect(aes(fill = .data$dissimilarity), ...) +
-            .scale_sequential("fill", limits = limits) +
+            .scale_sequential("fill", limits = .limits) +
             labs(fill = dissimilarity)
     } else {
         df$recurrent <- df$dissimilarity <= threshold
@@ -231,7 +229,7 @@ setMethod("plotRecurrence", signature = c(x = "SummarizedExperiment"),
     df[times] <- lapply(df[times], .time_restore, time)
     written <- nlevels(time) %in% seq_len(10L)
     p <- .plot_recurrence(df, paste("mean", dissimilarity), time.col, NULL,
-        threshold, levels(time), ..., limits = .from_zero)
+        threshold, levels(time), ..., .limits = .from_zero)
     if (written) {
         # White on the dark colours, which are those of low values.
         dark <- pairs$dissimilarity <=

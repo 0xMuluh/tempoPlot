@@ -2,7 +2,8 @@ Changes in version 0.99.104 (2026-12-26)
 + plotRecurrence: with level = "group", the colours start at 0, so that
   small differences between means no longer look large
 + plotTransitionMatrix: with expected = TRUE, cells with less than one
-  expected transition are pale, with grey numbers
+  expected transition are pale, with grey numbers, and do not stretch the
+  colour scale
 + plotIndividuality and plotSwimmer: the caption gives the number of
   subjects that are left out
 + plotTimeline: the help describes parent.col

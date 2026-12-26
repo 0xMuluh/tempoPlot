@@ -83,10 +83,11 @@
 #' the cell is white with a blue edge. White is not the middle of the scale
 #' here: these ratios are the lowest of all, below the darkest blue. Where
 #' less than one transition was expected, a single one makes the ratio large
-#' and a 0 means little, so these cells are pale and their numbers grey. If
-#' the row or the column has no transitions at all, there is no ratio, and the
-#' cell is dark grey without a number. With \code{facet.by}, the title of a
-#' panel gives its number of transitions (n). Hou et al. (2022,
+#' and a 0 means little, so these cells are pale, their numbers are grey, and
+#' the colour scale does not stretch to their ratios. If the row or the column
+#' has no transitions at all, there is no ratio, and the cell is dark grey
+#' without a number. With \code{facet.by}, the title of a panel gives its
+#' number of transitions (n). Hou et al. (2022,
 #' doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed and expected
 #' frequencies of staying in a state, but expect the square of the share of
 #' the state before.
@@ -357,9 +358,10 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # transitions, on a log2 scale centred on a ratio of 1. A ratio of 0, often
 # of a small expected number, gets no colour of the scale but an edge; a
 # missing ratio has the colour of missing values. Cells with less than one
-# expected transition are pale, with grey numbers. The legend stands at the
-# right, which leaves the height to the two lines of text in each cell, and
-# long names are broken, those of the columns only if there is room.
+# expected transition are pale, with grey numbers, and end at the colours of
+# the others. The legend stands at the right, which leaves the height to the
+# two lines of text in each cell, and long names are broken, those of the
+# columns only if there is room.
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_text labs
 #'   facet_wrap vars scale_x_discrete scale_y_discrete theme element_text
 #'   element_blank waiver as_labeller
@@ -374,13 +376,16 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     df$.expected <- from * to / ave(n, by, FUN = sum)
     some <- df$.expected > 0
     zero <- some & df$n == 0
-    weak <- some & df$.expected < 1
+    # As written in the cell, so that none with "1.0" is pale.
+    weak <- some & as.numeric(sprintf("%.1f", df$.expected)) < 1
     df$value <- ifelse(some, n / df$.expected, NA_real_)
     .warn_fixed_ratios(df, by, facet.by)
 
     # At least from 1/2 to 2, so that small differences stay pale.
-    end <- max(1, abs(log2(df$value[df$n > 0])))
-    df$.log <- ifelse(zero, NA_real_, log2(df$value))
+    seen <- df$n > 0
+    ends <- if (any(seen & !weak)) seen & !weak else seen
+    end <- max(1, abs(log2(df$value[ends])))
+    df$.log <- ifelse(zero, NA_real_, pmax(-end, pmin(end, log2(df$value))))
     df$.label <- ifelse(some, paste0(df$n, "\n(",
         .expected_label(df$.expected), ")"), "")
     dark <- abs(df$.log) > 0.8 * end
@@ -402,7 +407,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             " of ", subjects, ngettext(subjects, " subject", " subjects"),
             if (panels) " in all panels", "."),
         if (length(notes) > 0L) paste(notes, collapse = " "),
-        if (any(weak)) "Pale with grey numbers: less than 1 expected.")
+        if (any(weak)) paste("Pale with grey numbers: less than 1 expected;",
+            "colours not to scale."))
     p <- ggplot(df, aes(x = .data$to, y = .data$from)) +
         geom_tile(aes(fill = .data$.log, alpha = I(.data$.alpha)),
             data = df[!zero, , drop = FALSE], ...) +
