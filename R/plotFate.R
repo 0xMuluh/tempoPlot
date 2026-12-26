@@ -156,15 +156,19 @@
 #'     rep(names(chance), c(5, 8))))
 #' plotFate(df, group = "subject", facet.by = "arm") +
 #'     ggplot2::labs(x = "Subject", y = "Species", fill = "Fate",
-#'         title = "Invented data")
+#'         title = "Invented data",
+#'         caption = "Black line: species present before")
 #'
 #' # Mean shares of the species before, by arm
 #' plotFate(df, group = "subject", value = "share", level = "group",
 #'     group.by = "arm") +
-#'     ggplot2::labs(x = NULL, y = "Share of the species before",
-#'         fill = "Fate", title = "Invented data")
+#'     ggplot2::labs(x = NULL, y = "Mean share of the species before",
+#'         fill = "Fate", title = "Invented data",
+#'         caption = "Black line: species present before")
 #'
-#' # How much of the abundance before did the lost species hold?
+#' # How much of the abundance before did the lost species hold? The subjects
+#' # are in the same order as in the first figure, by the share of the species
+#' # that was kept, not by the abundance drawn here
 #' plotFate(df, group = "subject", value = "abundance", facet.by = "arm") +
 #'     ggplot2::labs(x = "Subject", y = "Share of the abundance before",
 #'         fill = "Fate", title = "Invented data")
@@ -180,7 +184,8 @@
 #' S4Vectors::metadata(tse)$fate <- two
 #' plotFate(tse, group = "subject", value = "share", facet.by = "arm") +
 #'     ggplot2::labs(x = "Subject", y = "Share of the species before",
-#'         fill = "Fate", title = "Invented data, two windows")
+#'         fill = "Fate", title = "Invented data, two windows",
+#'         caption = "Black line: species present before")
 NULL
 
 #' @rdname plotFate
@@ -202,7 +207,15 @@ setMethod("plotFate", signature = c(x = "SummarizedExperiment"),
             stop("'group' must be NULL or one column name of the table '",
                 name, "' in metadata(x).", call. = FALSE)
         }
-        df <- .add_subject_column(df, x, group, group.by, "group.by")
+        level <- match.arg(level)
+        if (level == "group") {
+            df <- .add_subject_column(df, x, group, group.by, "group.by")
+        } else if (!(.is_one_name(group.by) && group.by %in% names(df))) {
+            # Not drawn, so its values are neither read nor checked.
+            .check_column(x, group.by)
+            .check_composition_level(level, group.by)
+            group.by <- NULL
+        }
         df <- .add_subject_column(df, x, group, facet.by, "facet.by")
         plotFate(df, group = group, value = value, level = level,
             group.by = group.by, facet.by = facet.by, ...)
@@ -230,8 +243,8 @@ setMethod("plotFate", signature = c(x = "data.frame"),
             .facet = .subject_factor(x, facet.by, "facet.by"))
         bars <- .fate_bars(x, subjects, value, level, !is.null(group.by),
             !is.null(facet.by))
-        .plot_fate(bars, value, xlab = if (level == "subject") group else
-            group.by, ...)
+        .plot_fate(bars, value, level, xlab = if (level == "subject")
+            group else group.by, ...)
     }
 )
 
@@ -452,8 +465,15 @@ setMethod("plotFate", signature = c(x = "DataFrame"),
 #'   geom_col geom_errorbar guide_axis labs position_stack scale_x_discrete
 #'   scale_y_continuous theme vars waiver
 #' @importFrom utils modifyList
-.plot_fate <- function(df, value, xlab, ...) {
+.plot_fate <- function(df, value, level, xlab, ...) {
     line <- value != "abundance"
+    means <- level == "group"
+    ylab <- switch(value,
+        count = if (means) "features per subject" else "features",
+        share = "share of the features before",
+        abundance = "share of the abundance before")
+    before <- if (means && value == "count") "mean number of features before"
+        else "features present before"
     # Means over subjects need not be whole.
     whole <- value == "count" && all(df$.value == round(df$.value))
     # Names that do not fit side by side are turned.
@@ -471,10 +491,8 @@ setMethod("plotFate", signature = c(x = "DataFrame"),
             angle = if (wide) 90)) +
         scale_y_continuous(expand = expansion(mult = c(0, 0.05)),
             breaks = if (whole) .whole_breaks else waiver()) +
-        labs(x = xlab, y = switch(value, count = "features",
-            share = "share of the features before",
-            abundance = "share of the abundance before"), fill = "fate",
-            caption = if (line) "Black line: features present before") +
+        labs(x = xlab, y = paste0(if (means) "mean ", ylab), fill = "fate",
+            caption = if (line) paste("Black line:", before)) +
         .theme_tempoPlot() +
         theme(panel.grid.major.x = element_blank())
     if (line) {

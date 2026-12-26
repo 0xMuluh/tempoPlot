@@ -146,12 +146,22 @@ test_that("plotFate draws the mean of each group", {
     expect_equal(heights(p),
         c(kept = 1, regained = 0.5, lost = 1.5, new = 1))
     expect_equal(lines(p), c(3, 8))
+    expect_identical(p$labels$y, "mean features per subject")
+    expect_identical(p$labels$caption,
+        "Black line: mean number of features before")
+    p <- draw(three)
+    expect_identical(p$labels$y, "features")
+    expect_identical(p$labels$caption, "Black line: features present before")
+    p <- draw(one, value = "abundance", level = "group")
+    expect_identical(p$labels$y, "mean share of the abundance before")
     # Each subject counts the same: the mean of 1/4 and 1/2 is not 2/6.
     p <- draw(three, value = "share", level = "group", group.by = "arm")
     expect_equal(heights(p),
         c(kept = 3 / 8, regained = 1 / 8, lost = 1 / 2, new = 1 / 4))
     expect_equal(lines(p), c(1, 1))
     expect_identical(p$labels$x, "arm")
+    expect_identical(p$labels$y, "mean share of the features before")
+    expect_identical(p$labels$caption, "Black line: features present before")
     # Without group.by, all subjects are one group.
     p <- draw(three, value = "share", level = "group")
     expect_identical(levels(p$data$.x), "n = 3")
@@ -235,11 +245,25 @@ test_that("plotFate gives the same plot data for tables and objects", {
     expect_equal(draw(se, facet.by = "arm")$data, p$data)
     expect_error(draw(se, facet.by = "day"),
         "'facet.by' must be constant within each subject; 's3'")
-    expect_error(draw(se, level = "group", group.by = "none"),
-        "'group.by' must be NULL or one column name of colData")
+    expect_error(draw(se, level = "group", group.by = "day"),
+        "'group.by' must be constant within each subject; 's3'")
+    for (level in c("subject", "group")) {
+        expect_error(draw(se, level = level, group.by = "none"),
+            "'group.by' must be NULL or one column name of colData")
+    }
     expect_error(draw(se, facet.by = "arm", group = NULL),
         "'facet.by' needs the subject column")
     expect_error(draw(se, group = "none"), "'group' must be .* the table")
+    # A group.by that is not drawn gives one warning, whatever its values.
+    unused <- "'group.by' is not used with level = \"subject\""
+    expect_warning(q <- draw(se, group.by = "day"), unused)
+    expect_equal(q$data, draw(se)$data)
+    metadata(se)$one <- one
+    expect_warning(q <- draw(se, name = "one", group = NULL,
+        group.by = "arm"), unused)
+    expect_equal(q$data, draw(one, group = NULL)$data)
+    metadata(se)$arms <- three
+    expect_warning(draw(se, name = "arms", group.by = "arm"), unused)
     for (name in list("none", NULL, 1)) {
         expect_error(draw(se, name = name), "'name' must name a table")
     }
