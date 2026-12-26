@@ -22,6 +22,8 @@ plotSurvival(x, ...)
   end = NULL,
   tolerance = 0,
   risk.table = FALSE,
+  competing = NULL,
+  show.competing = TRUE,
   ...
 )
 
@@ -75,7 +77,9 @@ the outcome has occurred, for \code{event = "outcome"}.
 \item{end}{The planned end of sampling, for \code{event = "dropout"}: one
 time of the type of \code{time.col}, or the name of a column from
 \code{colData(x)} with such a time for each subject. If \code{NULL},
-the latest time in \code{x}. (Default: \code{NULL})}
+the latest time in \code{x}. With \code{competing}, the time until which
+each subject was followed for both events; see Details.
+(Default: \code{NULL})}
 
 \item{tolerance}{\code{Numeric scalar}. For \code{event = "dropout"}, how
 long before \code{end} the last sample of a subject may be without
@@ -84,6 +88,17 @@ counting as dropout, in \code{time.col} units. (Default: \code{0})}
 \item{risk.table}{\code{Logical scalar}. Should the number of subjects at
 risk be written below the curves, at the breaks of the time axis?
 (Default: \code{FALSE})}
+
+\item{competing}{\code{Character scalar}. Specifies the column from
+\code{colData(x)} with the time of a competing event for each subject,
+such as death, relapse or discharge: of the type of \code{time.col}, the
+same in all samples of a subject, and NA for subjects without it. The
+curves then show the cumulative incidence of \code{event}, rising from
+0. Not available for \code{event = "dropout"}. (Default: \code{NULL})}
+
+\item{show.competing}{\code{Logical scalar}. Should the cumulative
+incidence of the competing event be drawn too, as a dashed line?
+(Default: \code{TRUE})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -95,7 +110,9 @@ A \code{ggplot} object.
 \description{
 \code{plotSurvival()} draws Kaplan-Meier curves of the time from each
 subject's first sample to an event: dropout, the arrival or loss of a
-feature, leaving the first state, or a clinical outcome.
+feature, leaving the first state, or a clinical outcome. When another event
+can come first, such as death, \code{competing} gives the cumulative
+incidence instead.
 }
 \details{
 Follow-up starts at the first sample of each subject. A subject without
@@ -117,6 +134,38 @@ time counts the subjects whose event or last sample is not before it.
 Times are in \code{time.col} units: days for \code{Date}, hours for
 \code{POSIXct} times and visit steps for visits.
 
+\strong{Competing events.} With \code{competing}, the curve gives, at each
+time, the estimated share of all subjects at risk at the start who have had
+\code{event} by then, before the competing event. It is the Aalen-Johansen
+estimate of \code{\link[survival]{survfit}}. The solid and the dashed line
+together are the share with either event. The band is the 95\% confidence
+interval of the solid line from the same fit, on the log-log scale; the
+dashed line has none.
+
+One minus a Kaplan-Meier curve that treats the competing event as censoring
+is too high. Censoring means that the event can still come later, so the
+estimate gives subjects who died the same chance of the event as those who
+are still followed (Austin et al. 2016). Latouche et al. (2013) advise to
+report the incidence of all events, because a treatment can lower the
+incidence of one event only by raising that of the other. No test is drawn.
+A log-rank test compares rates among the subjects still without an event,
+not these curves; for the curves, use Gray's test.
+
+The first of the two events counts, and \code{event} if both have the same
+time. As \code{event} is only seen in samples, one that happened between
+the last sample and the competing event is missed. Subjects whose competing
+event is not after their first sample are left out with a message.
+
+A subject without either event is censored at its last sample, or at
+\code{end} if given. The competing event often comes after the last sample.
+If the others were censored at their last sample, only the subjects who die
+would be left at risk, and the incidence of death would rise to 1. So
+\code{end} is then needed: one time, or a column with the end of the study
+or the last contact of each subject. Events after \code{end} are not
+counted. From its last sample to \code{end}, a subject counts as without
+\code{event}, so an \code{end} long after the last samples makes the curve
+of \code{event} too low.
+
 With \code{risk.table = TRUE}, the scale of the y axis and the theme also
 place the table. Titles and single settings of \code{theme()} can be
 added as usual, but another y scale or a complete theme such as
@@ -136,9 +185,43 @@ plotSurvival(tse, time.col = "time", group = "subject",
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotSurvival(tse, time.col = "visit", group = "subject") +
     ggplot2::labs(x = "Visits after the first")
+
+# Simulated patients, no real data: samples every three days, the first day
+# with a gut dominated by Enterococcus, and death as competing event.
+# Patients were followed until a planned last day
+set.seed(1)
+n <- 100
+patients <- data.frame(patient = paste0("P", seq_len(n)),
+    antibiotic = rep(c("broad", "narrow"), each = n / 2),
+    followed = sample(30:60, n, replace = TRUE))
+first <- rexp(n, rep(c(1 / 40, 1 / 100), each = n / 2))
+patients$death <- round(4 + rexp(n, 1 / 90))
+patients$death[patients$death > patients$followed] <- NA
+samples <- merge(patients, data.frame(day = seq(0, 60, by = 3)))
+samples <- samples[samples$day <= pmin(samples$followed, samples$death,
+    na.rm = TRUE), ]
+samples$domination <- samples$day > first[match(samples$patient,
+    patients$patient)]
+tse <- SummarizedExperiment::SummarizedExperiment(
+    colData = S4Vectors::DataFrame(samples))
+plotSurvival(tse, time.col = "day", group = "patient",
+    event = "outcome", event.col = "domination", competing = "death",
+    end = "followed", group.by = "antibiotic", risk.table = TRUE) +
+    ggplot2::labs(x = "Day", y = "Cumulative incidence",
+        colour = "Antibiotics", fill = "Antibiotics", linetype = "Event",
+        title = "Simulated patients")
 }
 \references{
+Austin PC, Lee DS, Fine JP (2016). Introduction to the analysis of
+survival data in the presence of competing risks. \emph{Circulation}
+133(6):601-609. doi:10.1161/CIRCULATIONAHA.115.017719
+
 Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete
 observations. \emph{Journal of the American Statistical Association}
 53(282):457-481.
+
+Latouche A, et al. (2013). A competing risks analysis should report results
+on all cause-specific hazards and cumulative incidence functions.
+\emph{Journal of Clinical Epidemiology} 66(6):648-653.
+doi:10.1016/j.jclinepi.2012.09.017
 }

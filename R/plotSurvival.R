@@ -215,8 +215,8 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
         .check_flag(show.competing)
         if (!is.null(competing) && event == "dropout") {
             stop("'competing' cannot be combined with event = \"dropout\": ",
-                "the last sample is always before the competing event, so ",
-                "every subject would count as a dropout.", call. = FALSE)
+                "the last sample is before the competing event, so every ",
+                "subject with it would count as a dropout.", call. = FALSE)
         }
         mark <- .event_marks(x, event, feature, assay.type, detection,
             state.col, event.col)
@@ -339,21 +339,25 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
 .competing_times <- function(x, competing, time.col, samples) {
     time <- colData(x)[[time.col]]
     v <- colData(x)[[competing]]
-    if (is.factor(time)) {
-        ok <- all(is.na(v) | as.character(v) %in% levels(time))
-        v <- factor(as.character(v), levels = levels(time))
+    # NA alone is logical, not of the type of time.col.
+    ok <- all(is.na(v)) || if (is.factor(time)) {
+        all(is.na(v) | as.character(v) %in% levels(time))
     } else if (inherits(time, c("Date", "POSIXct"))) {
-        ok <- inherits(v, class(time)[1L])
+        inherits(v, class(time)[1L])
     } else {
-        ok <- is.numeric(v)
+        is.numeric(v)
     }
-    if (!ok && !all(is.na(v))) {
+    if (!ok) {
         stop("'competing' must have the type of 'time.col'",
             if (is.factor(time)) " and contain its levels", "; it is the ",
             "time of the competing event, NA for subjects without it.",
             call. = FALSE)
     }
-    v <- lapply(samples, function(i) unique(.time_numeric(v)[i]))
+    if (is.factor(time)) {
+        v <- factor(as.character(v), levels = levels(time))
+    }
+    v <- .time_numeric(v)
+    v <- lapply(samples, function(i) unique(v[i]))
     if (any(lengths(v) > 1L)) {
         stop("'competing' must have one time for each subject, or NA in all ",
             "its samples; '", names(samples)[lengths(v) > 1L][1L],
@@ -576,7 +580,7 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
 # and below, which must be far below these values. lines are times at which
 # the table is divided into columns. Facets and the time axis are left to the
 # caller.
-#' @importFrom ggplot2 aes .data geom_rect geom_text geom_vline
+#' @importFrom ggplot2 aes .data geom_rect geom_segment geom_text
 #'   scale_y_continuous theme unit waiver
 .number_table <- function(numbers, by, row.names, heading = NULL, top = 1,
         at = seq(0, 1, 0.25), label = function(b) format(b, trim = TRUE),
@@ -605,8 +609,10 @@ setMethod("plotSurvival", signature = c(x = "SummarizedExperiment"),
         # Covers the grid lines behind the numbers.
         geom_rect(aes(xmin = ends[1L], xmax = ends[2L], ymin = -Inf,
             ymax = Inf), data = part, inherit.aes = FALSE, fill = "white"),
-        if (!is.null(lines)) geom_vline(aes(xintercept = .data$.x),
-            data = data.frame(.part = part$.part, .x = lines),
+        # The lines end below the heading.
+        if (!is.null(lines)) geom_segment(aes(x = .data$.x, xend = .data$.x,
+            y = max(row) + 0.5, yend = -Inf), data = data.frame(
+                .part = part$.part, .x = lines), inherit.aes = FALSE,
             colour = "grey80"),
         geom_text(aes(x = .data$.x, y = .data$.y, label = .data$.n,
             colour = if (by) .data$.by), data = numbers,

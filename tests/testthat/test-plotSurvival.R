@@ -200,8 +200,9 @@ ill$followed <- c(12, 2, 2, 3, 4, 5, 5, 6)[who]
 ill$arm <- ifelse(ill$id %in% c("d", "g"), "y", "x")
 ill <- SummarizedExperiment(colData = DataFrame(ill))
 incidence <- function(x, ..., end = "followed") {
-    plotSurvival(x, "t", "id", event = "outcome", event.col = "sick",
-        competing = "dead", end = end, ...)
+    expect_no_warning(p <- plotSurvival(x, "t", "id", event = "outcome",
+        event.col = "sick", competing = "dead", end = end, ...))
+    p
 }
 # Shares of one event at each time.
 shares <- function(p, event) p$data$.surv[p$data$.event == event]

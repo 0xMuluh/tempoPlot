@@ -287,9 +287,12 @@
 #'     ggplot2::labs(x = "Visit", y = "Diversity", colour = "Sex",
 #'         fill = "Sex")
 #'
-#' # By the time of each sample, with the subjects sampled in each interval
-#' plotTrend(tse, y = "diversity", time.col = "time", group = "subject",
-#'     group.by = "sex", smooth = "loess", n.table = TRUE) +
+#' # By the time of each sample in the first year, with the subjects sampled
+#' # in each interval: nobody was sampled between 4 and 6 months, so the curves
+#' # rest on no data there
+#' plotTrend(tse[, tse$time < 12], y = "diversity", time.col = "time",
+#'     group = "subject", group.by = "sex", smooth = "loess",
+#'     n.table = TRUE) +
 #'     ggplot2::labs(x = "Time from the first sample (months)",
 #'         y = "Diversity", colour = "Sex", fill = "Sex")
 #'

@@ -1065,7 +1065,10 @@ numbers <- function(p) {
         is.data.frame(l$data) && ".n" %in% names(l$data), logical(1L)))
     layer_data(p, i)
 }
-n_of <- function(p) as.numeric(numbers(p)$label)
+n_of <- function(p) {
+    expect_no_warning(d <- numbers(p))
+    as.numeric(d$label)
+}
 # Range, breaks and labels of the y axis of a panel.
 y_axis <- function(p, panel) {
     y <- ggplot_build(p)$layout$panel_params[[panel]]$y
@@ -1106,7 +1109,8 @@ test_that("n.table counts the subjects with a value at each visit", {
 test_that("n.table keeps the axis of values far from zero", {
     for (shift in c(-1000, 0.001, 1e6)) {
         leaving$z <- leaving$y / 7 + shift
-        p <- plotTrend(leaving, "z", "visit", "id", n.table = TRUE)
+        expect_no_warning(p <- plotTrend(leaving, "z", "visit", "id",
+            n.table = TRUE))
         plain <- plotTrend(leaving, "z", "visit", "id")
         expect_equal(y_axis(p, 1L), y_axis(plain, 1L))
         expect_equal(n_of(p), counted[1:4] + counted[5:8])
@@ -1132,8 +1136,8 @@ test_that("n.table has a column for each shared time", {
     expect_equal(numbers(p)$x, rep(c(-2, 0, 2, 4), 2))
     expect_equal(n_of(p), c(3, 2, 1, 0, 0, 1, 2, 2))
     leaving$date <- as.Date("2024-01-01") + 7 * leaving$week
-    p <- plotTrend(leaving, "y", "date", "id", group.by = "arm",
-        n.table = TRUE)
+    expect_no_warning(p <- plotTrend(leaving, "y", "date", "id",
+        group.by = "arm", n.table = TRUE))
     expect_equal(n_of(p), counted[-c(4, 8)])
     expect_equal(as.numeric(numbers(p)$x[1:3]),
         as.numeric(as.Date("2024-01-01") + c(0, 14, 28)))
@@ -1149,8 +1153,10 @@ test_that("n.table counts per interval when samples have their own times", {
     # to 3; the value of c at 2.2 is missing.
     expect_equal(n_of(p), c(2, 2, 1, 2))
     expect_equal(numbers(p)$x, 1:4 - 0.5)
-    lines <- drawn(p, "GeomVline")[[1L]]
-    expect_equal(lines$xintercept, 0:4)
+    lines <- drawn(p, "GeomSegment")[[1L]]
+    expect_equal(lines$x, 0:4)
+    # They end between the numbers and the heading.
+    expect_equal(unique(lines$y), numbers(p)$y[1L] + 0.5)
     expect_identical(as.integer(unique(lines$PANEL)), 2L)
     expect_equal(as.numeric(layer_scales(p)$x$get_breaks()), 0:4)
     expect_identical(drawn(p, "GeomText")[[2L]]$label, "subjects per interval")
@@ -1160,8 +1166,9 @@ test_that("n.table counts per interval when samples have their own times", {
     for (from in start) {
         step <- if (inherits(from, "Date")) 100 else 36000
         own$when <- from + step * own$t
-        p <- plotTrend(own, "y", "when", "id", n.table = TRUE)
-        at <- drawn(p, "GeomVline")[[1L]]$xintercept
+        expect_no_warning(p <- plotTrend(own, "y", "when", "id",
+            n.table = TRUE))
+        at <- drawn(p, "GeomSegment")[[1L]]$x
         i <- findInterval(as.numeric(own$when), as.numeric(at),
             rightmost.closed = TRUE)
         n <- vapply(seq_len(length(at) - 1L), function(k)
