@@ -72,15 +72,17 @@
 #' chance.
 #'
 #' Pairs that cannot be computed are dark grey: a variable that is constant
-#' within all subjects, such as sex, infinite values, such as the logarithm of
-#' zero, or no error degree of freedom because too few samples are repeated.
-#' A variable with itself is left blank.
+#' within all subjects, such as the age at enrolment, infinite values, such as
+#' the logarithm of zero, or no error degree of freedom because too few samples
+#' are repeated. The caption gives their number. A variable with itself is left
+#' blank.
 #'
 #' The p-values are adjusted over all pairs that were computed in the plot,
 #' and the caption gives their number. A pair that is there twice, as a-b and
-#' b-a, counts once. The adjustment knows only the pairs in the plot: if they
-#' were chosen from more variables because they correlate, it is too weak. It
-#' does not repair p-values that are too small because of serial correlation.
+#' b-a, counts once in both numbers. The adjustment knows only the pairs in
+#' the plot: if they were chosen from more variables because they correlate,
+#' it is too weak. It does not repair p-values that are too small because of
+#' serial correlation.
 #'
 #' The correlation is linear, so skewed abundances and concentrations are
 #' better given as logarithms or log ratios. Two variables that both rise or
@@ -154,6 +156,13 @@
 #'     colData = S4Vectors::DataFrame(subject, age = 20 + subject))
 #' plotRmcorr(toy, x.var = c(paste("metabolite", 1:4), "age"),
 #'     y.var = paste("genus", 1:8), group = "subject", assay.type = "log") +
+#'     ggplot2::labs(title = "Invented data")
+#'
+#' # The same names in both arguments give every pair among them, here for
+#' # some of the invented variables
+#' vars <- c(paste("genus", 1:4), paste("metabolite", 1:4), "age")
+#' plotRmcorr(toy, x.var = vars, y.var = vars, group = "subject",
+#'     assay.type = "log") +
 #'     ggplot2::labs(title = "Invented data")
 NULL
 
@@ -248,8 +257,8 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
 # per pair, without those of a variable with itself: factors .x and .y, the
 # correlation .r, its error degrees of freedom .df, p-value .p, adjusted
 # p-value .q and the subjects with at least two samples .subjects; NA if
-# .rmcorr() is NULL. The adjustment is over the pairs with a p-value, in which
-# a-b and b-a count once.
+# .rmcorr() is NULL. a-b and b-a are one pair, .first in its first row only.
+# The adjustment is over the pairs with a p-value, .test.
 #' @importFrom stats complete.cases p.adjust
 .rmcorr_pairs <- function(xs, ys, subject, p.adj.method) {
     df <- expand.grid(.x = names(xs), .y = names(ys),
@@ -266,7 +275,8 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
     }, numeric(4))
     df[c(".r", ".df", ".p", ".subjects")] <- as.data.frame(t(fits))
     pair <- paste(pmin(df$.x, df$.y), pmax(df$.x, df$.y), sep = "\r")
-    df$.test <- !duplicated(pair) & !is.na(df$.p)
+    df$.first <- !duplicated(pair)
+    df$.test <- df$.first & !is.na(df$.p)
     if (!any(df$.test)) {
         stop("No pair of 'x.var' and 'y.var' has finite values that vary ",
             "within subjects of 'group'.", call. = FALSE)
@@ -283,7 +293,7 @@ setMethod("plotRmcorr", signature = c(x = "SummarizedExperiment"),
 # the pairs that could not be computed.
 .rmcorr_caption <- function(df, threshold, p.adj.method) {
     tests <- sum(df$.test)
-    none <- sum(is.na(df$.r))
+    none <- sum(df$.first & is.na(df$.r))
     p <- if (p.adj.method == "none") "unadjusted p" else "adjusted p"
     method <- switch(p.adj.method, none = NULL,
         fdr = , BH = "Benjamini-Hochberg, ", BY = "Benjamini-Yekutieli, ",

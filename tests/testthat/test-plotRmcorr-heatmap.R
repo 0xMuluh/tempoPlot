@@ -116,6 +116,15 @@ test_that("a pair in both directions is one test", {
     expect_equal(value(p, "u", "f", ".q"), 3 * p3)
     expect_equal(value(p, "f", "u", ".q"), 3 * p3)
     expect_match(get_labs(p)$caption, "3 tests", fixed = TRUE)
+    # Nor is a pair that cannot be computed counted twice: u-age and f-age are
+    # four tiles but two pairs, and u-f is the only test.
+    vars <- c("u", "f", "age")
+    p <- plotRmcorr(toy, vars, vars, group = "id")
+    expect_identical(sum(is.na(layer_data(p, 1L)$fill) |
+        layer_data(p, 1L)$fill == .na_colour), 4L)
+    expect_match(get_labs(p)$caption, "1 test)", fixed = TRUE)
+    expect_match(get_labs(p)$caption, "not computable (2 pairs)",
+        fixed = TRUE)
     # Repeated names are drawn once.
     p <- plotRmcorr(toy, c("u", "u", "v"), "f", group = "id")
     expect_identical(nrow(p$data), 2L)
