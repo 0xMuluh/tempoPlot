@@ -1,3 +1,11 @@
+Changes in version 0.99.84 (2026-12-26)
++ plotTransitionMatrix has layout = "visits": the states of the subjects at
+  each visit as circles, joined by lines for the moves to the next visit,
+  with the number of subjects at each visit
++ plotTransitionMatrix has min.flow, which hides the lines of
+  layout = "visits" followed by few subjects; the caption gives the number
+  of hidden lines and transitions
+
 Changes in version 0.99.83 (2026-12-25)
 + plotCalendar changed: dark tiles hold many samples, tiles are one week
   wide, empty weekdays are shown, and breaks are on Mondays
