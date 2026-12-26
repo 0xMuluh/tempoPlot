@@ -1,3 +1,9 @@
+Changes in version 0.99.87 (2026-12-26)
++ plotStates has time.col: one stacked bar of state shares per visit, with
+  the number of subjects above each bar
++ plotTiles has order.by = "peak": features in the order of their peaks in
+  the first panel
+
 Changes in version 0.99.86 (2026-12-26)
 + plotFeatureScatter has time.point, time.col and group: one statistic of
   each feature at two times, with equal axes, a line of no change and a
