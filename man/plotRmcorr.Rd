@@ -103,15 +103,17 @@ how much a tile can be trusted: with few of them, strong colours arise by
 chance.
 
 Pairs that cannot be computed are dark grey: a variable that is constant
-within all subjects, such as sex, infinite values, such as the logarithm of
-zero, or no error degree of freedom because too few samples are repeated.
-A variable with itself is left blank.
+within all subjects, such as the age at enrolment, infinite values, such as
+the logarithm of zero, or no error degree of freedom because too few samples
+are repeated. The caption gives their number. A variable with itself is left
+blank.
 
 The p-values are adjusted over all pairs that were computed in the plot,
 and the caption gives their number. A pair that is there twice, as a-b and
-b-a, counts once. The adjustment knows only the pairs in the plot: if they
-were chosen from more variables because they correlate, it is too weak. It
-does not repair p-values that are too small because of serial correlation.
+b-a, counts once in both numbers. The adjustment knows only the pairs in
+the plot: if they were chosen from more variables because they correlate,
+it is too weak. It does not repair p-values that are too small because of
+serial correlation.
 
 The correlation is linear, so skewed abundances and concentrations are
 better given as logarithms or log ratios. Two variables that both rise or
@@ -172,6 +174,13 @@ toy <- SummarizedExperiment::SummarizedExperiment(
     colData = S4Vectors::DataFrame(subject, age = 20 + subject))
 plotRmcorr(toy, x.var = c(paste("metabolite", 1:4), "age"),
     y.var = paste("genus", 1:8), group = "subject", assay.type = "log") +
+    ggplot2::labs(title = "Invented data")
+
+# The same names in both arguments give every pair among them, here for
+# some of the invented variables
+vars <- c(paste("genus", 1:4), paste("metabolite", 1:4), "age")
+plotRmcorr(toy, x.var = vars, y.var = vars, group = "subject",
+    assay.type = "log") +
     ggplot2::labs(title = "Invented data")
 }
 \references{
