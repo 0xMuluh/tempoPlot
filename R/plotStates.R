@@ -52,14 +52,20 @@
 #'
 #' With \code{time.col}, a bar shows the subjects with a state at that time:
 #' its share is their number in the state divided by the number written
-#' above the bar. Numbers that would overlap are left out. With
+#' above it, at the time. Numbers that would overlap are left out. With
 #' \code{facet.by}, each panel has its own bars and numbers. Subjects with a
 #' single sample count at the time of that sample.
 #'
 #' With a factor of visits, a visit without any state stays blank. Bars at
 #' numeric times or dates reach halfway to the neighbouring times of their
-#' panel that have a state, so they leave no blanks, and with uneven times
-#' the middle of a bar, where its number is, is not its sampling time.
+#' panel that have a state, so they leave no blanks. The states were seen
+#' only at the times themselves, not over the width of a bar. With uneven
+#' times, the middle of a bar is not always its time, so ticks above the
+#' bars mark the times. The first bar starts before its time, and the last
+#' one ends after it, by half of the shortest step between two times of the
+#' panel. The only bar of a panel is as wide as a typical bar of the others.
+#' With \code{width} in \code{...}, all bars have this width and are centred
+#' on their times.
 #'
 #' The bars do not show who changed state. When subjects drop out or miss
 #' visits, the bars describe different subjects, and a share can change
@@ -81,13 +87,13 @@
 #' @name plotStates
 #'
 #' @examples
-#' # Share of daily samples of each person in each enterotype. Samples
+#' # Share of daily samples of each subject in each enterotype. Samples
 #' # without a cell count have the enterotype "NA".
 #' data("temporalMicrobiome20", package = "miaTime")
 #' tse <- temporalMicrobiome20
 #' tse$enterotype[tse$enterotype == "NA"] <- NA
 #' plotStates(tse, state.col = "enterotype", group = "person_id") +
-#'     ggplot2::labs(x = "Enterotype", y = "Person",
+#'     ggplot2::labs(x = "Enterotype", y = "Subject",
 #'         fill = "Share of samples")
 #'
 #' # Dominant genus of the subjects with at least five samples, by sex
@@ -99,21 +105,23 @@
 #'     ggplot2::labs(x = "Share of samples", y = "Subject",
 #'         fill = "Dominant genus")
 #'
-#' # Share of the persons in each enterotype on one day of each week
+#' # Share of the subjects in each enterotype on one day of each week
 #' tse <- temporalMicrobiome20
 #' tse$enterotype[tse$enterotype == "NA"] <- NA
 #' weekly <- tse[, tse$day %in% seq(1, 36, by = 7)]
 #' weekly$visit <- factor(weekly$day)
 #' plotStates(weekly, state.col = "enterotype", group = "person_id",
 #'     time.col = "visit") +
-#'     ggplot2::labs(x = "Day", y = "Share of persons",
+#'     ggplot2::labs(x = "Day", y = "Share of subjects",
 #'         fill = "Enterotype")
 #'
-#' # Uneven days as numbers: each bar reaches halfway to the next days
+#' # Uneven days as numbers: each bar reaches halfway to the next days, and
+#' # ticks mark the sampled days
 #' uneven <- tse[, tse$day %in% c(1, 3, 7, 14, 28)]
 #' plotStates(uneven, state.col = "enterotype", group = "person_id",
 #'     time.col = "day") +
-#'     ggplot2::labs(x = "Day", y = "Share of persons",
+#'     ggplot2::scale_x_continuous(breaks = c(1, 3, 7, 14, 28)) +
+#'     ggplot2::labs(x = "Day", y = "Share of subjects",
 #'         fill = "Enterotype")
 #'
 #' # Dominant genus at the first three samples of each subject, by sex. Most
@@ -288,27 +296,80 @@ setMethod("plotStates", signature = c(x = "SummarizedExperiment"),
     p
 }
 
+# Centre (.mid, in the class of time) and width (.width) of the bar of each
+# row, as in plotComposition(), but the first and last bar of a panel reach
+# only half of its shortest step beyond their times. .off is TRUE where the
+# time is not the centre.
+#' @importFrom stats ave
+.state_edges <- function(time, by = NULL) {
+    edges <- .bar_edges(time, by)
+    # Widths of POSIXct times are in seconds.
+    unit <- if (inherits(time, "POSIXct")) 3600 else 1
+    t <- .time_numeric(time)
+    mid <- .time_numeric(edges$.mid)
+    half <- edges$.width / unit / 2
+    panel <- if (is.null(by)) rep("", length(t)) else as.character(by)
+    # The only time of a panel keeps its bar.
+    reach <- ave(t, panel, FUN = function(v) {
+        v <- sort(unique(v))
+        if (length(v) > 1L) min(diff(v)) / 2 else Inf
+    })
+    first <- t == ave(t, panel, FUN = min)
+    last <- t == ave(t, panel, FUN = max)
+    lower <- ifelse(first, pmax(mid - half, t - reach), mid - half)
+    upper <- ifelse(last, pmin(mid + half, t + reach), mid + half)
+    mid <- (lower + upper) / 2
+    data.frame(.mid = .time_restore(mid, time),
+        .width = (upper - lower) * unit,
+        .off = abs(mid - t) > 1e-6 * (upper - lower))
+}
+
 # Stacked bars of the shares of .states_at_times(), the first state on top,
-# with the number of subjects above each bar.
-#' @importFrom ggplot2 aes .data geom_text labs scale_y_continuous expansion
-#'   theme element_blank
+# with the number of subjects above each bar, at its time. Ticks mark the
+# times if they are not the centres of the bars.
+#' @importFrom ggplot2 ggplot aes .data geom_col geom_segment geom_text labs
+#'   facet_wrap vars scale_x_discrete scale_y_continuous expansion theme
+#'   element_blank
 .plot_states_at_times <- function(df, state.col, time.col, ...) {
     panel <- if (".by" %in% names(df)) ".by"
-    n <- df[!duplicated(df[c(".time", panel)]), , drop = FALSE]
-    n$.x <- n$.time
-    if (!is.factor(n$.time) && !"width" %in% ...names()) {
-        # The middle of the bar, which is not always its time.
-        n$.x <- .bar_edges(n$.time, if (!is.null(panel)) n$.by)$.mid
+    visits <- is.factor(df$.time)
+    ticks <- FALSE
+    if (visits || "width" %in% ...names()) {
+        bars <- geom_col(...)
+    } else {
+        df <- cbind(df, .state_edges(df$.time, df[[".by"]]))
+        ticks <- any(df$.off)
+        bars <- geom_col(aes(x = .data$.mid, width = .data$.width), ...)
     }
-    .plot_composition(df, ".time", panel, "bar", NULL, "share of subjects",
-            grey = .state_greys(), ...) +
-        geom_text(aes(x = .data$.x, y = 1, label = .data$.n), data = n,
+    n <- df[!duplicated(df[c(".time", panel)]), , drop = FALSE]
+    top <- if (ticks) 1.02 else 1
+    p <- ggplot(df, aes(x = .data$.time, y = .data$.value,
+            fill = .data$.feature)) +
+        bars +
+        geom_text(aes(x = .data$.time, y = top, label = .data$.n), data = n,
             inherit.aes = FALSE, vjust = -0.5, size = .text_size(),
             colour = "grey30", check_overlap = TRUE) +
+        .scale_categorical("fill", grey = .state_greys()) +
         # Room for the numbers, without grid lines behind them.
         scale_y_continuous(breaks = seq(0, 1, by = 0.25),
             expand = expansion(mult = c(0.02, 0.12))) +
-        theme(panel.grid.major.x = element_blank()) +
-        labs(x = time.col, fill = state.col,
-            subtitle = "Above the bars: number of subjects")
+        labs(x = time.col, y = "share of subjects", fill = state.col,
+            subtitle = if (ticks) {
+                "Ticks: sampled times, with the number of subjects"
+            } else {
+                "Above the bars: number of subjects"
+            }) +
+        .theme_tempoPlot() + theme(panel.grid.major.x = element_blank())
+    if (ticks) {
+        p <- p + geom_segment(aes(x = .data$.time, xend = .data$.time,
+            y = 1, yend = top), data = n, inherit.aes = FALSE,
+            linewidth = 0.3)
+    }
+    if (!is.null(panel)) {
+        p <- p + facet_wrap(vars(.data$.by))
+    }
+    if (visits) {
+        p <- p + scale_x_discrete(drop = FALSE)
+    }
+    p
 }
