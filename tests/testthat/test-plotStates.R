@@ -164,11 +164,16 @@ test_that("plotStates places bars by the times of their panel", {
     n <- n[order(n$PANEL, n$x), ]
     # x has the times 0, 1 and 6, y only 0 and 1.
     expect_equal(as.integer(n$PANEL), c(1, 1, 1, 2, 2))
-    expect_equal(n$x, c(0, 2, 6, 0, 1))
+    expect_equal(n$x, c(0, 1, 6, 0, 1))
     expect_equal(n$label, c(2, 2, 1, 2, 1))
+    # The shortest step of both is 1, so the outer bars reach 0.5 further.
     ld <- unique(bars(p)[c("PANEL", "xmin", "xmax")])
     expect_equal(ld$xmin, c(-0.5, 0.5, 3.5, -0.5, 0.5))
-    expect_equal(ld$xmax, c(0.5, 3.5, 8.5, 0.5, 1.5))
+    expect_equal(ld$xmax, c(0.5, 3.5, 6.5, 0.5, 1.5))
+    # Ticks in both panels, although only x has uneven times.
+    ticks <- layer_data(p, 3L)
+    expect_equal(sort(paste(ticks$PANEL, ticks$x)),
+        c("1 0", "1 1", "1 6", "2 0", "2 1"))
 })
 
 test_that("plotStates places shares at numbers, dates and times", {
@@ -176,9 +181,9 @@ test_that("plotStates places shares at numbers, dates and times", {
     p <- at_visits(visits, time.col = "month")
     ld <- unique(bars(p)[c("xmin", "xmax")])
     expect_equal(ld$xmin, c(-0.5, 0.5, 3.5))
-    expect_equal(ld$xmax, c(0.5, 3.5, 8.5))
-    # The number is above the middle of its bar.
-    expect_equal(sort(layer_data(p, 2L)$x), c(0, 2, 6))
+    expect_equal(ld$xmax, c(0.5, 3.5, 6.5))
+    # The number is above the time, not above the middle of the bar.
+    expect_equal(sort(layer_data(p, 2L)$x), c(0, 1, 6))
     p <- at_visits(visits, time.col = "month", width = 0.8)
     expect_equal(sort(layer_data(p, 2L)$x), c(0, 1, 6))
     expect_equal(unique(bars(p)$xmin), c(-0.4, 0.6, 5.6))
@@ -187,11 +192,85 @@ test_that("plotStates places shares at numbers, dates and times", {
     expect_s3_class(p$data$.time, "Date")
     first <- as.numeric(as.Date("2020-01-01"))
     expect_equal(unique(bars(p)$xmin), first + c(-0.5, 0.5, 3.5))
+    expect_equal(unique(bars(p)$xmax), first + c(0.5, 3.5, 6.5))
+    expect_equal(sort(as.numeric(layer_data(p, 3L)$x)), first + c(0, 1, 6))
     visits$hour <- as.POSIXct("2020-01-01", tz = "UTC") +
         3600 * visits$month
     p <- at_visits(visits, time.col = "hour")
     first <- as.numeric(as.POSIXct("2020-01-01", tz = "UTC"))
     expect_equal(unique(bars(p)$xmin), first + 3600 * c(-0.5, 0.5, 3.5))
+    expect_equal(unique(bars(p)$xmax), first + 3600 * c(0.5, 3.5, 6.5))
+    expect_equal(sort(layer_data(p, 3L)$x), first + 3600 * c(0, 1, 6))
+})
+
+# Two subjects, both in state A, at each of the times.
+at_times <- function(times) {
+    n <- length(times)
+    x <- SummarizedExperiment(
+        assays = list(counts = matrix(0, 1L, 2L * n)),
+        colData = DataFrame(id = rep(c("s1", "s2"), each = n),
+            state = "A"))
+    x$time <- rep(times, 2L)
+    x
+}
+
+test_that("plotStates marks uneven times and cuts the outer bars", {
+    p <- at_visits(at_times(c(1, 3, 7, 14, 28)), time.col = "time")
+    # Steps of 2, 4, 7 and 14: the outer bars reach 1 beyond 1 and 28.
+    ld <- bars(p)
+    expect_equal(ld$xmin, c(0, 2, 5, 10.5, 21))
+    expect_equal(ld$xmax, c(2, 5, 10.5, 21, 29))
+    ticks <- layer_data(p, 3L)
+    expect_equal(sort(ticks$x), c(1, 3, 7, 14, 28))
+    expect_equal(ticks$x, ticks$xend)
+    # Ticks stand on the bars, and the numbers above the ticks.
+    expect_equal(unique(ticks$y), 1)
+    expect_equal(unique(ticks$yend), 1.02)
+    n <- layer_data(p, 2L)
+    expect_equal(sort(n$x), c(1, 3, 7, 14, 28))
+    expect_equal(n$label, rep(2, 5))
+    expect_equal(unique(n$y), 1.02)
+    expect_match(p$labels$subtitle, "Ticks: sampled times")
+    expect_match(p$labels$subtitle, "number of subjects")
+    # A long step at the start is cut in the same way.
+    ld <- bars(at_visits(at_times(c(0, 20, 22)), time.col = "time"))
+    expect_equal(ld$xmin, c(-1, 10, 21))
+    expect_equal(ld$xmax, c(10, 21, 23))
+})
+
+test_that("plotStates leaves bars in the middle of their times alone", {
+    unmarked <- function(p) {
+        expect_length(p$layers, 2L)
+        expect_identical(p$labels$subtitle,
+            "Above the bars: number of subjects")
+        expect_equal(unique(layer_data(p, 2L)$y), 1)
+    }
+    # Even steps, also with rounding errors.
+    p <- at_visits(at_times(c(1, 8, 15, 22)), time.col = "time")
+    unmarked(p)
+    expect_equal(bars(p)$xmin, c(-2.5, 4.5, 11.5, 18.5))
+    expect_equal(bars(p)$xmax, c(4.5, 11.5, 18.5, 25.5))
+    unmarked(at_visits(at_times(seq(0, 1, by = 0.1)), time.col = "time"))
+    # One time, visits, and bars of a given width.
+    p <- at_visits(at_times(5), time.col = "time")
+    unmarked(p)
+    expect_equal(c(bars(p)$xmin, bars(p)$xmax), c(4.5, 5.5))
+    unmarked(at_visits(at_times(factor(c(1, 3, 28))), time.col = "time"))
+    unmarked(at_visits(at_times(c(1, 3, 28)), time.col = "time",
+        width = 1))
+})
+
+test_that("plotStates keeps the bar of a panel with a single time", {
+    x <- at_times(c(0, 2, 8))
+    x$arm <- c("x", "x", "x", "y", "y", "y")
+    x <- x[, c(1:3, 5)]
+    expect_warning(p <- at_visits(x, facet.by = "arm", time.col = "time"),
+        "Most times have a single sample")
+    ld <- bars(p)
+    # x: steps of 2 and 6. y: the median of the widths 2, 4 and 6 around 2.
+    expect_equal(ld$xmin, c(-1, 1, 5, 0))
+    expect_equal(ld$xmax, c(1, 5, 9, 4))
+    expect_equal(sort(layer_data(p, 3L)$x), c(0, 2, 2, 8))
 })
 
 test_that("plotStates draws one visit and one subject over time", {
