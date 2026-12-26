@@ -362,6 +362,13 @@ test_that("reference: the region holds 90% of the samples", {
     region <- .density_region(seq_len(40L), y, 0.9)
     expect_equal(min(region$.y), 0)
     expect_gte(min(region$.x), 1)
+    # The region of a narrow band stays near it: at none of the points at a
+    # distance from the band, such as (10, 30), is a sample.
+    band <- seq_len(200L) / 5
+    region <- .density_region(band, band + rep(c(-1, 1), 100L), 0.9)
+    expect_identical(inside(c(20, 10, 30), c(20, 30, 10), region),
+        c(TRUE, FALSE, FALSE))
+    expect_lt(max(abs(region$.x - region$.y)), 10)
     # No region around a line.
     expect_null(.density_region(seq_len(40L), rep(1, 40L), 0.9))
 })

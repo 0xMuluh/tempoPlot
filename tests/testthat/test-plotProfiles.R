@@ -220,7 +220,7 @@ test_that("highlight: clusters keep their panels, with a black mean", {
     # Other arguments are for the grey lines.
     p <- plotProfiles(toy, "t", "id", highlight = "c", linewidth = 2)
     expect_true(all(layer_data(p, 1L)$linewidth == 2))
-    expect_true(all(layer_data(p, 3L)$linewidth == 0.7))
+    expect_true(all(layer_data(p, 3L)$linewidth == 0.5))
 })
 
 test_that("highlight: values without a neighbour are points", {

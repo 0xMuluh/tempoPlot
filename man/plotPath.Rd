@@ -26,6 +26,7 @@ plotPath(x, ...)
   lag = NULL,
   animate = FALSE,
   max.gap = NULL,
+  reference = NULL,
   ...
 )
 
@@ -107,6 +108,13 @@ units. For visits, \code{NULL} breaks paths at visits without a
 sample; otherwise \code{NULL} never breaks paths. The movement field
 and lag plots pair samples within paths only. (Default: \code{NULL})}
 
+\item{reference}{\code{Character scalar}. Specifies a column of
+\code{TRUE} and \code{FALSE} in \code{colData(x)} that marks reference
+samples, such as healthy donors, the rest of a cohort or the samples
+before a treatment. They belong to no path and are drawn behind the
+paths, as grey points and the region that holds 90\% of them. The column
+must not have missing values. (Default: \code{NULL})}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -137,6 +145,25 @@ even when subjects only vary at random around a stable state: an extreme
 sample is usually followed by a less extreme one (regression to the
 mean). Arrows to the middle alone are therefore no sign of attraction,
 and an arrow from few samples may show the path of one subject.
+
+The region of the \code{reference} samples is where a Gaussian kernel
+estimate of their density is highest, cut at the level that leaves at
+least 90\% of them inside. It can have several parts, and it ends at the
+smallest and largest values of the reference samples. The legend gives
+the number of samples and of their subjects; each sample counts once, so
+subjects with more samples weigh more. With fewer than 20 reference
+samples only the points are drawn, with a message. The time of a
+reference sample is used only to break the path of its subject there.
+
+The region describes the reference samples and is no test. One reference
+sample in ten lies outside it, so a path that leaves it is not unusual by
+that alone. It is drawn in two axes only: a sample inside it can be far
+from all reference samples on the other axes. Nor does \code{plotPath()}
+compute the ordination again: the positions depend on which samples made
+it, so compute it from the reference samples and the followed samples
+together, and expect other positions with other samples. Density contours
+of samples before treatment, with paths over them, are in Anthony et al.
+(2022, doi:10.1016/j.celrep.2022.110649, Fig 5A).
 }
 \examples{
 data("hitchip1006", package = "miaTime")
@@ -181,4 +208,17 @@ tse <- mia::addMDS(tse, assay.type = "relabundance", method = "bray",
     name = "PCoA")
 plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
     field = 6, arrows = FALSE, alpha = 0.1)
+
+# The subjects sampled five times, among all other subjects of the cohort
+cohort$others <- !cohort$subject \%in\% names(which(samples == 5))
+tse <- mia::addMDS(cohort, assay.type = "relabundance", method = "bray",
+    name = "PCoA")
+plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
+    colour.by = "subject", reference = "others") +
+    ggplot2::labs(colour = "Subject", fill = "Other subjects")
+}
+\references{
+Anthony WE, et al. (2022). Acute and persistent effects of commonly used
+antibiotics on the gut microbiome and resistome in healthy adults.
+\emph{Cell Reports} 39(2):110649.
 }

@@ -107,8 +107,9 @@
 #'
 #' The region of the \code{reference} samples is where a Gaussian kernel
 #' estimate of their density is highest, cut at the level that leaves at
-#' least 90% of them inside. It can have several parts, and it ends at the
-#' smallest and largest values of the reference samples. The legend gives
+#' least 90% of them inside. The width of the kernel is chosen by
+#' leave-one-out likelihood. The region can have several parts, and it ends
+#' at the smallest and largest values of the reference samples. The legend gives
 #' the number of samples and of their subjects; each sample counts once, so
 #' subjects with more samples weigh more. With fewer than 20 reference
 #' samples only the points are drawn, with a message. The time of a
@@ -200,7 +201,7 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         origin <- match.arg(origin)
         .check_path_args(arrows, centroids, animate, field, lag, origin,
             group.by, reference)
-        is_ref <- .reference_samples(x, reference)
+        is_ref <- .path_reference(x, reference)
         if (!is.null(lag) && is.null(dimred) && !is.null(x.var)) {
             y.var <- x.var
         }
@@ -337,7 +338,7 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 # Which samples the column reference of colData(x) marks, or NULL without
 # reference. Some samples must be marked and some not.
 #' @importFrom SummarizedExperiment colData
-.reference_samples <- function(x, reference) {
+.path_reference <- function(x, reference) {
     if (is.null(reference)) {
         return(NULL)
     }
@@ -424,10 +425,10 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 #' @importFrom grDevices contourLines
 #' @importFrom stats dnorm
 .density_region <- function(x, y, share) {
-    bw <- c(.region_bandwidth(x), .region_bandwidth(y))
-    if (any(bw == 0)) {
+    if (sd(x) == 0 || sd(y) == 0) {
         return(NULL)
     }
+    bw <- .region_bandwidth(x, y, share)
     # Four grid steps per bandwidth, over the whole kernel of each point.
     grid <- function(v, bw) seq(min(v) - 4 * bw, max(v) + 4 * bw,
         length.out = max(101, ceiling(4 * diff(range(v)) / bw) + 33))
@@ -450,16 +451,32 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         .y = pmin(pmax(pieces[[i]]$y, min(y)), max(y)), .piece = i)))
 }
 
-# Bandwidth by the normal reference rule for two dimensions (Scott 1992),
-# with the smaller of the standard deviation and the quartile range, and at
-# least a hundredth of the range, so that the grid stays small.
+# Bandwidths for x and y: those of the normal reference rule for two
+# dimensions (Scott 1992), which suit one round cloud, times the factor from
+# 1/4 to 1 that suits the points, so that the region of a long, bent or
+# divided cloud does not cover the empty space beside it. The factor has the
+# largest likelihood when each point is left out of its own density; a
+# uniform density with the weight 1 - share stands for outliers. At least a
+# hundredth of the range, so that the grid stays small.
 #' @importFrom stats IQR sd
-.region_bandwidth <- function(v) {
-    s <- c(sd(v), IQR(v) / 1.34)
-    if (s[1L] == 0) {
-        return(0)
-    }
-    max(min(s[s > 0]) * length(v)^(-1 / 6), diff(range(v)) / 100)
+.region_bandwidth <- function(x, y, share) {
+    rule <- vapply(list(x, y), function(v) {
+        s <- c(sd(v), IQR(v) / 1.34)
+        min(s[s > 0]) * length(v)^(-1 / 6)
+    }, numeric(1L))
+    size <- c(diff(range(x)), diff(range(y)))
+    # A thousand points are enough to choose one number.
+    i <- unique(round(seq(1, length(x), length.out = min(length(x), 1000))))
+    d2 <- outer(x[i], x[i], "-")^2 / rule[1L]^2 +
+        outer(y[i], y[i], "-")^2 / rule[2L]^2
+    diag(d2) <- Inf
+    factors <- seq(1, 0.25, by = -0.05)
+    fit <- vapply(factors, function(f) {
+        others <- rowSums(exp(-d2 / (2 * f^2))) /
+            ((length(i) - 1) * 2 * pi * f^2)
+        sum(log(share * others + (1 - share) * prod(rule / size)))
+    }, numeric(1L))
+    pmax(rule * factors[which.max(fit)], size / 100)
 }
 
 # Values at the points (x, y) of z, given on the grid gx by gy, by bilinear
@@ -518,7 +535,7 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         labs(x = labels[1L], y = labels[2L], colour = title) +
         .theme_tempoPlot() +
         if (!is.null(background)) theme(legend.box = "vertical",
-            legend.spacing.y = unit(0, "pt"))
+            legend.box.just = "left", legend.spacing.y = unit(0, "pt"))
 }
 
 # Mean path of each group.by group (or of all subjects) over time: in the

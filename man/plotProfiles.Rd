@@ -19,6 +19,7 @@ plotProfiles(x, ...)
   scale = TRUE,
   max.gap = NULL,
   events = NULL,
+  highlight = NULL,
   ...
 )
 
@@ -29,7 +30,8 @@ plotProfiles(x, ...)
 object.}
 
 \item{...}{additional arguments passed to
-\code{\link[ggplot2:geom_line]{geom_line}} for the feature lines.}
+\code{\link[ggplot2:geom_line]{geom_line}} for the feature lines; with
+\code{highlight}, for the grey lines of the other features.}
 
 \item{time.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains sampling times: numeric, \code{Date},
@@ -39,7 +41,8 @@ object.}
 
 \item{group}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that identifies subjects; it is checked for
-duplicated subject-time pairs. (Default: \code{NULL})}
+duplicated subject-time pairs, and gives the panels when
+\code{clust.col} is \code{NULL}. (Default: \code{NULL})}
 
 \item{assay.type}{\code{Character scalar}. Specifies the assay to plot.
 (Default: \code{"counts"})}
@@ -47,7 +50,9 @@ duplicated subject-time pairs. (Default: \code{NULL})}
 \item{clust.col}{\code{Character scalar}. Specifies the column from
 \code{rowData(x)} with the cluster of each feature, as written by
 \code{mia::addCluster()}. Features without a cluster (\code{NA}) are
-left out. (Default: \code{"cluster"})}
+left out. With \code{highlight}, \code{NULL} draws one panel per
+subject instead, with the values of its samples.
+(Default: \code{"cluster"})}
 
 \item{features}{\code{Character vector}. Features to plot. If
 \code{NULL}, plots the \code{top} features with the largest mean.
@@ -74,6 +79,11 @@ levels for visits). Rows with an \code{end} are drawn as grey bands,
 the others as dashed vertical lines, with their label at the top.
 (Default: \code{NULL})}
 
+\item{highlight}{\code{Character vector}. Up to 12 features to colour, in
+the order of the legend. They are always drawn, also when they are not
+among \code{features} or the \code{top} ones; all other features are
+thin grey lines behind them. (Default: \code{NULL})}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -84,7 +94,9 @@ A \code{ggplot} object.
 \description{
 \code{plotProfiles()} draws one panel per cluster of features. Each
 feature is a faint line of its mean value over the samples at each time,
-and the mean of these lines in the cluster is a bold line.
+and the mean of these lines in the cluster is a bold line. With
+\code{highlight}, the features named are coloured over all others in grey,
+in one panel per cluster or per subject.
 }
 \details{
 The value of a feature at a time is its mean over all samples at that
@@ -97,7 +109,24 @@ give each cluster and its number of plotted features. Labelled
 \code{events} set the y scale, for room above the lines; a y scale added
 to the plot replaces it, so give that scale an \code{expand}.
 
-The panels follow the trajectory clusters of Bodein et al. (2019,
+With \code{highlight} and \code{clust.col = NULL}, a line is the series of
+one feature in one subject, and nothing is averaged. \code{scale = FALSE}
+shows the values of the assay, such as relative abundances, and with them
+which features took over; \code{scale = TRUE} scales each line in its own
+panel, which shows shapes only. With clusters, the mean of the cluster is
+black. A value without a neighbour to join is a point. The legend gives
+the number of grey features drawn; lines at the same height, such as those
+at zero, cover each other. The colours only point out the features named:
+features chosen because they changed in the same data are no evidence
+that they changed more than others.
+
+Coloured series over grey ones are used for mutations in evolving
+bacterial populations, one panel per population or host: those of one
+clade in Good et al. (2017, doi:10.1038/nature24287, Fig 3a) and those
+that rose above a frequency of 95\% in Frazão et al. (2022,
+doi:10.1038/s41467-022-33412-8, Figs 2 and 3).
+
+The panels of clusters follow the trajectory clusters of Bodein et al. (2019,
 doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the
 scaled profile of a feature, and the clusters of taxa responding to a
 diet in David et al. (2014, doi:10.1186/gb-2014-15-7-r89, Fig 3).
@@ -122,6 +151,15 @@ events <- data.frame(start = c(0, 152), end = c(24, NA),
 plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
     assay.type = "relabundance", scale = FALSE, events = events) +
     ggplot2::labs(x = "Time (h)", y = "Mean relative abundance")
+
+# Four species among all 16, in each bioreactor
+rownames(tse) <- gsub("_", " ", rownames(tse))
+plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
+    assay.type = "relabundance", clust.col = NULL, scale = FALSE,
+    highlight = c("Bacteroides xylanisolvens", "Eubacterium siraeum",
+        "Akkermansia muciniphila", "Blautia hydrogenotrophica")) +
+    ggplot2::labs(x = "Time (h)", y = "Relative abundance",
+        colour = "Species")
 }
 \references{
 Bodein A, et al. (2019). A generic multivariate framework for the
@@ -130,4 +168,11 @@ integration of microbiome longitudinal studies with other data types.
 
 David LA, et al. (2014). Host lifestyle affects human microbiota on
 daily timescales. \emph{Genome Biology} 15(7):R89.
+
+Frazão N, et al. (2022). Two modes of evolution shape bacterial strain
+diversity in the mammalian gut for thousands of generations.
+\emph{Nature Communications} 13:5604.
+
+Good BH, et al. (2017). The dynamics of molecular evolution over 60,000
+generations. \emph{Nature} 551:45-50.
 }
