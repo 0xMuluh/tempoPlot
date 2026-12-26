@@ -131,10 +131,9 @@ test_that("plotPhase splits a night that runs over the end of the cycle", {
         dark <- vapply(c(0, 3, 7, 12, 17), function(t)
             any(d$xmin <= t & t <= d$xmax), logical(1L))
         expect_identical(dark, c(TRUE, TRUE, FALSE, FALSE, FALSE))
-        # The dark arc on the rim has the same ends.
+        # The dark arc on the rim is in one piece, from 18 to 6 (30).
         arc <- extra(p, "GeomSegment", 2L)
-        expect_equal(arc$x, d$xmin)
-        expect_equal(arc$xend, d$xmax)
+        expect_equal(c(arc$x, arc$xend), c(18, 30))
         expect_match(p$labels$caption, "Grey: night (18 to 6)",
             fixed = TRUE)
         expect_no_warning(draw(p))

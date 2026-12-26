@@ -162,9 +162,9 @@
 #'         title = "Invented results, not data")
 #'
 #' # Invented results of two groups of mice, with one row per taxon and group
-#' groups <- rbind(cbind(res, feeding = "at any time"),
-#'     cbind(res, feeding = "at night only"))
-#' second <- groups$feeding == "at night only"
+#' groups <- rbind(cbind(res, feeding = "fed at any time"),
+#'     cbind(res, feeding = "fed at night only"))
+#' second <- groups$feeding == "fed at night only"
 #' groups$peak_time[second] <- (15 + rnorm(140, sd = 2)) %% 24
 #' groups$q[second] <- 10^(-3 * runif(140))
 #' plotPhase(groups, peak = "peak_time", period = 24, p.col = "q",
@@ -450,8 +450,8 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
 
 # Sectors of .phase_sectors() or, with strength, points of
 # .phase_features(), on a circle that starts at the time from.
-#' @importFrom ggplot2 ggplot aes .data coord_radial element_text facet_wrap
-#'   geom_point geom_rect geom_segment guide_axis scale_x_continuous
+#' @importFrom ggplot2 ggplot aes .data coord_radial element_blank element_text
+#'   facet_wrap geom_point geom_rect geom_segment guide_axis scale_x_continuous
 #'   scale_y_continuous scale_y_sqrt theme unit vars
 #' @importFrom utils modifyList
 .plot_phase <- function(df, from, period, strength, colour.by, facet.by,
@@ -489,7 +489,11 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
     p <- p + .rim_arc(data.frame(.start = from, .end = to),
         colour = "grey60", linewidth = 0.4 * size)
     if (!is.null(night)) {
-        p <- p + .rim_arc(night, colour = "grey30", linewidth = 1.4 * size)
+        # In one piece, as an arc may run over the end of the time axis.
+        start <- night$.start[1L]
+        arc <- data.frame(.start = start,
+            .end = start + sum(night$.end - night$.start))
+        p <- p + .rim_arc(arc, colour = "grey30", linewidth = 1.4 * size)
     }
     if (!is.null(sampled)) {
         ticks <- data.frame(.t = .wrap_time(sampled, period, from),
@@ -522,7 +526,8 @@ setMethod("plotPhase", signature = c(x = "data.frame"),
             .scale_by(df, ".colour", "fill")) +
         .theme_tempoPlot() +
         # A round panel leaves room at its side, but not below.
-        theme(axis.ticks.length.theta = unit(0, "pt"),
+        theme(axis.ticks.theta = element_blank(),
+            axis.ticks.length.theta = unit(4 * size, "pt"),
             legend.position = if (is.null(facet.by)) "right" else "bottom",
             plot.caption = element_text(hjust = 0),
             plot.caption.position = "plot")
