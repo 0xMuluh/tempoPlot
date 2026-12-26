@@ -1185,9 +1185,10 @@ test_that("n.table counts per interval when samples have their own times", {
 test_that("n.table counts in each facet and works with events and fits", {
     crossover$y[1L] <- NA
     model <- data.frame(week = 0:3, estimate = 5, lower = -30, upper = 40)
-    p <- plotTrend(crossover, "y", "week", "id", facet.by = "sequence",
-        fit = model, events = treatments, n.table = TRUE)
-    d <- numbers(p)
+    expect_no_warning(p <- plotTrend(crossover, "y", "week", "id",
+        facet.by = "sequence", fit = model, events = treatments,
+        n.table = TRUE))
+    expect_no_warning(d <- numbers(p))
     layout <- ggplot_build(p)$layout$layout
     expect_identical(nrow(layout), 4L)
     d$sequence <- layout$sequence[match(d$PANEL, layout$PANEL)]

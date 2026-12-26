@@ -247,7 +247,7 @@ test_that("the band of the incidence is that of a share without censoring", {
 test_that("the competing event is a dashed line and can be left out", {
     p <- incidence(ill)
     expect_identical(levels(p$data$.event), c("sick", "dead"))
-    d <- layer_data(p, 2L)
+    expect_no_warning(d <- layer_data(p, 2L))
     expect_identical(unique(d$linetype), c("solid", "22"))
     expect_equal(max(d$y[d$linetype == "22"]), 19 / 32)
     expect_identical(p$labels$linetype, "event")
