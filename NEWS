@@ -1,3 +1,12 @@
+Changes in version 0.99.98 (2026-12-26)
++ plotTransitionMatrix has expected: the colour is the observed over the
+  expected number of transitions, on a log scale centred on 1, with both
+  numbers in each cell; the expected numbers come from the row and column
+  totals of each panel
++ plotTransitionMatrix: with expected = TRUE, transitions that were expected
+  but never observed are white with a blue edge, cells without an expected
+  number are dark grey, and panel titles give the number of transitions
+
 Changes in version 0.99.97 (2026-12-26)
 + plotFeatureScatter has icc: labelled lines of equal intraclass correlation
   over the variances between and within subjects, on linear and log axes

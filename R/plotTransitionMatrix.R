@@ -52,6 +52,12 @@
 #'   \code{layout = "visits"} followed by fewer subjects than this. Circles
 #'   and shares still count all subjects. (Default: \code{1})
 #'
+#' @param expected \code{Logical scalar}. Colours the cells of
+#'   \code{layout = "matrix"} by the number of observed transitions divided
+#'   by the number expected from the row and column totals, instead of the
+#'   share or count. The ratio is the same for shares and counts, so
+#'   \code{as.relative} has no effect. (Default: \code{FALSE})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_tile]{geom_tile}}, or to
 #'   \code{\link[ggplot2:geom_segment]{geom_curve}} for the arrows of
@@ -63,9 +69,42 @@
 #' Rows are the state before a transition and columns the state after it;
 #' the diagonal holds the samples that stayed in their state. Samples with a
 #' missing state break the chain: no transition is counted to or from them.
-#' With \code{as.relative = TRUE}, the names of the rows give the number of
+#' In the matrix of shares, the names of the rows give the number of
 #' transitions from each state (n), in the order of the panels with
 #' \code{facet.by}.
+#'
+#' With \code{expected = TRUE}, the colour of a cell is the number of
+#' observed transitions divided by the expected number, on a log scale
+#' centred on 1. Expected is the number if the state after did not depend on
+#' the state before: the total of the row times the total of the column,
+#' divided by all transitions in the panel. Each cell gives the observed
+#' number and, in brackets, the expected one. If none was observed although
+#' some were expected, the ratio is 0, which has no place on a log scale;
+#' the cell is white with a blue edge. White is not the middle of the scale
+#' here: these ratios are the lowest of all, below the darkest blue. A 0
+#' means little where less than one transition was expected. If the row or
+#' the column has no transitions at all, there is no ratio, and the cell is
+#' dark grey without a number. With \code{facet.by}, the title of a panel
+#' gives its number of transitions (n). Hou et al. (2022,
+#' doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed and expected
+#' frequencies of staying in a state, but expect the square of the share of
+#' the state before.
+#'
+#' The numbers in the cells do not shrink. In a plot 89 mm wide with text of
+#' 7 points, there is room for about ten columns, counted over the panels
+#' side by side, and for about eight if an expected number is below 0.1.
+#' With more states or panels the numbers overlap; make the plot larger.
+#'
+#' This ratio describes the table; it is not a test. The totals know nothing
+#' of the subjects, and the transitions of one subject are not independent.
+#' A subject who stays in one state adds to the diagonal with every sample.
+#' The diagonal is therefore above 1 as soon as subjects differ from each
+#' other for good, although nothing else is going on, and a few subjects
+#' with many samples can make up most of it. Read each ratio with its
+#' numbers: one transition where 0.1 was expected is a ratio of 10. A ratio
+#' cannot be larger than all transitions divided by the total of its row, or
+#' of its column. For a state that holds half of them the limit is 2, so do
+#' not compare the ratios of common and rare states.
 #'
 #' In the graph, as in the state diagrams of Gajer et al. (2012,
 #' doi:10.1126/scitranslmed.3003605, Fig. 5), the width of an arrow is the
@@ -138,6 +177,17 @@
 #' plotTransitionMatrix(tse, state.col = "cluster", time.col = "visit",
 #'     group = "subject", layout = "visits", facet.by = "group") +
 #'     ggplot2::labs(x = "sampling round", y = "community type")
+#'
+#' # Observed transitions against those expected from the totals
+#' tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
+#' plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
+#'     group = "subject", expected = TRUE) +
+#'     ggplot2::labs(x = "dominant genus after", y = "dominant genus before")
+#'
+#' # The same by sex, with expected numbers from the totals of each panel
+#' plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
+#'     group = "subject", expected = TRUE, facet.by = "sex") +
+#'     ggplot2::labs(x = "dominant genus after", y = "dominant genus before")
 NULL
 
 #' @rdname plotTransitionMatrix
@@ -147,13 +197,19 @@ NULL
 setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     function(x, state.col, time.col, group, as.relative = TRUE,
             layout = c("matrix", "graph", "visits"), facet.by = NULL,
-            max.gap = NULL, min.flow = 1, ...) {
+            max.gap = NULL, min.flow = 1, expected = FALSE, ...) {
         layout <- match.arg(layout)
         .require_column(x, group)
         .check_longitudinal(x, time.col, group)
         .require_column(x, state.col)
         .check_column(x, facet.by)
         .check_flag(as.relative)
+        .check_flag(expected)
+        if (expected && layout != "matrix") {
+            stop("'expected' needs layout = \"matrix\"; arrows and lines ",
+                "cannot show transitions that were never observed.",
+                call. = FALSE)
+        }
         state <- colData(x)[[state.col]]
         if (!(is.factor(state) || is.character(state) ||
                 is.logical(state))) {
@@ -188,6 +244,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         } else if (layout == "graph") {
             .plot_transition_graph(tab, state.col, facet.by, as.relative,
                 ...)
+        } else if (expected) {
+            .plot_transition_expected(tab, state.col, facet.by, ...)
         } else {
             .plot_transition_matrix(tab, state.col, facet.by, as.relative,
                 ...)
@@ -221,7 +279,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 # gap segment from .break_gaps(). Column .by of df is the panel. Returns one
 # row per from-to pair (and panel), with columns from, to, n and value
 # (count or share of the from row). With time.col, a factor, transitions
-# are counted for each visit they start from, in column .visit.
+# are counted for each visit they start from, in column .visit. Attribute
+# "subjects" is the number of subjects with a transition.
 .count_transitions <- function(df, state.col, group, facet.by,
         as.relative, time.col = NULL) {
     state <- df[[state.col]]
@@ -249,6 +308,7 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     if (!is.null(facet.by)) {
         names(tab)[names(tab) == "by"] <- facet.by
     }
+    attr(tab, "subjects") <- length(unique(df[[group]][i]))
     tab
 }
 
@@ -290,6 +350,113 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
         p <- p + facet_wrap(vars(.data[[facet.by]]))
     }
     p
+}
+
+# The transition table df with fill the observed over the expected number of
+# transitions, on a log2 scale centred on a ratio of 1. A ratio of 0, often
+# of a small expected number, gets no colour of the scale but an edge; a
+# missing ratio has the colour of missing values. The legend stands at the
+# right, which leaves the height to the two lines of text in each cell, and
+# long names are broken, those of the columns only if there is room.
+#' @importFrom ggplot2 ggplot aes .data geom_tile geom_text labs
+#'   facet_wrap vars scale_x_discrete scale_y_discrete theme element_text
+#'   element_blank waiver as_labeller
+#' @importFrom grDevices n2mfrow
+#' @importFrom stats setNames
+.plot_transition_expected <- function(df, state.col, facet.by, ...) {
+    subjects <- attr(df, "subjects")
+    by <- if (is.null(facet.by)) rep("", nrow(df)) else df[[facet.by]]
+    n <- as.numeric(df$n)
+    from <- ave(n, df$from, by, FUN = sum)
+    to <- ave(n, df$to, by, FUN = sum)
+    df$.expected <- from * to / ave(n, by, FUN = sum)
+    some <- df$.expected > 0
+    zero <- some & df$n == 0
+    df$value <- ifelse(some, n / df$.expected, NA_real_)
+    .warn_fixed_ratios(df, by, facet.by)
+
+    # At least from 1/2 to 2, so that small differences stay pale.
+    end <- max(1, abs(log2(df$value[df$n > 0])))
+    df$.log <- ifelse(zero, NA_real_, log2(df$value))
+    df$.label <- ifelse(some, paste0(df$n, "\n(",
+        .expected_label(df$.expected), ")"), "")
+    dark <- abs(df$.log) > 0.8 * end
+    df$.text <- ifelse(dark %in% TRUE, "white", "black")
+    panels <- !is.null(facet.by)
+    columns <- nlevels(df$to) * max(n2mfrow(length(unique(by))))
+    notes <- c(if (any(zero))
+        "White with a blue edge: 0 observed, a ratio below the scale.",
+        if (!all(some)) "Dark grey: 0 expected.")
+    caption <- c("Cells: observed transitions (expected in brackets).",
+        paste0("Expected: row total x column total / all transitions",
+            if (panels) " in the panel (n)", "."),
+        paste0(sum(df$n), ngettext(sum(df$n), " transition",
+                " transitions"),
+            " of ", subjects, ngettext(subjects, " subject", " subjects"),
+            if (panels) " in all panels", "."),
+        if (length(notes) > 0L) paste(notes, collapse = " "))
+    p <- ggplot(df, aes(x = .data$to, y = .data$from)) +
+        geom_tile(aes(fill = .data$.log), data = df[!zero, , drop = FALSE],
+            ...) +
+        geom_tile(data = df[zero, , drop = FALSE], fill = "white",
+            colour = .okabe_ito[[1L]], linewidth = 0.045 * .base_size(),
+            width = 0.97, height = 0.96) +
+        geom_text(aes(label = .data$.label, colour = I(.data$.text)),
+            size = .text_size(), lineheight = 0.9) +
+        scale_x_discrete(labels = if (columns <= 6) .wrap_even else
+            waiver()) +
+        scale_y_discrete(limits = rev, labels = .wrap_even) +
+        .scale_diverging("fill", limits = c(-end, end),
+            breaks = .log2_breaks(end), labels = .log2_labels) +
+        labs(x = paste(state.col, "after"), y = paste(state.col, "before"),
+            fill = "observed /\nexpected",
+            caption = paste(caption, collapse = "\n")) +
+        .theme_tempoPlot() +
+        theme(axis.text.x = element_text(angle = 45, hjust = 1),
+            panel.grid = element_blank(), legend.position = "right",
+            plot.caption = element_text(hjust = 0),
+            plot.caption.position = "plot")
+    if (panels) {
+        # The transitions behind the ratios of each panel.
+        n <- tapply(df$n, by, sum)
+        strips <- setNames(paste0(names(n), " (n = ", n, ")"), names(n))
+        p <- p + facet_wrap(vars(.data[[facet.by]]),
+            labeller = as_labeller(strips))
+    }
+    p
+}
+
+# If all transitions of a panel start in one state, or all end in one, the
+# observed numbers are the expected ones, whatever the subjects do.
+.warn_fixed_ratios <- function(df, by, facet.by) {
+    states <- function(x) {
+        tapply(as.character(x)[df$n > 0], by[df$n > 0], function(s)
+            length(unique(s)))
+    }
+    fixed <- pmin(states(df$from), states(df$to)) == 1
+    if (any(fixed)) {
+        warning("All transitions start in one state, or all end in one",
+            if (!is.null(facet.by)) paste0(", where '", facet.by, "' is ",
+                paste(names(fixed)[fixed], collapse = ", ")),
+            "; the ratios there are 1 whatever the subjects do.",
+            call. = FALSE)
+    }
+}
+
+# Expected numbers with one decimal below 10, and never 0.
+.expected_label <- function(x) {
+    ifelse(x < 0.05, "<0.1", sprintf(ifelse(x < 9.95, "%.1f", "%.0f"), x))
+}
+
+# Up to five breaks of a log2 scale from -end to end, evenly spaced from 0,
+# and their labels as ratios: 1/4, 1/2, 1, 2, 4.
+.log2_breaks <- function(end) {
+    step <- max(1, ceiling(floor(end) / 2))
+    step * seq(-(end %/% step), end %/% step)
+}
+
+.log2_labels <- function(x) {
+    ifelse(x < 0, paste0("1/", 2^-x), 2^x)
 }
 
 # The states of the transition table df on a circle, clockwise from the
