@@ -82,14 +82,20 @@ by pregnancy outcome.
 
 With \code{time.col}, a bar shows the subjects with a state at that time:
 its share is their number in the state divided by the number written
-above the bar. Numbers that would overlap are left out. With
+above it, at the time. Numbers that would overlap are left out. With
 \code{facet.by}, each panel has its own bars and numbers. Subjects with a
 single sample count at the time of that sample.
 
 With a factor of visits, a visit without any state stays blank. Bars at
 numeric times or dates reach halfway to the neighbouring times of their
-panel that have a state, so they leave no blanks, and with uneven times
-the middle of a bar, where its number is, is not its sampling time.
+panel that have a state, so they leave no blanks. The states were seen
+only at the times themselves, not over the width of a bar. With uneven
+times, the middle of a bar is not always its time, so ticks above the
+bars mark the times. The first bar starts before its time, and the last
+one ends after it, by half of the shortest step between two times of the
+panel. The only bar of a panel is as wide as a typical bar of the others.
+With \code{width} in \code{...}, all bars have this width and are centred
+on their times.
 
 The bars do not show who changed state. When subjects drop out or miss
 visits, the bars describe different subjects, and a share can change
@@ -97,13 +103,13 @@ although nobody changed state. \code{\link{plotAlluvial}} follows the
 subjects from visit to visit.
 }
 \examples{
-# Share of daily samples of each person in each enterotype. Samples
+# Share of daily samples of each subject in each enterotype. Samples
 # without a cell count have the enterotype "NA".
 data("temporalMicrobiome20", package = "miaTime")
 tse <- temporalMicrobiome20
 tse$enterotype[tse$enterotype == "NA"] <- NA
 plotStates(tse, state.col = "enterotype", group = "person_id") +
-    ggplot2::labs(x = "Enterotype", y = "Person",
+    ggplot2::labs(x = "Enterotype", y = "Subject",
         fill = "Share of samples")
 
 # Dominant genus of the subjects with at least five samples, by sex
@@ -115,21 +121,23 @@ plotStates(tse, state.col = "dominant", group = "subject",
     ggplot2::labs(x = "Share of samples", y = "Subject",
         fill = "Dominant genus")
 
-# Share of the persons in each enterotype on one day of each week
+# Share of the subjects in each enterotype on one day of each week
 tse <- temporalMicrobiome20
 tse$enterotype[tse$enterotype == "NA"] <- NA
 weekly <- tse[, tse$day \%in\% seq(1, 36, by = 7)]
 weekly$visit <- factor(weekly$day)
 plotStates(weekly, state.col = "enterotype", group = "person_id",
     time.col = "visit") +
-    ggplot2::labs(x = "Day", y = "Share of persons",
+    ggplot2::labs(x = "Day", y = "Share of subjects",
         fill = "Enterotype")
 
-# Uneven days as numbers: each bar reaches halfway to the next days
+# Uneven days as numbers: each bar reaches halfway to the next days, and
+# ticks mark the sampled days
 uneven <- tse[, tse$day \%in\% c(1, 3, 7, 14, 28)]
 plotStates(uneven, state.col = "enterotype", group = "person_id",
     time.col = "day") +
-    ggplot2::labs(x = "Day", y = "Share of persons",
+    ggplot2::scale_x_continuous(breaks = c(1, 3, 7, 14, 28)) +
+    ggplot2::labs(x = "Day", y = "Share of subjects",
         fill = "Enterotype")
 
 # Dominant genus at the first three samples of each subject, by sex. Most

@@ -249,6 +249,51 @@ test_that("plotTiles has a square-root scale for abundances only", {
         "identity")
 })
 
+test_that("plotTiles centres values on both sides of zero on zero", {
+    rgb_of <- function(x) unname(col2rgb(x))
+    z <- toy
+    assay(z)[] <- c(-2, 0, 4, 1, -1, 2, NA, 3, 0, -4)
+    p <- plotTiles(z, "t", "id")
+    ld <- layer_data(p)
+    v <- p$data$.value
+    # Every value has its tile and no value is outside the colours.
+    expect_equal(sort(v), c(-4, -2, -1, 0, 0, 1, 2, 3, 4))
+    expect_identical(unique(ld$fill[is.na(v)]), "grey50")
+    expect_false("grey50" %in% ld$fill[!is.na(v)])
+    fill <- function(x) rgb_of(unique(ld$fill[v %in% x]))
+    expect_equal(fill(0), rgb_of("grey90"))
+    expect_equal(fill(-4), rgb_of("#2166AC"))
+    expect_equal(fill(4), rgb_of("#B2182B"))
+    # The key covers all values.
+    scale <- ggplot_build(p)$plot$scales$get_scales("fill")
+    expect_equal(scale$get_limits(), c(-4, 4))
+    colour_at <- function(p, x) rgb_of(ggplot_build(p)$plot$scales$
+        get_scales("fill")$map(x))
+    # s1 has values from -2 to 4: the blue of -2 is no stronger than before.
+    s1 <- plotTiles(z[, z$id == "s1"], "t", "id")
+    expect_equal(colour_at(s1, -2), fill(-2))
+    # The order by peak and the means of groups have the same middle.
+    for (p in list(plotTiles(z, "t", "id", order.by = "peak"),
+            plotTiles(z, "t", "id", level = "group"))) {
+        expect_equal(colour_at(p, 0), rgb_of("grey90"))
+    }
+})
+
+test_that("plotTiles keeps viridis for values on one side of zero", {
+    ends <- function(p) {
+        ld <- layer_data(p)
+        ld$fill[c(which.min(p$data$.value), which.max(p$data$.value))]
+    }
+    viridis <- c("#440154", "#FDE725")
+    expect_identical(ends(plotTiles(toy, "t", "id")), viridis)
+    # Logarithms of shares are never positive.
+    logs <- toy
+    assay(logs) <- assay(logs) - 5
+    p <- plotTiles(logs, "t", "id")
+    expect_equal(max(p$data$.value), 0)
+    expect_identical(ends(p), viridis)
+})
+
 test_that("plotTiles warns that group.by needs level = 'group'", {
     expect_warning(plotTiles(toy, "t", "id", group.by = "arm"),
         "only with level = \"group\"")

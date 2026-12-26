@@ -1,3 +1,10 @@
+Changes in version 0.99.90 (2026-12-26)
++ plotStates changed: with uneven numeric times or dates, ticks mark the
+  sampled times, the numbers of subjects are at these times, and the first
+  and last bar no longer reach far beyond the first and last sample
++ plotTiles changed: assay values on both sides of zero, such as
+  standardised or clr values, have colours centred on zero
+
 Changes in version 0.99.89 (2026-12-26)
 + plotSwimmer: events of all subjects without a label are drawn in lanes,
   and are called "no label" in the legend if others have one
