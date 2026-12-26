@@ -80,7 +80,7 @@ test_that("parent.col works in all layouts and for group means", {
         expect_equal(ld$ymax - ld$ymin, c(0.3, 0.2, 0.25, 0.08, 0.12,
             0.05))
     }
-    two <- cbind(se, se)
+    two <- se[, c(1:3, 1:3)]
     colnames(two) <- paste0("s", 1:6)
     two$id <- rep(c("x", "y"), each = 3L)
     two$visit <- factor(two$t)
