@@ -84,6 +84,7 @@ human cohort and of the bioreactors.
 | | `plotSurvival()` |
 | | `plotLandscape()` |
 | | `plotSpectrum()` |
+| | `plotPhase()` |
 | | `plotNoise()` |
 | | `plotLagHeatmap()` |
 | Which features were kept, lost or gained after a perturbation? | `plotFate()` |

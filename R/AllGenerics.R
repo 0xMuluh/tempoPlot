@@ -261,3 +261,9 @@ setGeneric("plotStrains", signature = "x",
 #' @export
 setGeneric("plotFate", signature = "x",
     function(x, ...) standardGeneric("plotFate"))
+
+#' @rdname plotPhase
+#' @importFrom methods setGeneric
+#' @export
+setGeneric("plotPhase", signature = "x",
+    function(x, ...) standardGeneric("plotPhase"))

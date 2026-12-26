@@ -75,6 +75,7 @@ needs with mia or miaTime, and plots the result.
 | | `plotSurvival()` |
 | | `plotLandscape()` |
 | | `plotSpectrum()` |
+| | `plotPhase()` |
 | | `plotNoise()` |
 | | `plotLagHeatmap()` |
 | Which features were kept, lost or gained after a perturbation? | `plotFate()` |

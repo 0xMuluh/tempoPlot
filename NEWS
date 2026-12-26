@@ -1,3 +1,11 @@
+Changes in version 0.99.94 (2026-12-26)
++ new function plotPhase: at what time of a day, a year or another cycle the
+  rhythmic features peak, from the results of any rhythm analysis in rowData
+  or a table
++ plotPhase: sectors whose area is the number of features, or with strength
+  one point per feature at that distance from the centre; the number drawn
+  and the number tested are on the figure
+
 Changes in version 0.99.93 (2026-12-26)
 + new function plotFate: the features each subject kept, regained, lost and
   gained over a perturbation, as stacked bars per subject or as means of

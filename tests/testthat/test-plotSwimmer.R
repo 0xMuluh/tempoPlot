@@ -334,6 +334,7 @@ test_that("every plot has a white panel", {
         plotPartner = function() plotPartner(x, "d", "day", "id",
             "partner"),
         plotPath = function() plotPath(x, "day", "id", dimred = "PC"),
+        plotPhase = function() plotPhase(x, "effect", 24, "p"),
         plotProcrustes = function() plotProcrustes(x, "PC", "PC2"),
         plotProfiles = function() plotProfiles(x, "day", "id"),
         plotRanks = function() plotRanks(x, "day", "id"),
