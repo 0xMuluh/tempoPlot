@@ -19,6 +19,7 @@ plotTransitionMatrix(x, ...)
   facet.by = NULL,
   max.gap = NULL,
   min.flow = 1,
+  expected = FALSE,
   ...
 )
 
@@ -79,6 +80,12 @@ no value above 1. (Default: \code{NULL})}
 \code{layout = "visits"} followed by fewer subjects than this. Circles
 and shares still count all subjects. (Default: \code{1})}
 
+\item{expected}{\code{Logical scalar}. Colours the cells of
+\code{layout = "matrix"} by the number of observed transitions divided
+by the number expected from the row and column totals, instead of the
+share or count. The ratio is the same for shares and counts, so
+\code{as.relative} has no effect. (Default: \code{FALSE})}
+
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
 the \code{colData} of \code{x}. (Default: \code{1L})}
@@ -99,6 +106,30 @@ missing state break the chain: no transition is counted to or from them.
 With \code{as.relative = TRUE}, the names of the rows give the number of
 transitions from each state (n), in the order of the panels with
 \code{facet.by}.
+
+With \code{expected = TRUE}, the colour of a cell is the number of
+observed transitions divided by the expected number, on a log scale
+centred on 1. Expected is the number if the state after did not depend on
+the state before: the total of the row times the total of the column,
+divided by all transitions in the panel. Each cell gives the observed
+number and, in brackets, the expected one. If none was observed although
+some were expected, the ratio is 0, which has no place on a log scale;
+the cell has the darkest blue and the number 0. If the row or the column
+has no transitions at all, there is no ratio, and the cell is dark grey
+without a number. Hou et al. (2022, doi:10.1128/spectrum.00129-22, Fig.
+4A) also give observed and expected frequencies of staying in a state,
+but expect the square of the share of the state before.
+
+This ratio describes the table; it is not a test. The totals know nothing
+of the subjects, and the transitions of one subject are not independent.
+A subject who stays in one state adds to the diagonal with every sample.
+The diagonal is therefore above 1 as soon as subjects differ from each
+other for good, although nothing else is going on, and a few subjects
+with many samples can make up most of it. Read each ratio with its
+numbers: one transition where 0.1 was expected is a ratio of 10. A ratio
+cannot be larger than all transitions divided by the total of its row, or
+of its column. For a state that holds half of them the limit is 2, so do
+not compare the ratios of common and rare states.
 
 In the graph, as in the state diagrams of Gajer et al. (2012,
 doi:10.1126/scitranslmed.3003605, Fig. 5), the width of an arrow is the
@@ -166,4 +197,15 @@ plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
 plotTransitionMatrix(tse, state.col = "cluster", time.col = "visit",
     group = "subject", layout = "visits", facet.by = "group") +
     ggplot2::labs(x = "sampling round", y = "community type")
+
+# Observed transitions against those expected from the totals
+tse <- mia::addDominant(hitchip1006, name = "dominant", n = 4)
+plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
+    group = "subject", expected = TRUE) +
+    ggplot2::labs(x = "dominant genus after", y = "dominant genus before")
+
+# The same by sex, with expected numbers from the totals of each panel
+plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
+    group = "subject", expected = TRUE, facet.by = "sex") +
+    ggplot2::labs(x = "dominant genus after", y = "dominant genus before")
 }

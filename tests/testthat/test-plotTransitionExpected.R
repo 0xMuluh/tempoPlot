@@ -50,32 +50,40 @@ test_that("ratios are observed over expected from the totals", {
     # Observed and expected numbers are in the cells.
     expect_identical(cell(df, "A", "A", ".label"), "6\n(3.5)")
     expect_identical(cell(df, "A", "C", ".label"), "0\n(2.0)")
-    expect_setequal(layer_data(p, 2L)$label, df$.label)
+    expect_setequal(layer_data(p, 3L)$label, df$.label)
     # Shares and counts have the same ratios.
     expect_equal(expected(some, as.relative = FALSE)$data$value, df$value)
     expect_identical(p$labels$caption, paste(sep = "\n",
         "Cells: observed transitions (expected in brackets).",
         "Expected: row total x column total / all transitions.",
-        "16 transitions of 16 subjects.", paste("0 observed: darkest blue.",
-            "Dark grey without a number: none expected.")))
+        "16 transitions of 16 subjects.",
+        "White with a blue edge: 0 observed. Dark grey: 0 expected."))
 })
 
 test_that("a ratio of 0, of 1 and no ratio look different", {
     p <- expected(some)
     df <- p$data
+    tiles <- p$layers[[1L]]$data
     fill <- layer_data(p, 1L)$fill
-    at <- function(from, to) fill[df$from == from & df$to == to]
     # The scale ends at 3.5 times less and more, the ratio from B to A.
     scale <- ggplot_build(p)$plot$scales$get_scales("fill")
     expect_equal(scale$limits, log2(c(1 / 3.5, 3.5)))
-    expect_equal(cell(df, "A", "C", ".log"), -log2(3.5))
-    expect_equal(rgb(at("A", "C")), rgb("#2166AC"), tolerance = 0.02)
+    # A to C, expected but never observed, is white with a blue edge.
+    zero <- p$layers[[2L]]$data
+    expect_identical(nrow(zero), 1L)
+    expect_identical(cell(zero, "A", "C"), 0)
+    expect_identical(layer_data(p, 2L)$fill, "white")
+    expect_identical(layer_data(p, 2L)$colour, "#0072B2")
+    expect_identical(nrow(tiles), 15L)
     # No transition starts in C, and none starts or ends in D.
-    none <- df$from %in% c("C", "D") | df$to == "D"
-    expect_true(all(is.na(df$value[none])))
-    expect_false(anyNA(df$value[!none]))
+    none <- tiles$from %in% c("C", "D") | tiles$to == "D"
+    expect_true(all(is.na(tiles$value[none])))
+    expect_false(anyNA(tiles$.log[!none]))
     expect_true(all(fill[none] == "grey50"))
-    expect_true(all(df$.label[none] == ""))
+    expect_true(all(tiles$.label[none] == ""))
+    # Every state keeps its row and column, in the order of the levels.
+    expect_identical(layer_scales(p)$x$get_limits(), LETTERS[1:4])
+    expect_identical(layer_scales(p)$y$get_limits(), LETTERS[4:1])
     # A ratio of 1 has the light grey of the middle.
     even <- expected(pairs(c("AA", "AA", "AB", "AB", "BA", "BB"),
         c("A", "B")))
@@ -83,7 +91,7 @@ test_that("a ratio of 0, of 1 and no ratio look different", {
     expect_equal(rgb(layer_data(even, 1L)$fill[1L]), rgb("grey90"),
         tolerance = 0.02)
     # Nothing is missing or 0, so the caption does not name them.
-    expect_false(grepl("observed:|grey", even$labels$caption))
+    expect_false(grepl("White|grey", even$labels$caption))
 })
 
 test_that("subjects who stay raise the diagonal", {
@@ -151,7 +159,7 @@ test_that("transitions across gaps are left out of the totals", {
     expect_equal(cell(df, "A", "A"), 5 / (7 * 6 / 15))
 })
 
-test_that("legend and numbers can be read", {
+test_that("legend, names and numbers can be read", {
     expect_equal(.log2_breaks(1), -1:1)
     expect_equal(.log2_breaks(2.5), -2:2)
     expect_equal(.log2_breaks(3.9), c(-2, 0, 2))
@@ -166,6 +174,19 @@ test_that("legend and numbers can be read", {
     # Text is white on the darkest colours only.
     expect_identical(cell(p$data, "B", "A", ".text"), "white")
     expect_identical(cell(p$data, "A", "A", ".text"), "black")
+    # Long names are broken, those of the columns only if there is room.
+    long <- "Prevotella melaninogenica et rel."
+    x <- pairs(rep(c("AA", "AB", "BA", "BB"), 2L), c("A", "B"),
+        arm = rep(c("x", "y"), each = 8L))
+    levels(x$state)[2L] <- long
+    names <- function(p, axis) layer_scales(p)[[axis]]$get_labels()
+    broken <- "Prevotella\nmelaninogenica et rel."
+    expect_true(broken %in% names(expected(x), "x"))
+    expect_true(broken %in% names(expected(x), "y"))
+    x$state <- factor(x$state, levels = c(levels(x$state), "C", "D"))
+    p2 <- expected(x, facet.by = "arm")
+    expect_true(long %in% names(p2, "x"))
+    expect_true(broken %in% names(p2, "y"))
     # Arguments of geom_tile() still apply.
     expect_true(all(layer_data(expected(some, colour = "red"),
         1L)$colour == "red"))

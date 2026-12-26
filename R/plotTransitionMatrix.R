@@ -80,11 +80,12 @@
 #' divided by all transitions in the panel. Each cell gives the observed
 #' number and, in brackets, the expected one. If none was observed although
 #' some were expected, the ratio is 0, which has no place on a log scale;
-#' the cell has the darkest blue and the number 0. If the row or the column
-#' has no transitions at all, there is no ratio, and the cell is dark grey
-#' without a number. Hou et al. (2022, doi:10.1128/spectrum.00129-22, Fig.
-#' 4A) also give observed and expected frequencies of staying in a state,
-#' but expect the square of the share of the state before.
+#' the cell is white with a blue edge. A 0 means little where less than one
+#' transition was expected. If the row or the column has no transitions at
+#' all, there is no ratio, and the cell is dark grey without a number. Hou
+#' et al. (2022, doi:10.1128/spectrum.00129-22, Fig. 4A) also give observed
+#' and expected frequencies of staying in a state, but expect the square of
+#' the share of the state before.
 #'
 #' This ratio describes the table; it is not a test. The totals know nothing
 #' of the subjects, and the transitions of one subject are not independent.
@@ -344,12 +345,15 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
 }
 
 # The transition table df with fill the observed over the expected number of
-# transitions, on a log2 scale centred on a ratio of 1. A ratio of 0 is
-# drawn at the lower end of the scale, a missing ratio in the colour of
-# missing values. The legend stands at the right and long names are broken,
-# which leaves the height to the two lines of text in each cell.
+# transitions, on a log2 scale centred on a ratio of 1. A ratio of 0, often
+# of a small expected number, gets no colour of the scale but an edge; a
+# missing ratio has the colour of missing values. The legend stands at the
+# right, which leaves the height to the two lines of text in each cell, and
+# long names are broken, those of the columns only if there is room.
 #' @importFrom ggplot2 ggplot aes .data geom_tile geom_text labs
 #'   facet_wrap vars scale_x_discrete scale_y_discrete theme element_text
+#'   element_blank waiver
+#' @importFrom grDevices n2mfrow
 .plot_transition_expected <- function(df, state.col, facet.by, ...) {
     subjects <- attr(df, "subjects")
     by <- if (is.null(facet.by)) rep("", nrow(df)) else df[[facet.by]]
@@ -358,18 +362,21 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
     to <- ave(n, df$to, by, FUN = sum)
     df$.expected <- from * to / ave(n, by, FUN = sum)
     some <- df$.expected > 0
+    zero <- some & df$n == 0
     df$value <- ifelse(some, n / df$.expected, NA_real_)
     .warn_fixed_ratios(df, by, facet.by)
 
     # At least from 1/2 to 2, so that small differences stay pale.
     end <- max(1, abs(log2(df$value[df$n > 0])))
-    df$.log <- pmax(log2(df$value), -end)
+    df$.log <- ifelse(zero, NA_real_, log2(df$value))
     df$.label <- ifelse(some, paste0(df$n, "\n(",
         .expected_label(df$.expected), ")"), "")
-    df$.text <- ifelse(some & abs(df$.log) > 0.8 * end, "white", "black")
+    dark <- abs(df$.log) > 0.8 * end
+    df$.text <- ifelse(dark %in% TRUE, "white", "black")
     panels <- !is.null(facet.by)
-    notes <- c(if (any(some & df$n == 0)) "0 observed: darkest blue.",
-        if (!all(some)) "Dark grey without a number: none expected.")
+    columns <- nlevels(df$to) * max(n2mfrow(length(unique(by))))
+    notes <- c(if (any(zero)) "White with a blue edge: 0 observed.",
+        if (!all(some)) "Dark grey: 0 expected.")
     caption <- c("Cells: observed transitions (expected in brackets).",
         paste0("Expected: row total x column total / all transitions",
             if (panels) " in the panel", "."),
@@ -379,10 +386,15 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             if (panels) " in all panels", "."),
         if (length(notes) > 0L) paste(notes, collapse = " "))
     p <- ggplot(df, aes(x = .data$to, y = .data$from)) +
-        geom_tile(aes(fill = .data$.log), ...) +
+        geom_tile(aes(fill = .data$.log), data = df[!zero, , drop = FALSE],
+            ...) +
+        geom_tile(data = df[zero, , drop = FALSE], fill = "white",
+            colour = .okabe_ito[[1L]], linewidth = 0.06 * .base_size(),
+            width = 0.94, height = 0.92) +
         geom_text(aes(label = .data$.label, colour = I(.data$.text)),
             size = .text_size(), lineheight = 0.9) +
-        scale_x_discrete(labels = .wrap_even) +
+        scale_x_discrete(labels = if (columns <= 6) .wrap_even else
+            waiver()) +
         scale_y_discrete(limits = rev, labels = .wrap_even) +
         .scale_diverging("fill", limits = c(-end, end),
             breaks = .log2_breaks(end), labels = .log2_labels) +
@@ -391,7 +403,8 @@ setMethod("plotTransitionMatrix", signature = c(x = "SummarizedExperiment"),
             caption = paste(caption, collapse = "\n")) +
         .theme_tempoPlot() +
         theme(axis.text.x = element_text(angle = 45, hjust = 1),
-            legend.position = "right", plot.caption = element_text(hjust = 0),
+            panel.grid = element_blank(), legend.position = "right",
+            plot.caption = element_text(hjust = 0),
             plot.caption.position = "plot")
     if (panels) {
         p <- p + facet_wrap(vars(.data[[facet.by]]))
