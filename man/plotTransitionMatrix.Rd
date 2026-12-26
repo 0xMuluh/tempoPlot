@@ -5,7 +5,7 @@
 \alias{plotTransitionMatrix}
 \alias{plotTransitionMatrix,SummarizedExperiment-method}
 \alias{plotTransitionMatrix,MultiAssayExperiment-method}
-\title{Plot transitions between states}
+\title{Plot transitions between states, pooled or visit by visit}
 \usage{
 plotTransitionMatrix(x, ...)
 
@@ -15,9 +15,10 @@ plotTransitionMatrix(x, ...)
   time.col,
   group,
   as.relative = TRUE,
-  layout = c("matrix", "graph"),
+  layout = c("matrix", "graph", "visits"),
   facet.by = NULL,
   max.gap = NULL,
+  min.flow = 1,
   ...
 )
 
@@ -30,7 +31,9 @@ object.}
 \item{...}{additional arguments passed to
 \code{\link[ggplot2:geom_tile]{geom_tile}}, or to
 \code{\link[ggplot2:geom_segment]{geom_curve}} for the arrows of
-\code{layout = "graph"}.}
+\code{layout = "graph"}, or to
+\code{\link[ggplot2:geom_segment]{geom_segment}} for the lines of
+\code{layout = "visits"}.}
 
 \item{state.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains the state of each sample, such as a
@@ -40,30 +43,41 @@ community type or the dominant taxon.}
 \code{colData(x)} that contains sampling times: numeric, \code{Date},
 \code{POSIXct} or a factor of visits. Time differences, as in
 \code{max.gap}, are in days for \code{Date} and hours for
-\code{POSIXct} times.}
+\code{POSIXct} times. \code{layout = "visits"} needs a factor of
+visits, with one sample per subject and visit.}
 
 \item{group}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that identifies subjects.}
 
 \item{as.relative}{\code{Logical scalar}. Shows the share of transitions
-from each state (\code{TRUE}) or the counts (\code{FALSE}).
+from each state (\code{TRUE}) or the counts (\code{FALSE}). With
+\code{layout = "visits"}, the width of a line is always the count, and
+\code{TRUE} adds the share as its grey.
 (Default: \code{TRUE})}
 
 \item{layout}{\code{Character scalar}. Draws a state by state matrix
-(\code{"matrix"}) or the states on a circle joined by arrows
-(\code{"graph"}). (Default: \code{"matrix"})}
+(\code{"matrix"}), the states on a circle joined by arrows
+(\code{"graph"}), or the states at each visit joined by lines
+(\code{"visits"}). (Default: \code{"matrix"})}
 
 \item{facet.by}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that splits the transitions into panels. Each
 transition takes the value of its later sample; a transition to a
-sample without a value is left out.
+sample without a value is left out. With \code{layout = "visits"}, it
+must be the same for all samples of a subject, and samples without a
+value are left out.
 (Default: \code{NULL})}
 
 \item{max.gap}{\code{Numeric scalar}. Skips the transitions between
 consecutive samples of a subject that are further apart than this, in
 \code{time.col} units. For visits, \code{NULL} skips transitions
 across visits without a sample; otherwise \code{NULL} counts all of
-them. (Default: \code{NULL})}
+them. \code{layout = "visits"} joins neighbouring visits only and takes
+no value above 1. (Default: \code{NULL})}
+
+\item{min.flow}{\code{Integer scalar}. Hides the lines of
+\code{layout = "visits"} followed by fewer subjects than this. Circles
+and shares still count all subjects. (Default: \code{1})}
 
 \item{experiment}{\code{Character scalar} or \code{integer scalar}. For a
 \code{MultiAssayExperiment}, the experiment to plot; its samples get
@@ -75,7 +89,8 @@ A \code{ggplot} object.
 \description{
 \code{plotTransitionMatrix()} counts the transitions between the states
 of consecutive samples of each subject and draws them as a state by
-state matrix or as a graph of states joined by arrows.
+state matrix, as a graph of states joined by arrows, or as the states at
+each visit joined by lines to those at the next visit.
 }
 \details{
 Rows are the state before a transition and columns the state after it;
@@ -92,6 +107,28 @@ starts and ends at the edge of the states it joins, and the two arrows
 between a pair of states bend to opposite sides. The size of a
 state is the number of transitions from it, and its fill the share that
 stayed in it.
+
+With \code{layout = "visits"}, as in Stewart et al. (2018,
+doi:10.1038/s41586-018-0617-x, Fig. 1c), a circle is a state at a visit
+and its area the number of subjects in it. The row n gives the subjects
+with a state at each visit. When subjects leave the study, circles
+shrink although no state fades, so compare them with n. The width of a
+line is the number of subjects who go from one state to another, or stay,
+between two visits. Lines too thin to be seen are drawn a little wider,
+so lines of very few subjects can look alike. The grey of a line is the
+share of these subjects in all transitions from the same state at the
+same visit, in the same panel. Subjects without a state at the next visit
+are not in this denominator. Some papers divide by all transitions
+between the two visits instead. The caption gives the number of lines and
+transitions hidden by \code{min.flow}. Circles and lines are smaller with
+more states, visits or panels.
+
+Lines that meet at a circle are not the path of any one subject; for
+paths, use \code{\link{plotAlluvial}}. The order of the states, which is
+that of the factor levels with \code{"Other"} last, decides which lines
+cross. Visits are evenly spaced, whatever the time between them. States
+depend on sequencing depth and on the method that assigned them, so some
+transitions may be errors of assignment.
 }
 \examples{
 # Dominant genus of each sample: the four most common and "Other"
@@ -110,4 +147,23 @@ plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
 plotTransitionMatrix(tse, state.col = "dominant", time.col = "time",
     group = "subject", layout = "graph") +
     ggplot2::labs(title = "Dominant genus")
+
+# Visit by visit, in the order in which each subject was sampled
+data("Kumaraswamy2024", package = "miaTime")
+tse <- mia::addDominant(Kumaraswamy2024, assay.type = "signal",
+    name = "dominant", n = 4)
+tse$visit <- factor(tse$timepoint)
+plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
+    group = "subject", layout = "visits") +
+    ggplot2::labs(x = "sampling round", y = "dominant genus")
+
+# Lines followed by one subject are hidden
+plotTransitionMatrix(tse, state.col = "dominant", time.col = "visit",
+    group = "subject", layout = "visits", min.flow = 2) +
+    ggplot2::labs(x = "sampling round", y = "dominant genus")
+
+# Community types by diet group
+plotTransitionMatrix(tse, state.col = "cluster", time.col = "visit",
+    group = "subject", layout = "visits", facet.by = "group") +
+    ggplot2::labs(x = "sampling round", y = "community type")
 }
