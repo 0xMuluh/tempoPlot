@@ -91,3 +91,164 @@ test_that("plotIndividuality has lines as keys of density curves", {
     expect_identical(glyph(plotIndividuality(toy, "d", "id",
         key_glyph = "point")), draw_key_point)
 })
+
+# Subjects a (four samples), b (two), c (two) and d (one) on a line, so
+# that dissimilarities are differences. The samples of a are not in order.
+states <- SummarizedExperiment(
+    assays = list(counts = matrix(1, 1L, 9L)),
+    colData = DataFrame(id = rep(c("a", "b", "c", "d"), c(4, 2, 2, 1)),
+        t = c(4, 1, 2, 3, 1, 2, 1, 2, 1),
+        s = c("well", "well", "flare", "flare", "well", "flare", "well",
+            "well", "flare"),
+        arm = rep(c("x", "y"), c(6, 3))))
+colnames(states) <- paste0("c", 1:9)
+# a: 0 (well), 1 (flare), 3 (flare), 7 (well) at 1 to 4. b: 100 (well),
+# 120 (flare). c: 200, 205 (well). d: 300.
+at <- c(7, 0, 1, 3, 100, 120, 200, 205, 300)
+S4Vectors::metadata(states)$d <- dist(setNames(at, colnames(states)))
+row_plot <- function(x = states, ...) plotIndividuality(x, "d", "id", ...)
+values <- function(p, row) sort(p$data$dissimilarity[p$data$.row == row])
+kinds <- c("within, flare - flare", "within, well - well",
+    "within, flare - well", "between")
+layer_of <- function(p, geom) {
+    is <- vapply(p$layers, function(l) inherits(l$geom, geom), logical(1))
+    if (any(is)) layer_data(p, which(is))
+}
+
+test_that("plotIndividuality splits within pairs by the states", {
+    p <- row_plot(state.col = "s")
+    expect_identical(rev(levels(p$data$.row)), kinds)
+    expect_equal(values(p, kinds[1L]), 2)
+    expect_equal(values(p, kinds[2L]), c(5, 7))
+    # Both orders in time are one kind: a 0-1, 0-3, 7-1 and 7-3; b.
+    expect_equal(values(p, kinds[3L]), c(1, 3, 4, 6, 20))
+    # 36 pairs of 9 samples, of which 8 are within subjects.
+    expect_length(values(p, "between"), 28L)
+    text <- layer_of(p, "GeomText")
+    expect_identical(text$label, c("1 pair, 1 subject",
+        "2 pairs, 2 subjects", "5 pairs, 2 subjects",
+        "28 pairs, 4 subjects"))
+    # From the top, as the rows are.
+    expect_equal(order(-text$y), 1:4)
+    # Boxes from five pairs, points below.
+    box <- layer_of(p, "GeomBoxplot")
+    expect_equal(sort(box$xmiddle), c(4, median(values(p, "between"))))
+    expect_equal(sort(layer_of(p, "GeomPoint")$x), c(2, 5, 7))
+    expect_null(p$labels$caption)
+    p <- row_plot(state.col = "s", layout = "violin", group.by = "arm")
+    expect_identical(rev(levels(p$data$.row))[4:5],
+        c("between, same arm", "between, different arm"))
+    expect_false(is.null(layer_of(p, "GeomViolin")))
+})
+
+test_that("plotIndividuality keeps consecutive samples with time.col", {
+    p <- row_plot(state.col = "s", time.col = "t")
+    # a in time: well 0, flare 1, flare 3, well 7.
+    expect_equal(values(p, kinds[1L]), 2)
+    expect_equal(values(p, kinds[2L]), 5)
+    expect_equal(values(p, kinds[3L]), c(1, 4, 20))
+    expect_length(values(p, "between"), 28L)
+    expect_match(p$labels$caption, "consecutive")
+    states$visit <- factor(states$t)
+    states$date <- as.Date("2020-01-01") + states$t
+    for (col in c("visit", "date")) {
+        q <- row_plot(states, state.col = "s", time.col = col)
+        expect_equal(values(q, kinds[3L]), c(1, 4, 20))
+    }
+    # A missing visit leaves the samples around it consecutive.
+    states$t[states$t == 4] <- 9
+    p <- row_plot(states, state.col = "s", time.col = "t")
+    expect_equal(values(p, kinds[3L]), c(1, 4, 20))
+    states$t[1:2] <- 1
+    expect_error(row_plot(states, state.col = "s", time.col = "t"),
+        "duplicated")
+})
+
+test_that("plotIndividuality leaves out samples without a state", {
+    # The flare of a at time 2: the samples around it are not joined.
+    states$s[3L] <- NA
+    expect_message(p <- row_plot(states, state.col = "s", time.col = "t"),
+        "Removed 1 samples with a missing 's'")
+    expect_length(values(p, kinds[1L]), 0L)
+    expect_equal(values(p, kinds[3L]), c(4, 20))
+    # The 8 other samples have 28 pairs, 5 of them within subjects.
+    expect_length(values(p, "between"), 23L)
+    # A kind without a pair keeps its row and says so.
+    text <- layer_of(p, "GeomText")
+    expect_identical(text$label[1L], "0 pairs, 0 subjects")
+    states$s <- ifelse(states$id == "d", "well", NA)
+    expect_error(suppressMessages(row_plot(states, state.col = "s")),
+        "more than one sample with a 's'")
+})
+
+test_that("plotIndividuality has same and different of many states", {
+    states$s[c(1L, 8L)] <- c("mild", "severe")
+    p <- row_plot(states, state.col = "s")
+    expect_identical(rev(levels(p$data$.row)),
+        c("within, same s", "within, different s", "between"))
+    expect_equal(values(p, "within, same s"), 2)
+    expect_equal(values(p, "within, different s"), c(1, 3, 4, 5, 6, 7, 20))
+    # Three states have six kinds, in the order of the levels.
+    states$s <- factor(c("w", "w", "f", "f", "w", "f", "w", "m", "f"),
+        levels = c("w", "m", "f", "unused"))
+    p <- row_plot(states, state.col = "s")
+    expect_identical(rev(levels(p$data$.row)), c("within, w - w",
+        "within, m - m", "within, f - f", "within, w - m", "within, w - f",
+        "within, m - f", "between"))
+    expect_equal(values(p, "within, w - m"), 5)
+})
+
+test_that("plotIndividuality counts the state pairs of each panel", {
+    p <- row_plot(state.col = "s", facet.by = "arm")
+    text <- layer_of(p, "GeomText")
+    expect_identical(text$label[text$PANEL == 1], c("1 pair, 1 subject",
+        "1 pair, 1 subject", "5 pairs, 2 subjects", "8 pairs, 2 subjects"))
+    expect_identical(text$label[text$PANEL == 2], c("0 pairs, 0 subjects",
+        "1 pair, 1 subject", "0 pairs, 0 subjects", "2 pairs, 2 subjects"))
+    # Five pairs are a box in x, but one pair in y is a point.
+    expect_true(all(layer_of(p, "GeomPoint")$x %in% c(2, 5, 7, 95, 100)))
+})
+
+test_that("plotIndividuality has one row per subject", {
+    expect_message(p <- row_plot(level = "subject"),
+        "Removed 1 subjects without two samples")
+    # Medians: a 3.5 (1, 2, 3, 4, 6, 7), c 5, b 20.
+    labels <- ggplot_build(p)$layout$panel_params[[1L]]$y$get_labels()
+    expect_identical(rev(as.character(labels)), c("a (4)", "c (2)", "b (2)"))
+    expect_equal(layer_of(p, "GeomBoxplot")$xmiddle, 3.5)
+    expect_equal(sort(layer_of(p, "GeomPoint")$x), c(5, 20))
+    expect_identical(p$labels$y, "id (samples)")
+    expect_equal(nrow(p$data), 8L)
+    p <- suppressMessages(row_plot(level = "subject", time.col = "t"))
+    # Only 1, 2 and 4 are left of a.
+    expect_equal(sort(p$data$dissimilarity), c(1, 2, 4, 5, 20))
+    expect_null(layer_of(p, "GeomBoxplot"))
+})
+
+test_that("plotIndividuality sorts the subjects in each panel", {
+    # The first two samples of a in time are in phase 1, the others in 2.
+    states$phase <- c(2, 1, 1, 2, 1, 1, 2, 2, 1)
+    p <- suppressMessages(row_plot(states, level = "subject",
+        facet.by = "phase"))
+    labels <- lapply(ggplot_build(p)$layout$panel_params, function(v)
+        rev(as.character(v$y$get_labels())))
+    # Phase 1: a 1, b 20. Phase 2: a 4, c 5.
+    expect_identical(labels, list(c("a (2)", "b (2)"), c("a (2)", "c (2)")))
+})
+
+test_that("plotIndividuality checks the arguments of its rows", {
+    expect_error(row_plot(state.col = "none"), "'state.col'")
+    expect_error(row_plot(level = "cohort"))
+    expect_error(row_plot(state.col = "s", layout = "density"),
+        "layout = \"box\" or \"violin\"")
+    expect_error(row_plot(level = "subject", layout = "time",
+        time.col = "t"), "layout = \"box\" or \"violin\"")
+    expect_warning(suppressMessages(row_plot(level = "subject",
+        state.col = "s", group.by = "arm")), "'group.by', 'state.col'")
+    expect_error(row_plot(state.col = "s",
+        time.col = "s"), "'time.col'")
+    # Defaults are as before.
+    expect_s3_class(row_plot()$layers[[1L]]$geom, "GeomDensity")
+    expect_s3_class(row_plot(layout = "box", time.col = "t")$layers[[1L]]$
+        geom, "GeomBoxplot")
+})
