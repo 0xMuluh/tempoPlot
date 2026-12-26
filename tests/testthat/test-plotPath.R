@@ -273,3 +273,156 @@ test_that("plotPath animates over time", {
     p <- plotPath(x, "time", "subject", dimred = "PCA", animate = TRUE)
     expect_s3_class(p, "gganim")
 })
+
+# Subject a at times 1 to 5, b at 1 to 3, and 40 other subjects once. The
+# sample of a at time 3 and the 40 others are the reference: 41 samples.
+z <- qnorm(ppoints(40))
+near <- SingleCellExperiment(
+    assays = list(counts = matrix(1, 1L, 48L,
+        dimnames = list("f", paste0("c", 1:48)))),
+    colData = DataFrame(
+        id = c(rep("a", 5L), rep("b", 3L), paste0("r", 1:40)),
+        t = c(1:5, 1:3, rep(1, 40L)),
+        healthy = rep(c(FALSE, TRUE, FALSE, TRUE), c(2L, 1L, 5L, 40L))),
+    reducedDims = list(PCA = cbind(
+        c(3, 2, 0, 1, 0.5, -2, -3, -1, z),
+        c(1, 2, 0, 3, 0.5, -2, 1, -1, z[(seq_len(40L) * 7L) %% 41L]))))
+reference <- function(x = near, ..., time.col = "t", group = "id") {
+    plotPath(x, time.col, group, dimred = "PCA", reference = "healthy", ...)
+}
+geoms_of <- function(p) {
+    vapply(p$layers, function(l) class(l$geom)[1L], character(1L),
+        USE.NAMES = FALSE)
+}
+# Whether the points (x, y) are inside the region: the number of its edges
+# to the right of a point is odd.
+inside <- function(x, y, region) {
+    edges <- do.call(rbind, lapply(split(region, region$.piece),
+        function(r) {
+            i <- c(seq_len(nrow(r))[-1L], 1L)
+            data.frame(x1 = r$.x, y1 = r$.y, x2 = r$.x[i], y2 = r$.y[i])
+        }))
+    vapply(seq_along(x), function(k) {
+        e <- edges[(edges$y1 > y[k]) != (edges$y2 > y[k]), ]
+        at <- e$x1 + (y[k] - e$y1) / (e$y2 - e$y1) * (e$x2 - e$x1)
+        sum(at > x[k]) %% 2 == 1
+    }, logical(1L))
+}
+
+test_that("reference: arguments are checked", {
+    expect_error(plotPath(near, "t", "id", dimred = "PCA",
+        reference = "none"), "'reference' must be NULL or one column name")
+    near$text <- "yes"
+    expect_error(plotPath(near, "t", "id", dimred = "PCA",
+        reference = "text"), "must be a logical column .* is character")
+    lost <- near
+    lost$healthy[1:2] <- NA
+    expect_error(reference(lost), "NA values; 2 of 48 samples have none")
+    lost$healthy <- TRUE
+    expect_error(reference(lost), "is TRUE for all samples")
+    lost$healthy <- FALSE
+    expect_error(reference(lost), "is FALSE for all samples")
+    expect_error(reference(lag = 1), "cannot be combined with 'lag'")
+    expect_error(reference(origin = "baseline"), "or 'origin'")
+})
+
+test_that("reference: samples are a grey background, not a path", {
+    expect_no_message(p <- reference(colour.by = "id"))
+    expect_identical(geoms_of(p),
+        c("GeomPoint", "GeomPolygon", "GeomPath", "GeomPoint"))
+    pc <- unname(reducedDim(near, "PCA"))
+    ld <- layer_data(p, 1L)
+    expect_equal(ld$x, pc[near$healthy, 1L])
+    expect_equal(ld$y, pc[near$healthy, 2L])
+    expect_identical(unique(ld$fill), "grey70")
+    # The path of a breaks at its reference sample: a, a and b.
+    ld <- layer_data(p, 3L)
+    expect_equal(ld$x, pc[!near$healthy, 1L])
+    expect_identical(lengths(split(ld$x, ld$group), use.names = FALSE),
+        c(2L, 3L, 2L))
+    expect_setequal(ld$colour, c("#0072B2", "#E69F00"))
+    # One key for points and region, with the numbers.
+    expect_identical(get_guide_data(p, "fill")$.label,
+        "41 samples of 41 subjects, 90% in the region")
+    expect_identical(get_labs(p)$fill, "healthy")
+})
+
+test_that("reference: the region holds 90% of the samples", {
+    p <- reference()
+    region <- p$layers[[2L]]$data
+    pc <- reducedDim(near, "PCA")[near$healthy, ]
+    # 0.9 x 41 = 36.9, so 37 samples are inside.
+    expect_identical(sum(inside(pc[, 1L], pc[, 2L], region)), 37L)
+    # Two groups of samples far apart have a region each.
+    v <- rep(c(0, 100), each = 20L) + rep(seq(-1, 1, length.out = 20L), 2L)
+    region <- .density_region(v, rev(v), 0.9)
+    expect_length(unique(region$.piece), 2L)
+    # The region ends at the data, here at zero.
+    y <- rep(c(0, 0, 0, 1, 5), 8L)
+    region <- .density_region(seq_len(40L), y, 0.9)
+    expect_equal(min(region$.y), 0)
+    expect_gte(min(region$.x), 1)
+    # No region around a line.
+    expect_null(.density_region(seq_len(40L), rep(1, 40L), 0.9))
+})
+
+test_that("reference: few samples are points without a region", {
+    # 20 of the first 27 samples are reference samples, 19 of the first 26.
+    expect_no_message(p <- reference(near[, 1:27]))
+    expect_identical(geoms_of(p)[2L], "GeomPolygon")
+    expect_message(p <- reference(near[, 1:26]),
+        "a region needs 20 samples, and 'healthy' has 19", fixed = TRUE)
+    expect_identical(geoms_of(p), c("GeomPoint", "GeomPath", "GeomPoint"))
+    expect_identical(get_guide_data(p, "fill")$.label,
+        "19 samples of 19 subjects")
+    reducedDim(near, "PCA")[near$healthy, 2L] <- 1
+    expect_message(reference(near), "do not differ on both axes")
+})
+
+test_that("reference: samples need no time or subject", {
+    near$t[near$healthy] <- NA
+    near$id[near$healthy] <- NA
+    p <- reference(near)
+    expect_identical(get_guide_data(p, "fill")$.label,
+        "41 samples, 90% in the region")
+    expect_length(unique(layer_data(p, 3L)$group), 2L)
+    # A path without group, over the samples of one subject.
+    p <- reference(near[, near$healthy | 1:48 <= 5], group = NULL)
+    expect_identical(get_guide_data(p, "fill")$.label,
+        "41 samples, 90% in the region")
+    expect_identical(nrow(p$data), 4L)
+})
+
+test_that("reference: axes, mean paths, fields and variables", {
+    attr(reducedDim(near, "PCA"), "eig") <- c(6, 4)
+    p <- reference(near)
+    expect_identical(get_labs(p)$x, "PCA 1 (60%)")
+    # Reference samples are in no mean and need no group.
+    near$arm <- c(rep("u", 5L), rep("v", 3L), rep(NA, 40L))
+    expect_no_message(p <- suppressWarnings(reference(near,
+        group.by = "arm", centroids = TRUE)))
+    cen <- p$layers[[5L]]$data
+    expect_equal(cen$.x[cen$.by == "u"], c(3, 2, 1, 0.5))
+    p <- reference(near, field = 1)
+    # Steps of a from 1 to 2 and 4 to 5, and of b, not over time 3.
+    expect_equal(p$layers[[5L]]$data$.dx, mean(c(-1, -0.5, -1, 2)))
+    # Two columns of colData instead of an ordination; one has a gap.
+    near$u <- reducedDim(near, "PCA")[, 1L]
+    near$w <- reducedDim(near, "PCA")[, 2L]
+    near$w[48L] <- NA
+    expect_message(p <- plotPath(near, "t", "id", x.var = "u", y.var = "w",
+        reference = "healthy"), "Left out 1 reference samples")
+    expect_identical(nrow(layer_data(p, 1L)), 40L)
+})
+
+test_that("reference: the background stands still in an animation", {
+    skip_if_not_installed("gganimate")
+    p <- reference(animate = TRUE)
+    expect_s3_class(p, "gganim")
+    expect_false(".t" %in% names(p$layers[[1L]]$data))
+    dir <- tempfile("frames")
+    dir.create(dir)
+    files <- suppressMessages(gganimate::animate(p, nframes = 3,
+        device = "png", renderer = gganimate::file_renderer(dir)))
+    expect_length(files, 3L)
+})

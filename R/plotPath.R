@@ -76,6 +76,13 @@
 #'   sample; otherwise \code{NULL} never breaks paths. The movement field
 #'   and lag plots pair samples within paths only. (Default: \code{NULL})
 #'
+#' @param reference \code{Character scalar}. Specifies a column of
+#'   \code{TRUE} and \code{FALSE} in \code{colData(x)} that marks reference
+#'   samples, such as healthy donors, the rest of a cohort or the samples
+#'   before a treatment. They belong to no path and are drawn behind the
+#'   paths, as grey points and the region that holds 90% of them. The column
+#'   must not have missing values. (Default: \code{NULL})
+#'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_path]{geom_path}}.
 #'
@@ -98,8 +105,32 @@
 #' mean). Arrows to the middle alone are therefore no sign of attraction,
 #' and an arrow from few samples may show the path of one subject.
 #'
+#' The region of the \code{reference} samples is where a Gaussian kernel
+#' estimate of their density is highest, cut at the level that leaves at
+#' least 90% of them inside. It can have several parts, and it ends at the
+#' smallest and largest values of the reference samples. The legend gives
+#' the number of samples and of their subjects; each sample counts once, so
+#' subjects with more samples weigh more. With fewer than 20 reference
+#' samples only the points are drawn, with a message. The time of a
+#' reference sample is used only to break the path of its subject there.
+#'
+#' The region describes the reference samples and is no test. One reference
+#' sample in ten lies outside it, so a path that leaves it is not unusual by
+#' that alone. It is drawn in two axes only: a sample inside it can be far
+#' from all reference samples on the other axes. Nor does \code{plotPath()}
+#' compute the ordination again: the positions depend on which samples made
+#' it, so compute it from the reference samples and the followed samples
+#' together, and expect other positions with other samples. Density contours
+#' of samples before treatment, with paths over them, are in Anthony et al.
+#' (2022, doi:10.1016/j.celrep.2022.110649, Fig 5A).
+#'
 #' @return
 #' A \code{ggplot} object.
+#'
+#' @references
+#' Anthony WE, et al. (2022). Acute and persistent effects of commonly used
+#' antibiotics on the gut microbiome and resistome in healthy adults.
+#' \emph{Cell Reports} 39(2):110649.
 #'
 #' @name plotPath
 #'
@@ -146,6 +177,14 @@
 #'     name = "PCoA")
 #' plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
 #'     field = 6, arrows = FALSE, alpha = 0.1)
+#'
+#' # The subjects sampled five times, among all other subjects of the cohort
+#' cohort$others <- !cohort$subject %in% names(which(samples == 5))
+#' tse <- mia::addMDS(cohort, assay.type = "relabundance", method = "bray",
+#'     name = "PCoA")
+#' plotPath(tse, time.col = "time", group = "subject", dimred = "PCoA",
+#'     colour.by = "subject", reference = "others") +
+#'     ggplot2::labs(colour = "Subject", fill = "Other subjects")
 NULL
 
 #' @rdname plotPath
@@ -157,15 +196,16 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
             x.var = NULL, y.var = NULL, assay.type = "counts",
             origin = c("none", "baseline"), arrows = TRUE, colour.by = NULL,
             group.by = NULL, centroids = FALSE, field = NULL, lag = NULL,
-            animate = FALSE, max.gap = NULL, ...) {
+            animate = FALSE, max.gap = NULL, reference = NULL, ...) {
         origin <- match.arg(origin)
         .check_path_args(arrows, centroids, animate, field, lag, origin,
-            group.by)
+            group.by, reference)
+        is_ref <- .reference_samples(x, reference)
         if (!is.null(lag) && is.null(dimred) && !is.null(x.var)) {
             y.var <- x.var
         }
         df <- .path_table(x, time.col, group, dimred, ncomponents, x.var,
-            y.var, assay.type, colour.by, group.by, origin, max.gap)
+            y.var, assay.type, colour.by, group.by, origin, max.gap, is_ref)
         labels <- if (is.null(dimred)) c(x.var, y.var) else
             .ordination_labels(x, dimred, ncomponents,
                 share = is.null(lag) && origin == "none")
@@ -182,7 +222,11 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         p <- .plot_path(df, labels, arrows,
             if (by_group) ".group" else colour.by,
             if (by_group) group.by else colour.by,
-            fade = centroids || !is.null(field), ...)
+            fade = centroids || !is.null(field),
+            background = if (!is.null(reference)) .reference_layers(
+                x[, is_ref], reference, group,
+                .path_xy(x[, is_ref], dimred, ncomponents, x.var, y.var,
+                    assay.type)), ...)
         if (!is.null(dimred)) {
             p <- p + coord_equal()
         }
@@ -204,9 +248,10 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 )
 
 # Errors on bad flags and numbers of plotPath(), on combinations that lag
-# plots do not support and on groups without centroids.
+# plots do not support, on groups without centroids and on reference samples
+# without a place in the plot.
 .check_path_args <- function(arrows, centroids, animate, field, lag,
-        origin, group.by) {
+        origin, group.by, reference) {
     .check_flag(arrows)
     .check_flag(centroids)
     .check_flag(animate)
@@ -216,6 +261,10 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
             origin != "none")) {
         stop("'lag' cannot be combined with 'centroids', 'field', ",
             "'animate' or 'origin'.", call. = FALSE)
+    }
+    if (!is.null(reference) && (!is.null(lag) || origin != "none")) {
+        stop("'reference' cannot be combined with 'lag' or 'origin', which ",
+            "do not draw samples at their own positions.", call. = FALSE)
     }
     if (!is.null(group.by) && !centroids) {
         stop("'group.by' gives the groups for 'centroids = TRUE'; to colour ",
@@ -228,11 +277,17 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 
 # Samples in path order with the columns used for colour and groups, the
 # coordinates .x and .y, the path segment .line, numeric time .t and, with
-# group.by, the factor .group. Samples without a group are left out.
+# group.by, the factor .group. Samples without a group are left out, and so
+# are those where reference is TRUE, which break the path of their subject.
 #' @importFrom SummarizedExperiment colData
 #' @importFrom stats ave
 .path_table <- function(x, time.col, group, dimred, ncomponents, x.var,
-        y.var, assay.type, colour.by, group.by, origin, max.gap) {
+        y.var, assay.type, colour.by, group.by, origin, max.gap,
+        reference = NULL) {
+    all <- x
+    if (!is.null(reference)) {
+        x <- x[, !reference]
+    }
     .check_longitudinal(x, time.col, group)
     .check_column(x, colour.by)
     .check_column(x, group.by)
@@ -242,13 +297,11 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
     }
     cols <- unique(c(time.col, group, colour.by, group.by))
     df <- as.data.frame(colData(x)[, cols, drop = FALSE], optional = TRUE)
-    if (is.null(dimred)) {
-        df$.x <- unname(.resolve_y(x, x.var, assay.type, "x.var"))
-        df$.y <- unname(.resolve_y(x, y.var, assay.type, "y.var"))
-    } else {
-        rd <- .get_reduced_dim(x, dimred, ncomponents, n = 2L)
-        df$.x <- rd[, 1L]
-        df$.y <- rd[, 2L]
+    xy <- .path_xy(x, dimred, ncomponents, x.var, y.var, assay.type)
+    df$.x <- xy$.x
+    df$.y <- xy$.y
+    if (!is.null(reference)) {
+        df$.before <- .reference_before(all, reference, time.col, group)
     }
     if (!is.null(group.by)) {
         df$.group <- .group_factor(x, group.by)
@@ -262,9 +315,162 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
         df$.x <- df$.x - first(df$.x)
         df$.y <- df$.y - first(df$.y)
     }
-    df$.line <- interaction(ids, df$.segment, drop = TRUE)
+    df$.line <- if (is.null(reference))
+        interaction(ids, df$.segment, drop = TRUE) else
+        interaction(ids, df$.segment, df$.before, drop = TRUE)
     df$.t <- .time_numeric(df[[time.col]])
     df
+}
+
+# Coordinates .x and .y of the samples of x: two components of dimred, or
+# the variables x.var and y.var.
+.path_xy <- function(x, dimred, ncomponents, x.var, y.var, assay.type) {
+    if (is.null(dimred)) {
+        return(list(
+            .x = unname(.resolve_y(x, x.var, assay.type, "x.var")),
+            .y = unname(.resolve_y(x, y.var, assay.type, "y.var"))))
+    }
+    rd <- .get_reduced_dim(x, dimred, ncomponents, n = 2L)
+    list(.x = rd[, 1L], .y = rd[, 2L])
+}
+
+# Which samples the column reference of colData(x) marks, or NULL without
+# reference. Some samples must be marked and some not.
+#' @importFrom SummarizedExperiment colData
+.reference_samples <- function(x, reference) {
+    if (is.null(reference)) {
+        return(NULL)
+    }
+    .check_column(x, reference)
+    v <- colData(x)[[reference]]
+    if (!is.logical(v)) {
+        stop("'reference' must be a logical column of colData(x); '",
+            reference, "' is ", class(v)[1L], ".", call. = FALSE)
+    }
+    if (anyNA(v)) {
+        stop("'reference' must not contain NA values; ", sum(is.na(v)),
+            " of ", ncol(x), " samples have none.", call. = FALSE)
+    }
+    if (!any(v) || all(v)) {
+        stop("'reference' is ", if (any(v)) "TRUE" else "FALSE", " for all ",
+            "samples; it needs reference samples and samples for the paths.",
+            call. = FALSE)
+    }
+    v
+}
+
+# For each sample of x that is no reference sample, the number of reference
+# samples of the same subject before it.
+#' @importFrom SummarizedExperiment colData
+#' @importFrom stats ave
+.reference_before <- function(x, reference, time.col, group) {
+    ids <- if (is.null(group)) rep("", ncol(x)) else
+        as.character(colData(x)[[group]])
+    ord <- order(ids, .time_numeric(colData(x)[[time.col]]))
+    n <- integer(ncol(x))
+    n[ord] <- ave(as.integer(reference[ord]), ids[ord], FUN = cumsum)
+    n[!reference]
+}
+
+# The share of the reference samples inside their region, and the smallest
+# number of samples with a region.
+.region_share <- 0.9
+.region_samples <- 20L
+
+# Background of the reference samples x at the coordinates xy: points and
+# the region that holds .region_share of them, with one key for both.
+#' @importFrom ggplot2 aes .data geom_point geom_polygon labs
+#'   scale_fill_manual
+#' @importFrom SummarizedExperiment colData
+.reference_layers <- function(x, reference, group, xy) {
+    known <- is.finite(xy$.x) & is.finite(xy$.y)
+    if (!all(known)) {
+        message("Left out ", sum(!known), " reference samples without a ",
+            "position.")
+    }
+    df <- data.frame(.x = xy$.x[known], .y = xy$.y[known])
+    n <- nrow(df)
+    region <- if (n >= .region_samples)
+        .density_region(df$.x, df$.y, .region_share)
+    if (is.null(region)) {
+        message("No region around the reference samples, only points: ",
+            if (n < .region_samples) paste0("a region needs ",
+                .region_samples, " samples, and '", reference, "' has ", n)
+            else "they do not differ on both axes", ".")
+    }
+    subjects <- if (!is.null(group)) unique(colData(x)[[group]][known])
+    count <- function(n, what) paste0(n, " ", what, if (n != 1L) "s")
+    label <- paste0(count(n, "sample"),
+        if (!is.null(group) && !anyNA(subjects)) paste(" of",
+            count(length(subjects), "subject")),
+        if (!is.null(region)) sprintf(", %g%% in the region",
+            100 * .region_share))
+    df$.label <- rep(label, n)
+    # The fill of the region is see-through, so its points can be seen.
+    list(geom_point(aes(x = .data$.x, y = .data$.y, fill = .data$.label),
+            data = df, inherit.aes = FALSE, shape = 21, size = 0.8,
+            stroke = 0, colour = "grey70"),
+        if (!is.null(region)) geom_polygon(aes(x = .data$.x, y = .data$.y,
+            subgroup = .data$.piece, fill = .data$.label),
+            data = cbind(region, .label = label), inherit.aes = FALSE,
+            alpha = 0.3, colour = "grey40", linewidth = 0.3),
+        scale_fill_manual(values = "grey70", guide = .guide_names()),
+        labs(fill = reference))
+}
+
+# Outline of the smallest region that holds at least share of the points
+# (x, y) by a Gaussian kernel estimate of their density: a table of .x, .y
+# and the closed line .piece. NULL if x or y is constant.
+#' @importFrom grDevices contourLines
+#' @importFrom stats dnorm
+.density_region <- function(x, y, share) {
+    bw <- c(.region_bandwidth(x), .region_bandwidth(y))
+    if (any(bw == 0)) {
+        return(NULL)
+    }
+    # Four grid steps per bandwidth, over the whole kernel of each point.
+    grid <- function(v, bw) seq(min(v) - 4 * bw, max(v) + 4 * bw,
+        length.out = max(101, ceiling(4 * diff(range(v)) / bw) + 33))
+    gx <- grid(x, bw[1L])
+    gy <- grid(y, bw[2L])
+    z <- tcrossprod(dnorm(outer(gx, x, "-") / bw[1L]),
+        dnorm(outer(gy, y, "-") / bw[2L]))
+    # With zero at the edges, every contour is closed.
+    z[c(1L, nrow(z)), ] <- 0
+    z[, c(1L, ncol(z))] <- 0
+    at <- .interpolate(gx, gy, z, x, y)
+    # The level is between the last point inside and the next one.
+    inside <- sort(at, decreasing = TRUE)[
+        ceiling(round(share * length(x), 6))]
+    outside <- at[at < inside]
+    level <- (inside + if (length(outside) > 0L) max(outside) else 0) / 2
+    pieces <- contourLines(gx, gy, z, levels = level)
+    do.call(rbind, lapply(seq_along(pieces), function(i) data.frame(
+        .x = pmin(pmax(pieces[[i]]$x, min(x)), max(x)),
+        .y = pmin(pmax(pieces[[i]]$y, min(y)), max(y)), .piece = i)))
+}
+
+# Bandwidth by the normal reference rule for two dimensions (Scott 1992),
+# with the smaller of the standard deviation and the quartile range, and at
+# least a hundredth of the range, so that the grid stays small.
+#' @importFrom stats IQR sd
+.region_bandwidth <- function(v) {
+    s <- c(sd(v), IQR(v) / 1.34)
+    if (s[1L] == 0) {
+        return(0)
+    }
+    max(min(s[s > 0]) * length(v)^(-1 / 6), diff(range(v)) / 100)
+}
+
+# Values at the points (x, y) of z, given on the grid gx by gy, by bilinear
+# interpolation.
+.interpolate <- function(gx, gy, z, x, y) {
+    i <- findInterval(x, gx, all.inside = TRUE)
+    j <- findInterval(y, gy, all.inside = TRUE)
+    u <- (x - gx[i]) / (gx[i + 1L] - gx[i])
+    v <- (y - gy[j]) / (gy[j + 1L] - gy[j])
+    (1 - v) * ((1 - u) * z[cbind(i, j)] + u * z[cbind(i + 1L, j)]) +
+        v * ((1 - u) * z[cbind(i, j + 1L)] + u * z[cbind(i + 1L, j + 1L)])
 }
 
 # Axis titles of the components of a reducedDim checked by
@@ -293,21 +499,26 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 }
 
 # Paths coloured by the column colour.col of df (may be NULL), named title in
-# the legend. In aes(), a column named colour would hide an argument colour.
+# the legend, over the layers of background, if any. In aes(), a column named
+# colour would hide an argument colour.
 #' @importFrom ggplot2 ggplot aes .data geom_path geom_point labs arrow unit
+#'   theme
 #' @importFrom utils modifyList
 .plot_path <- function(df, labels, arrows, colour.col, title,
-        fade = FALSE, ...) {
+        fade = FALSE, background = NULL, ...) {
     alpha <- if (fade) list(alpha = 0.3) else list()
     ggplot(df, aes(x = .data$.x, y = .data$.y,
             colour = if (!is.null(colour.col)) .data[[colour.col]])) +
+        background +
         do.call(geom_path, c(list(aes(group = .data$.line),
             arrow = if (arrows) arrow(length = unit(0.2, "cm"))),
             modifyList(alpha, list(...)))) +
         do.call(geom_point, c(list(size = 1), alpha)) +
         .scale_by(df, colour.col, "colour") +
         labs(x = labels[1L], y = labels[2L], colour = title) +
-        .theme_tempoPlot()
+        .theme_tempoPlot() +
+        if (!is.null(background)) theme(legend.box = "vertical",
+            legend.spacing.y = unit(0, "pt"))
 }
 
 # Mean path of each group.by group (or of all subjects) over time: in the

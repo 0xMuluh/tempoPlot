@@ -2,7 +2,9 @@
 #'
 #' \code{plotProfiles()} draws one panel per cluster of features. Each
 #' feature is a faint line of its mean value over the samples at each time,
-#' and the mean of these lines in the cluster is a bold line.
+#' and the mean of these lines in the cluster is a bold line. With
+#' \code{highlight}, the features named are coloured over all others in grey,
+#' in one panel per cluster or per subject.
 #'
 #' @param x a \code{\link[SummarizedExperiment]{SummarizedExperiment}}
 #'   object.
@@ -15,7 +17,8 @@
 #'
 #' @param group \code{Character scalar}. Specifies the column from
 #'   \code{colData(x)} that identifies subjects; it is checked for
-#'   duplicated subject-time pairs. (Default: \code{NULL})
+#'   duplicated subject-time pairs, and gives the panels when
+#'   \code{clust.col} is \code{NULL}. (Default: \code{NULL})
 #'
 #' @param assay.type \code{Character scalar}. Specifies the assay to plot.
 #'   (Default: \code{"counts"})
@@ -23,7 +26,9 @@
 #' @param clust.col \code{Character scalar}. Specifies the column from
 #'   \code{rowData(x)} with the cluster of each feature, as written by
 #'   \code{mia::addCluster()}. Features without a cluster (\code{NA}) are
-#'   left out. (Default: \code{"cluster"})
+#'   left out. With \code{highlight}, \code{NULL} draws one panel per
+#'   subject instead, with the values of its samples.
+#'   (Default: \code{"cluster"})
 #'
 #' @param features \code{Character vector}. Features to plot. If
 #'   \code{NULL}, plots the \code{top} features with the largest mean.
@@ -50,8 +55,14 @@
 #'   the others as dashed vertical lines, with their label at the top.
 #'   (Default: \code{NULL})
 #'
+#' @param highlight \code{Character vector}. Up to 12 features to colour, in
+#'   the order of the legend. They are always drawn, also when they are not
+#'   among \code{features} or the \code{top} ones; all other features are
+#'   thin grey lines behind them. (Default: \code{NULL})
+#'
 #' @param ... additional arguments passed to
-#'   \code{\link[ggplot2:geom_line]{geom_line}} for the feature lines.
+#'   \code{\link[ggplot2:geom_line]{geom_line}} for the feature lines; with
+#'   \code{highlight}, for the grey lines of the other features.
 #'
 #' @details
 #' The value of a feature at a time is its mean over all samples at that
@@ -64,7 +75,24 @@
 #' \code{events} set the y scale, for room above the lines; a y scale added
 #' to the plot replaces it, so give that scale an \code{expand}.
 #'
-#' The panels follow the trajectory clusters of Bodein et al. (2019,
+#' With \code{highlight} and \code{clust.col = NULL}, a line is the series of
+#' one feature in one subject, and nothing is averaged. \code{scale = FALSE}
+#' shows the values of the assay, such as relative abundances, and with them
+#' which features took over; \code{scale = TRUE} scales each line in its own
+#' panel, which shows shapes only. With clusters, the mean of the cluster is
+#' black. A value without a neighbour to join is a point. The legend gives
+#' the number of grey features drawn; lines at the same height, such as those
+#' at zero, cover each other. The colours only point out the features named:
+#' features chosen because they changed in the same data are no evidence
+#' that they changed more than others.
+#'
+#' Coloured series over grey ones are used for mutations in evolving
+#' bacterial populations, one panel per population or host: those of one
+#' clade in Good et al. (2017, doi:10.1038/nature24287, Fig 3a) and those
+#' that rose above a frequency of 95% in Frazão et al. (2022,
+#' doi:10.1038/s41467-022-33412-8, Figs 2 and 3).
+#'
+#' The panels of clusters follow the trajectory clusters of Bodein et al. (2019,
 #' doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the
 #' scaled profile of a feature, and the clusters of taxa responding to a
 #' diet in David et al. (2014, doi:10.1186/gb-2014-15-7-r89, Fig 3).
@@ -79,6 +107,13 @@
 #'
 #' David LA, et al. (2014). Host lifestyle affects human microbiota on
 #' daily timescales. \emph{Genome Biology} 15(7):R89.
+#'
+#' Frazão N, et al. (2022). Two modes of evolution shape bacterial strain
+#' diversity in the mammalian gut for thousands of generations.
+#' \emph{Nature Communications} 13:5604.
+#'
+#' Good BH, et al. (2017). The dynamics of molecular evolution over 60,000
+#' generations. \emph{Nature} 551:45-50.
 #'
 #' @name plotProfiles
 #'
@@ -102,48 +137,141 @@
 #' plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
 #'     assay.type = "relabundance", scale = FALSE, events = events) +
 #'     ggplot2::labs(x = "Time (h)", y = "Mean relative abundance")
+#'
+#' # Four species among all 16, in each bioreactor
+#' rownames(tse) <- gsub("_", " ", rownames(tse))
+#' plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
+#'     assay.type = "relabundance", clust.col = NULL, scale = FALSE,
+#'     highlight = c("Bacteroides xylanisolvens", "Eubacterium siraeum",
+#'         "Akkermansia muciniphila", "Blautia hydrogenotrophica")) +
+#'     ggplot2::labs(x = "Time (h)", y = "Relative abundance",
+#'         colour = "Species")
 NULL
 
 #' @rdname plotProfiles
 #' @importFrom SummarizedExperiment colData rowData
 #' @importFrom stats aggregate ave na.pass
+#' @importFrom ggplot2 facet_wrap vars
 #' @importFrom methods setMethod
 #' @export
 setMethod("plotProfiles", signature = c(x = "SummarizedExperiment"),
     function(x, time.col, group = NULL, assay.type = "counts",
             clust.col = "cluster", features = NULL, top = NULL,
-            scale = TRUE, max.gap = NULL, events = NULL, ...) {
-        .require_column(x, clust.col, where = "rowData")
+            scale = TRUE, max.gap = NULL, events = NULL, highlight = NULL,
+            ...) {
+        # Without clusters, the panels are the subjects.
+        clusters <- is.null(highlight) || !is.null(clust.col)
+        if (clusters) {
+            .check_clusters(x, clust.col, highlight)
+        }
         .check_flag(scale)
-        x <- x[!is.na(rowData(x)[[clust.col]]), ]
+        .check_highlight(x, highlight)
+        if (clusters) {
+            x <- x[!is.na(rowData(x)[[clust.col]]), ]
+        }
+        if (!is.null(highlight)) {
+            features <- .highlight_features(x, highlight, assay.type,
+                features, top)
+        }
         df <- .feature_table(x, time.col, group, assay.type, features,
-            top %||% Inf, level = "group")
+            top %||% Inf, level = if (clusters) "group" else "subject",
+            hint = "fewer subjects")
         events <- .check_events(events, x, time.col)
         time <- colData(x)[[time.col]]
 
-        cluster <- rowData(x)[[clust.col]][match(df$.feature, rownames(x))]
-        lv <- .levels_of(cluster)
-        df$.cluster <- factor(as.character(cluster), lv)
-        n <- lengths(lapply(split(df$.feature, df$.cluster), unique))
-        levels(df$.cluster) <- paste0(lv, " (n = ", n, ")")
-        if (scale) {
-            df$.value <- ave(df$.value, df$.feature, FUN = .zscore)
+        if (clusters) {
+            cluster <- rowData(x)[[clust.col]][
+                match(df$.feature, rownames(x))]
+            lv <- .levels_of(cluster)
+            df$.cluster <- factor(as.character(cluster), lv)
+            n <- lengths(lapply(split(df$.feature, df$.cluster), unique))
+            levels(df$.cluster) <- paste0(lv, " (n = ", n, ")")
+            df$.line <- df$.feature
+        } else {
+            df$.panel <- factor(df$.panel, if (is.null(group)) "" else
+                .levels_of(colData(x)[[group]]))
+            df$.line <- interaction(df$.feature, df$.panel, drop = TRUE)
         }
-        means <- aggregate(.value ~ .cluster + .time, data = df,
-            FUN = mean, na.action = na.pass)
+        if (scale) {
+            df$.value <- ave(df$.value, df$.line, FUN = .zscore)
+        }
 
         # Both tables have the same times, so the same gaps.
         visit <- is.factor(time)
-        df <- .break_gaps(.order_time(df, ".time", ".feature"), ".time",
-            ".feature", max.gap, visit)
-        means <- .break_gaps(.order_time(means, ".time", ".cluster"),
-            ".time", ".cluster", max.gap, visit)
+        df <- .break_gaps(.order_time(df, ".time", ".line"), ".time",
+            ".line", max.gap, visit)
+        means <- NULL
+        if (clusters) {
+            means <- aggregate(.value ~ .cluster + .time, data = df,
+                FUN = mean, na.action = na.pass)
+            means <- .break_gaps(.order_time(means, ".time", ".cluster"),
+                ".time", ".cluster", max.gap, visit)
+            means$.time <- .time_restore(means$.time, time)
+        }
         df$.time <- .time_restore(df$.time, time)
-        means$.time <- .time_restore(means$.time, time)
-        ylab <- paste(if (scale) "Scaled mean" else "Mean", assay.type)
-        .plot_profiles(df, means, time.col, ylab, events, levels(time), ...)
+        ylab <- if (clusters) {
+            paste(if (scale) "Scaled mean" else "Mean", assay.type)
+        } else if (scale) {
+            paste("Scaled", assay.type)
+        } else {
+            assay.type
+        }
+        lines <- if (is.null(highlight)) .profile_lines(df, means, ...) else
+            .highlight_lines(df, means, unique(highlight), ...)
+        panels <- if (clusters) facet_wrap(vars(.data$.cluster)) else
+            if (!is.null(group)) facet_wrap(vars(.data$.panel))
+        .plot_profiles(df, lines, panels, time.col, ylab, events,
+            levels(time))
     }
 )
+
+# Error unless clust.col is a column of rowData(x). With highlight, the
+# message names the way without clusters.
+#' @importFrom SummarizedExperiment rowData
+.check_clusters <- function(x, clust.col, highlight) {
+    if (!is.null(highlight) && !(.is_one_name(clust.col) &&
+            clust.col %in% names(rowData(x)))) {
+        stop("'clust.col' must be one column name of rowData(x), or NULL ",
+            "for one panel per subject.", call. = FALSE)
+    }
+    .require_column(x, clust.col, where = "rowData")
+}
+
+# Error unless highlight is NULL or names of rows of x, no more than there
+# are colours.
+.check_highlight <- function(x, highlight) {
+    if (is.null(highlight)) {
+        return(invisible())
+    }
+    if (!is.character(highlight) || length(highlight) == 0L) {
+        stop("'highlight' must be NULL or row names of 'x'.", call. = FALSE)
+    }
+    unknown <- setdiff(highlight, rownames(x))
+    if (length(unknown) > 0L) {
+        stop("'highlight' must be row names of 'x'; not found: ",
+            toString(unknown), ".", call. = FALSE)
+    }
+    n <- length(unique(highlight))
+    most <- length(c(.okabe_ito, .more_colours))
+    if (n > most) {
+        stop("'highlight' has ", n, " features, but there are only ", most,
+            " colours for them.", call. = FALSE)
+    }
+}
+
+# The features to draw: those of features or the top ones, and all of
+# highlight. x has no features without a cluster.
+#' @importFrom SummarizedExperiment assay
+.highlight_features <- function(x, highlight, assay.type, features, top) {
+    lost <- setdiff(highlight, rownames(x))
+    if (length(lost) > 0L) {
+        stop("'highlight' has features without a cluster: ",
+            toString(lost), ".", call. = FALSE)
+    }
+    .check_assay_name(x, assay.type)
+    union(.select_features(assay(x, assay.type), features, top %||% Inf),
+        highlight)
+}
 
 # v minus its mean, divided by its standard deviation; a constant v
 # becomes 0.
@@ -153,21 +281,66 @@ setMethod("plotProfiles", signature = c(x = "SummarizedExperiment"),
     (v - mean(v, na.rm = TRUE)) / if (isTRUE(s > 0)) s else 1
 }
 
+# Feature lines in grey under the bold mean of each cluster.
 #' @importFrom utils modifyList
-#' @importFrom ggplot2 ggplot aes .data geom_line facet_wrap vars labs
-#'   scale_x_continuous
-.plot_profiles <- function(df, means, time.col, ylab, events, levels,
-        ...) {
+#' @importFrom ggplot2 aes .data geom_line
+.profile_lines <- function(df, means, ...) {
+    list(do.call(geom_line, c(list(aes(group = interaction(.data$.feature,
+        .data$.segment))), modifyList(list(colour = "grey50", alpha = 0.5),
+            list(...)))),
+        geom_line(aes(group = .data$.segment), data = means,
+            colour = .okabe_ito[[1L]], linewidth = 1.2))
+}
+
+# Lines of the features of highlight, each in its colour, over the mean of
+# each cluster, if any, over thin grey lines of all other features.
+#' @importFrom utils modifyList
+#' @importFrom ggplot2 aes .data geom_line geom_point labs
+#' @importFrom stats setNames
+.highlight_lines <- function(df, means, highlight, ...) {
+    n <- length(setdiff(unique(as.character(df$.feature)), highlight))
+    rest <- paste0("other features (n = ", n, ")")
+    named <- as.character(df$.feature) %in% highlight
+    df$.key <- factor(ifelse(named, as.character(df$.feature), rest),
+        levels = c(highlight, if (n > 0L) rest))
+    line <- aes(group = interaction(.data$.line, .data$.segment),
+        colour = .data$.key)
+    lone <- .lone_values(df)
+    points <- function(keep, size) if (any(keep)) geom_point(
+        aes(colour = .data$.key), data = df[keep, , drop = FALSE],
+        size = size, show.legend = FALSE)
+    list(if (n > 0L) do.call(geom_line, c(list(line,
+            data = df[!named, , drop = FALSE]),
+            modifyList(list(linewidth = 0.3, alpha = 0.7), list(...)))),
+        points(lone & !named, 0.4),
+        if (!is.null(means)) geom_line(aes(group = .data$.segment),
+            data = means, colour = "black", linewidth = 1),
+        geom_line(line, data = df[named, , drop = FALSE], linewidth = 0.7),
+        points(lone & named, 1),
+        .scale_categorical("colour", limits = levels(df$.key),
+            grey = setNames("grey65", rest)),
+        labs(colour = "feature"))
+}
+
+# Values that no line reaches: those whose neighbours in the same line and
+# segment are missing. df is sorted by line and time.
+.lone_values <- function(df) {
+    n <- nrow(df)
+    known <- !is.na(df$.value)
+    joined <- known[-1L] & known[-n] & df$.line[-1L] == df$.line[-n] &
+        df$.segment[-1L] == df$.segment[-n]
+    known & !c(FALSE, joined) & !c(joined, FALSE)
+}
+
+#' @importFrom ggplot2 ggplot aes .data labs scale_x_continuous
+.plot_profiles <- function(df, lines, panels, time.col, ylab, events,
+        levels) {
     ggplot(df, aes(x = .data$.time, y = .data$.value)) +
         .events_layer(events, "bands", text = TRUE, x = df$.time) +
-        do.call(geom_line, c(list(aes(group = interaction(.data$.feature,
-            .data$.segment))), modifyList(list(colour = "grey50",
-            alpha = 0.5), list(...)))) +
-        geom_line(aes(group = .data$.segment), data = means,
-            colour = .okabe_ito[[1L]], linewidth = 1.2) +
+        lines +
         list(.events_layer(events, "markers", text = TRUE, x = df$.time),
             .label_room(events),
-            facet_wrap(vars(.data$.cluster)),
+            panels,
             if (!is.null(levels)) scale_x_continuous(
                 breaks = seq_along(levels), labels = levels),
             labs(x = time.col, y = ylab),
