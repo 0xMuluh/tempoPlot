@@ -11,7 +11,7 @@ as lines, a strip of states and a strip of events."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.99</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.103</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -128,8 +128,9 @@ bottom, one per row, with columns <code>start</code>, and optionally
 <code>end</code> have the type of <code>time.col</code>; for visits, they are
 visit levels. Events with an <code>end</code> are drawn as bands, the others
 as vertical lines, with their <code>label</code> beside them. Events with a
-<code>group</code> column are drawn for their subject only.
-(Default: <code>NULL</code>)</p></dd>
+<code>group</code> column are drawn for their subject only. A column
+<code>track</code>, such as the drug or the type of event, gives each of its
+values a row of its own; see Details. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-max-gap">max.gap<a class="anchor" aria-label="anchor" href="#arg-max-gap"></a></dt>
@@ -160,6 +161,17 @@ the events, and the same breaks. Only the bottom track shows the time
 axis, and the legends of all tracks are collected on the right. The
 layout follows the subject timelines of Gajer et al. (2012), Figs 3 and
 5, Zhou et al. (2019), Fig. 6b, and David et al. (2014), Fig. 1.</p>
+<p>Without a column <code>track</code> in <code>events</code>, bands that overlap in
+time are drawn over each other. With it, each track is a row with its
+name on the axis, as the antibiotics above the composition in Morjaria et
+al. (2019), Fig. 4. The rows are in the order of the factor levels, or
+sorted, from top to bottom. Events of one track that overlap or touch, or
+whose labels would meet, are drawn below each other within its row, so
+the height of a row says nothing about the dose. A <code>label</code> that
+repeats the name of its track is not written. Events whose
+<code>track</code> is <code>NA</code> are in a last row, "other". An event without
+an <code>end</code> is a line at its <code>start</code>, also if it is a course whose
+end is not known.</p>
 <p>Draws with the <span class="pkg">patchwork</span> package. A single track is changed with
 <code>p[[i]] &lt;- p[[i]] + ...</code>, all of them with <code>p &amp; ...</code>.</p>
     </div>
@@ -171,6 +183,9 @@ doi:10.1186/gb-2014-15-7-r89</p>
 <p>Gajer P, et al. (2012). Temporal dynamics of the human vaginal
 microbiota. <em>Science Translational Medicine</em> 4(132):132ra52.
 doi:10.1126/scitranslmed.3003605</p>
+<p>Morjaria S, et al. (2019). Antibiotic-induced shifts in fecal microbiota
+density and composition during hematopoietic stem cell transplantation.
+<em>Infection and Immunity</em> 87(9):e00206-19. doi:10.1128/IAI.00206-19</p>
 <p>Zhou W, et al. (2019). Longitudinal multi-omics of host-microbe
 dynamics in prediabetes. <em>Nature</em> 569(7758):663-671.
 doi:10.1038/s41586-019-1236-x</p>
@@ -207,6 +222,34 @@ doi:10.1038/s41586-019-1236-x</p>
 <span class="r-in"><span><span class="va">p</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">p</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">p</span> <span class="op">&amp;</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTimeline-2.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Drugs given at the same time, one row per drug. The patient, the counts</span></span></span>
+<span class="r-in"><span><span class="co"># and the courses are invented</span></span></span>
+<span class="r-in"><span><span class="va">day</span> <span class="op">&lt;-</span> <span class="fl">0</span><span class="op">:</span><span class="fl">28</span></span></span>
+<span class="r-in"><span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">1000</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    Blautia <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="fl">10</span> <span class="op">-</span> <span class="va">day</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.1</span>,</span></span>
+<span class="r-in"><span>    Bacteroides <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="op">(</span><span class="fl">14</span> <span class="op">-</span> <span class="va">day</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.2</span>,</span></span>
+<span class="r-in"><span>    Enterococcus <span class="op">=</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="va">day</span> <span class="op">-</span> <span class="fl">14</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="fl">24</span> <span class="op">-</span> <span class="va">day</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.01</span>,</span></span>
+<span class="r-in"><span>    Akkermansia <span class="op">=</span> <span class="fl">0.3</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="va">day</span> <span class="op">-</span> <span class="fl">20</span><span class="op">)</span> <span class="op">+</span> <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"day"</span>, <span class="va">day</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">se</span> <span class="op">&lt;-</span> <span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">SummarizedExperiment</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>counts <span class="op">=</span> <span class="va">counts</span><span class="op">)</span>, colData <span class="op">=</span> <span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/DataFrame-class.html" class="external-link">DataFrame</a></span><span class="op">(</span>day <span class="op">=</span> <span class="va">day</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    rowData <span class="op">=</span> <span class="fu">S4Vectors</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/S4Vectors/man/DataFrame-class.html" class="external-link">DataFrame</a></span><span class="op">(</span>phylum <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Bacillota"</span>,</span></span>
+<span class="r-in"><span>        <span class="st">"Bacteroidota"</span>, <span class="st">"Bacillota"</span>, <span class="st">"Verrucomicrobiota"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    track <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ciprofloxacin"</span>, <span class="st">"meropenem"</span>, <span class="st">"vancomycin"</span>, <span class="st">"vancomycin"</span>,</span></span>
+<span class="r-in"><span>        <span class="st">"fever"</span>, <span class="st">"fever"</span>, <span class="cn">NA</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">10</span>, <span class="fl">11</span>, <span class="fl">14</span>, <span class="fl">10</span>, <span class="fl">13</span>, <span class="fl">7</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    end <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">11</span>, <span class="fl">18</span>, <span class="fl">15</span>, <span class="fl">21</span>, <span class="cn">NA</span>, <span class="cn">NA</span>, <span class="cn">NA</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    label <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="cn">NA</span>, <span class="st">"IV"</span>, <span class="st">"oral"</span>, <span class="cn">NA</span>, <span class="cn">NA</span>, <span class="st">"infusion"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">events</span><span class="op">$</span><span class="va">track</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">events</span><span class="op">$</span><span class="va">track</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ciprofloxacin"</span>,</span></span>
+<span class="r-in"><span>    <span class="st">"meropenem"</span>, <span class="st">"vancomycin"</span>, <span class="st">"fever"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu">plotTimeline</span><span class="op">(</span><span class="va">se</span>, time.col <span class="op">=</span> <span class="st">"day"</span>, events <span class="op">=</span> <span class="va">events</span>,</span></span>
+<span class="r-in"><span>    parent.col <span class="op">=</span> <span class="st">"phylum"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">p</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">p</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"Genus by phylum"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">p</span> <span class="op">+</span> <span class="fu">patchwork</span><span class="fu">::</span><span class="fu"><a href="https://patchwork.data-imaginist.com/reference/plot_annotation.html" class="external-link">plot_annotation</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"An invented patient"</span><span class="op">)</span> <span class="op">&amp;</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotTimeline-3.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

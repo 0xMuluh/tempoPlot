@@ -13,7 +13,7 @@ subject's first sample or to an event."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.99</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.103</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,6 +72,7 @@ subject's first sample or to an event.</p>
 <span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  facet.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max.gap <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  n.table <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -264,6 +265,14 @@ units. For visits, <code>NULL</code> breaks lines at visits without a
 sample; otherwise <code>NULL</code> never breaks lines. (Default: <code>NULL</code>)</p></dd>
 
 
+<dt id="arg-n-table">n.table<a class="anchor" aria-label="anchor" href="#arg-n-table"></a></dt>
+<dd><p><code>Logical scalar</code>. Should the number of subjects with a
+value of <code>y</code> be written below the panel, per <code>group.by</code> group
+and visit? For other times, see Details. Needs <code>group</code>, and a
+<code>group.by</code> with groups, not numbers. Not combined with
+<code>detection</code>. (Default: <code>FALSE</code>)</p></dd>
+
+
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
 <dd><p><code>Character scalar</code> or <code>integer scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiment to plot; its samples get
@@ -298,6 +307,28 @@ treatment and whether they return to the start in the washout. They do not
 estimate the effect of the treatment, which needs a model with treatment,
 period and sequence. The mean at each time is over the samples at that
 time, so subjects who drop out change it.</p>
+<p><strong>Numbers below the panel.</strong> <code>n.table = TRUE</code> counts subjects,
+not samples, among the values that are drawn: after <code>align.to</code>,
+<code>baseline</code> and <code>rolling</code>, and without missing values of
+<code>y</code>. With visits, there is a column for each visit. With numbers or
+dates as time, there is a column for each sampled time if most times have
+several samples and all are at least 1/15 of the time axis apart. Else,
+where nearly every sample has its own time, lines divide the table at the
+breaks of the time axis. Each number is then the subjects with at least one
+sample from the line on its left up to, but not at, the line on its right;
+the last column also includes the line on its right. With <code>period</code>, the
+columns are always the four quarters of the cycle. A number per interval is
+not the number of subjects at one time, nor the number behind a point of a
+curve. A subject counts once per column, but in several columns if it is
+sampled again, so the columns do not add up to the number of subjects. A
+subject whose group changes counts in each of its groups. The numbers do not
+tell why subjects are missing. Numbers that would overlap are left out; 0 is
+written as 0.</p>
+<p>The table is placed by the scale of the y axis and the theme. Titles and
+single settings of <code>theme()</code> can be added as usual, but another y
+scale or a complete theme such as <code>theme_bw()</code> breaks its layout. A
+layer added to the plot is also drawn in the table unless its data have a
+column <code>.part</code> with the value <code>"values"</code>.</p>
 <p>A trend of <code>y</code> within a window raises the rolling variance and
 autocorrelation by itself. Dakos et al. (2012) therefore remove slow
 trends, by subtracting a Gaussian smooth of the series, before they
@@ -382,6 +413,25 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, y <span class="op">=</span> <span class="st">"Diversity"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotTrend-4.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The same with the number of subjects at each visit</span></span></span>
+<span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"diversity"</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>,</span></span>
+<span class="r-in"><span>    group.by <span class="op">=</span> <span class="st">"sex"</span>, smooth <span class="op">=</span> <span class="st">"median"</span>, band <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.25</span>, <span class="fl">0.75</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    show.individuals <span class="op">=</span> <span class="cn">FALSE</span>, n.table <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, y <span class="op">=</span> <span class="st">"Diversity"</span>, colour <span class="op">=</span> <span class="st">"Sex"</span>,</span></span>
+<span class="r-in"><span>        fill <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotTrend-5.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># By the time of each sample in the first year, with the subjects sampled</span></span></span>
+<span class="r-in"><span><span class="co"># in each interval: nobody was sampled between 4 and 6 months, so the curves</span></span></span>
+<span class="r-in"><span><span class="co"># rest on no data there</span></span></span>
+<span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span><span class="op">[</span>, <span class="va">tse</span><span class="op">$</span><span class="va">time</span> <span class="op">&lt;</span> <span class="fl">12</span><span class="op">]</span>, y <span class="op">=</span> <span class="st">"diversity"</span>, time.col <span class="op">=</span> <span class="st">"time"</span>,</span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"subject"</span>, group.by <span class="op">=</span> <span class="st">"sex"</span>, smooth <span class="op">=</span> <span class="st">"loess"</span>,</span></span>
+<span class="r-in"><span>    n.table <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time from the first sample (months)"</span>,</span></span>
+<span class="r-in"><span>        y <span class="op">=</span> <span class="st">"Diversity"</span>, colour <span class="op">=</span> <span class="st">"Sex"</span>, fill <span class="op">=</span> <span class="st">"Sex"</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>'group' has 1 subjects with a single sample.</span>
+<span class="r-plt img"><img src="plotTrend-6.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Mean diversity per visit and sex from a linear model, with 95%</span></span></span>
 <span class="r-in"><span><span class="co"># confidence intervals; each subject has one sample per visit</span></span></span>
 <span class="r-in"><span><span class="va">cd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -392,7 +442,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"diversity"</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>,</span></span>
 <span class="r-in"><span>    group.by <span class="op">=</span> <span class="st">"sex"</span>, fit <span class="op">=</span> <span class="va">means</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, y <span class="op">=</span> <span class="st">"Diversity"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-5.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-7.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Acetate in three replicate bioreactors sampled every few hours</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"minimalgut"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
@@ -400,7 +450,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"Acetate"</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>,</span></span>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, group.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, colour <span class="op">=</span> <span class="cn">NULL</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-6.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-8.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Fitted acetate of each bioreactor from a cubic time trend per reactor</span></span></span>
 <span class="r-in"><span><span class="va">cd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="fu">SummarizedExperiment</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/SummarizedExperiment/man/SummarizedExperiment-class.html" class="external-link">colData</a></span><span class="op">(</span><span class="va">tse</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -410,7 +460,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, group.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
 <span class="r-in"><span>    fit <span class="op">=</span> <span class="st">"fitted"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, colour <span class="op">=</span> <span class="cn">NULL</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-7.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-9.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Hours since Blautia hydrogenotrophica was added at 152 h, against the</span></span></span>
 <span class="r-in"><span><span class="co"># range of acetate before it was added, with loess curves fitted</span></span></span>
@@ -424,7 +474,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>        ymin <span class="op">=</span> <span class="va">before</span><span class="op">[</span><span class="fl">1L</span><span class="op">]</span>, ymax <span class="op">=</span> <span class="va">before</span><span class="op">[</span><span class="fl">2L</span><span class="op">]</span>, alpha <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time since Blautia was added (h)"</span>,</span></span>
 <span class="r-in"><span>        colour <span class="op">=</span> <span class="cn">NULL</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-8.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-10.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Share of bioreactors where Blautia was detected, and its counts when</span></span></span>
 <span class="r-in"><span><span class="co"># detected</span></span></span>
@@ -433,7 +483,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>    smooth <span class="op">=</span> <span class="st">"mean"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time since Blautia was added (h)"</span>,</span></span>
 <span class="r-in"><span>        y <span class="op">=</span> <span class="st">"Blautia hydrogenotrophica"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-9.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-11.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Acetate over the day, one line per day and bioreactor</span></span></span>
 <span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"Acetate"</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>,</span></span>
@@ -441,14 +491,14 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>    period <span class="op">=</span> <span class="fl">24</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h) within a period of 24 h"</span>,</span></span>
 <span class="r-in"><span>        colour <span class="op">=</span> <span class="cn">NULL</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-10.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-12.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Rolling variance of acetate over 10 samples</span></span></span>
 <span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"Acetate"</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>,</span></span>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, group.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
 <span class="r-in"><span>    rolling <span class="op">=</span> <span class="st">"variance"</span>, window <span class="op">=</span> <span class="fl">10</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, colour <span class="op">=</span> <span class="cn">NULL</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-11.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-13.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Acetate with the batch phase and the addition of Blautia marked</span></span></span>
 <span class="r-in"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">152</span><span class="op">)</span>, end <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">24</span>, <span class="cn">NA</span><span class="op">)</span>,</span></span>
@@ -457,7 +507,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, group.by <span class="op">=</span> <span class="st">"StudyIdentifier"</span>,</span></span>
 <span class="r-in"><span>    events <span class="op">=</span> <span class="va">events</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, colour <span class="op">=</span> <span class="cn">NULL</span>, fill <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-12.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-14.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Simulated daily rhythm: six people sampled every three hours for two</span></span></span>
 <span class="r-in"><span><span class="co"># days, with the night from 22 to 6 and a cosinor curve with its 95%</span></span></span>
@@ -478,7 +528,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span>    period <span class="op">=</span> <span class="fl">24</span>, fit <span class="op">=</span> <span class="va">curve</span>,</span></span>
 <span class="r-in"><span>    events <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>start <span class="op">=</span> <span class="fl">22</span>, end <span class="op">=</span> <span class="fl">6</span>, label <span class="op">=</span> <span class="st">"night"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Hour of the day"</span>, y <span class="op">=</span> <span class="st">"Diversity"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-13.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-15.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Simulated crossover trial: each sequence of treatments has its own</span></span></span>
 <span class="r-in"><span><span class="co"># panel and its own bands</span></span></span>
@@ -498,7 +548,7 @@ malnourished Bangladeshi children. <em>Nature</em> 510(7505):417-421.</p>
 <span class="r-in"><span><span class="fu">plotTrend</span><span class="op">(</span><span class="va">tse</span>, y <span class="op">=</span> <span class="st">"butyrate"</span>, time.col <span class="op">=</span> <span class="st">"week"</span>, group <span class="op">=</span> <span class="st">"person"</span>,</span></span>
 <span class="r-in"><span>    facet.by <span class="op">=</span> <span class="st">"sequence"</span>, smooth <span class="op">=</span> <span class="st">"mean"</span>, events <span class="op">=</span> <span class="va">events</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Week"</span>, y <span class="op">=</span> <span class="st">"Butyrate (mM)"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotTrend-14.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotTrend-16.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

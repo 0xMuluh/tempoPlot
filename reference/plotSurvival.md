@@ -2,7 +2,9 @@
 
 `plotSurvival()` draws Kaplan-Meier curves of the time from each
 subject's first sample to an event: dropout, the arrival or loss of a
-feature, leaving the first state, or a clinical outcome.
+feature, leaving the first state, or a clinical outcome. When another
+event can come first, such as death, `competing` gives the cumulative
+incidence instead.
 
 ## Usage
 
@@ -24,6 +26,8 @@ plotSurvival(
   end = NULL,
   tolerance = 0,
   risk.table = FALSE,
+  competing = NULL,
+  show.competing = TRUE,
   ...
 )
 
@@ -100,8 +104,9 @@ plotSurvival(x, ..., experiment = 1L)
 
   The planned end of sampling, for `event = "dropout"`: one time of the
   type of `time.col`, or the name of a column from `colData(x)` with
-  such a time for each subject. If `NULL`, the latest time in `x`.
-  (Default: `NULL`)
+  such a time for each subject. If `NULL`, the latest time in `x`. With
+  `competing`, the time until which each subject was followed for both
+  events; see Details. (Default: `NULL`)
 
 - tolerance:
 
@@ -113,6 +118,20 @@ plotSurvival(x, ..., experiment = 1L)
 
   `Logical scalar`. Should the number of subjects at risk be written
   below the curves, at the breaks of the time axis? (Default: `FALSE`)
+
+- competing:
+
+  `Character scalar`. Specifies the column from `colData(x)` with the
+  time of a competing event for each subject, such as death, relapse or
+  discharge: of the type of `time.col`, the same in all samples of a
+  subject, and NA for subjects without it. The curves then show the
+  cumulative incidence of `event`, rising from 0. Not available for
+  `event = "dropout"`. (Default: `NULL`)
+
+- show.competing:
+
+  `Logical scalar`. Should the cumulative incidence of the competing
+  event be drawn too, as a dashed line? (Default: `TRUE`)
 
 - experiment:
 
@@ -141,9 +160,43 @@ as dropouts, so a message gives their number.
 
 For `"arrival"` and `"loss"`, only subjects without and with the feature
 at their first sample are at risk. The number at risk at a time counts
-the subjects whose event or last sample is not before it. Times are in
-`time.col` units: days for `Date`, hours for `POSIXct` times and visit
-steps for visits.
+the subjects whose event or last sample is not before it. With
+`competing`, a subject is at risk until `event`, the competing event or
+`end` (without `end`, its last sample), whichever comes first. Times are
+in `time.col` units: days for `Date`, hours for `POSIXct` times and
+visit steps for visits.
+
+**Competing events.** With `competing`, the curve gives, at each time,
+the estimated share of all subjects at risk at the start who have had
+`event` by then, before the competing event. It is the Aalen-Johansen
+estimate of [`survfit`](https://rdrr.io/pkg/survival/man/survfit.html).
+The solid and the dashed line together are the share with either event.
+The band is the 95% confidence interval of the solid line from the same
+fit, on the log-log scale; the dashed line has none.
+
+One minus a Kaplan-Meier curve that treats the competing event as
+censoring is too high. Censoring means that the event can still come
+later, so the estimate gives subjects who died the same chance of the
+event as those who are still followed (Austin et al. 2016). Latouche et
+al. (2013) advise to report the incidence of all events, because a
+treatment may lower the incidence of one event merely by making the
+other more frequent. No test is drawn. A log-rank test compares rates
+among the subjects still without an event, not these curves; for the
+curves, use Gray's test.
+
+The first of the two events counts, and `event` if both have the same
+time. As `event` is only seen in samples, one that happened between the
+last sample and the competing event is missed. Subjects whose competing
+event is not after their first sample are left out with a message.
+
+A subject without either event is censored at its last sample, or at
+`end` if given. The competing event often comes after the last sample.
+If the others were censored at their last sample, only the subjects who
+die would be left at risk, and the incidence of death would rise to 1.
+So `end` is then needed: one time, or a column with the end of the study
+or the last contact of each subject. Events after `end` are not counted.
+From its last sample to `end`, a subject counts as without `event`, so
+an `end` long after the last samples makes the curve of `event` too low.
 
 With `risk.table = TRUE`, the scale of the y axis and the theme also
 place the table. Titles and single settings of `theme()` can be added as
@@ -152,9 +205,18 @@ breaks its layout.
 
 ## References
 
+Austin PC, Lee DS, Fine JP (2016). Introduction to the analysis of
+survival data in the presence of competing risks. *Circulation*
+133(6):601-609. doi:10.1161/CIRCULATIONAHA.115.017719
+
 Kaplan EL, Meier P (1958). Nonparametric estimation from incomplete
 observations. *Journal of the American Statistical Association*
 53(282):457-481.
+
+Latouche A, et al. (2013). A competing risks analysis should report
+results on all cause-specific hazards and cumulative incidence
+functions. *Journal of Clinical Epidemiology* 66(6):648-653.
+doi:10.1016/j.jclinepi.2012.09.017
 
 ## Examples
 
@@ -173,4 +235,30 @@ plotSurvival(tse, time.col = "time", group = "subject",
 tse$visit <- factor(ave(tse$time, tse$subject, FUN = rank))
 plotSurvival(tse, time.col = "visit", group = "subject") +
     ggplot2::labs(x = "Visits after the first")
+
+
+# Simulated patients, no real data: samples every three days, the first day
+# with a gut dominated by Enterococcus, and death as competing event.
+# Patients were followed until a planned last day
+set.seed(1)
+n <- 100
+patients <- data.frame(patient = paste0("P", seq_len(n)),
+    antibiotic = rep(c("broad", "narrow"), each = n / 2),
+    followed = sample(30:60, n, replace = TRUE))
+first <- rexp(n, rep(c(1 / 40, 1 / 100), each = n / 2))
+patients$death <- round(4 + rexp(n, 1 / 90))
+patients$death[patients$death > patients$followed] <- NA
+samples <- merge(patients, data.frame(day = seq(0, 60, by = 3)))
+samples <- samples[samples$day <= pmin(samples$followed, samples$death,
+    na.rm = TRUE), ]
+samples$domination <- samples$day > first[match(samples$patient,
+    patients$patient)]
+tse <- SummarizedExperiment::SummarizedExperiment(
+    colData = S4Vectors::DataFrame(samples))
+plotSurvival(tse, time.col = "day", group = "patient",
+    event = "outcome", event.col = "domination", competing = "death",
+    end = "followed", group.by = "antibiotic", risk.table = TRUE) +
+    ggplot2::labs(x = "Day", y = "Cumulative incidence",
+        colour = "Antibiotics", fill = "Antibiotics", linetype = "Event",
+        title = "Simulated patients")
 ```

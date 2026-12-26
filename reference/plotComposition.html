@@ -11,7 +11,7 @@ subjects."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.99</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.103</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,6 +60,7 @@ subjects.</p>
 <span>  level <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"subject"</span>, <span class="st">"group"</span><span class="op">)</span>,</span>
 <span>  group.by <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  max.gap <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  parent.col <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -150,6 +151,14 @@ visits, <code>NULL</code> breaks them at visits without a sample; otherwise
 area; bars show it. (Default: <code>NULL</code>)</p></dd>
 
 
+<dt id="arg-parent-col">parent.col<a class="anchor" aria-label="anchor" href="#arg-parent-col"></a></dt>
+<dd><p><code>Character scalar</code>. Specifies the column from
+<code>rowData(x)</code> that contains the parent of each feature, such as
+the phylum of a genus. Each parent has its own hue and its features
+are shades of it, stacked next to each other. If <code>NULL</code>, each
+feature has its own hue. (Default: <code>NULL</code>)</p></dd>
+
+
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
 <dd><p><code>Character scalar</code> or <code>integer scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiment to plot; its samples get
@@ -170,6 +179,31 @@ are centred on their times.</p>
 <p>Samples whose total is <code>NA</code>, or zero with
 <code>as.relative = TRUE</code>, have no composition and are left out with a
 message.</p>
+<p>With <code>parent.col</code>, the parents are stacked, and listed in the
+legend, in the order of their first feature in the selection, so the
+parent of the most abundant feature is on top. Features without a parent
+form the group "unknown", below the others. Within a parent, the
+features keep the order of the selection, from dark to light.</p>
+<p>"Other" is grey and holds the remaining features of all parents, so the
+height of a hue is the sum of the features drawn, not the total of the
+parent. For totals, agglomerate <code>x</code> to the parents. The colours
+follow the order and number of the features drawn, so a feature can have
+another colour in another plot. One hue per phylum with shades for its
+genera follows Dahl et al. (2022), with other colours.</p>
+<p>At most five parents of five features each are drawn, because more shades
+cannot be told apart; "unknown" counts as one of the five. Beyond that, an
+error asks for fewer features. Readers with red-green colour blindness can
+tell the first three hues apart (blue, gold and magenta), but to them the
+fourth (green) can look like the gold or the magenta, and the fifth
+(violet) like the blue or the magenta. With blue-yellow colour blindness,
+which is rare, gold and magenta can already look alike. The parents are
+then told only by their order, which is that of the legend.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Dahl EM, et al. (2022). microshades: an R package for improving color
+accessibility and organization of microbiome data. <em>Microbiology
+Resource Announcements</em> 11(11):e00795-22. doi:10.1128/mra.00795-22</p>
     </div>
 
     <div class="section level2">
@@ -182,6 +216,13 @@ message.</p>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotComposition-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The same species in the colours of their phyla</span></span></span>
+<span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"Time_hr_num"</span>,</span></span>
+<span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, top <span class="op">=</span> <span class="fl">8</span>, layout <span class="op">=</span> <span class="st">"area"</span>,</span></span>
+<span class="r-in"><span>    parent.col <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, fill <span class="op">=</span> <span class="st">"Species by phylum"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotComposition-2.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Biomass of each species, relative abundance times optical density,</span></span></span>
 <span class="r-in"><span><span class="co"># as a stream</span></span></span>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="va">tse</span><span class="op">[</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">tse</span><span class="op">$</span><span class="va">OpticalDensity</span><span class="op">)</span><span class="op">]</span></span></span>
@@ -193,7 +234,7 @@ message.</p>
 <span class="r-in"><span>    group <span class="op">=</span> <span class="st">"StudyIdentifier"</span>, assay.type <span class="op">=</span> <span class="st">"biomass"</span>, top <span class="op">=</span> <span class="fl">8</span>,</span></span>
 <span class="r-in"><span>    as.relative <span class="op">=</span> <span class="cn">FALSE</span>, layout <span class="op">=</span> <span class="st">"stream"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Time (h)"</span>, y <span class="op">=</span> <span class="st">"Biomass"</span>, fill <span class="op">=</span> <span class="st">"Species"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotComposition-2.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotComposition-3.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Phyla of five subjects over their visits</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"hitchip1006"</span>, package <span class="op">=</span> <span class="st">"miaTime"</span><span class="op">)</span></span></span>
@@ -205,13 +246,13 @@ message.</p>
 <span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/agglomerate-methods.html" class="external-link">agglomerateByRank</a></span><span class="op">(</span><span class="va">tse</span>, rank <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, fill <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotComposition-3.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotComposition-4.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Mean phylum composition by sex at each visit</span></span></span>
 <span class="r-in"><span><span class="fu">plotComposition</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"visit"</span>, group <span class="op">=</span> <span class="st">"subject"</span>,</span></span>
 <span class="r-in"><span>    level <span class="op">=</span> <span class="st">"group"</span>, group.by <span class="op">=</span> <span class="st">"sex"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, fill <span class="op">=</span> <span class="st">"Phylum"</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="plotComposition-4.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotComposition-5.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Bars at the sampling times: with max.gap = 1, each bar covers its own</span></span></span>
 <span class="r-in"><span><span class="co"># day, and days without a sample stay blank</span></span></span>
@@ -222,7 +263,7 @@ message.</p>
 <span class="r-in"><span>    max.gap <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Day"</span>, fill <span class="op">=</span> <span class="st">"Genus"</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Removed 43 samples with a total of zero or NA.</span>
-<span class="r-plt img"><img src="plotComposition-5.png" alt="" width="700" height="433"></span>
+<span class="r-plt img"><img src="plotComposition-6.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

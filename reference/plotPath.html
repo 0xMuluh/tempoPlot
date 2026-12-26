@@ -11,7 +11,7 @@ such as features or colData columns."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.99</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.103</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -66,6 +66,7 @@ such as features or colData columns.</p>
 <span>  lag <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  animate <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  max.gap <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reference <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -186,6 +187,16 @@ sample; otherwise <code>NULL</code> never breaks paths. The movement field
 and lag plots pair samples within paths only. (Default: <code>NULL</code>)</p></dd>
 
 
+<dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>
+<dd><p><code>Character scalar</code>. Specifies a column of
+<code>TRUE</code> and <code>FALSE</code> in <code>colData(x)</code> that marks reference
+samples, such as healthy donors, the rest of a cohort or the samples
+before a treatment. They belong to no path and are drawn behind the
+paths, as grey points and the region that holds 90% of them. The column
+must not have missing values. Cannot be combined with <code>lag</code> or
+<code>origin = "baseline"</code>. (Default: <code>NULL</code>)</p></dd>
+
+
 <dt id="arg-experiment">experiment<a class="anchor" aria-label="anchor" href="#arg-experiment"></a></dt>
 <dd><p><code>Character scalar</code> or <code>integer scalar</code>. For a
 <code>MultiAssayExperiment</code>, the experiment to plot; its samples get
@@ -213,6 +224,35 @@ even when subjects only vary at random around a stable state: an extreme
 sample is usually followed by a less extreme one (regression to the
 mean). Arrows to the middle alone are therefore no sign of attraction,
 and an arrow from few samples may show the path of one subject.</p>
+<p>The region of the <code>reference</code> samples is where a Gaussian kernel
+estimate of their density is highest, cut at the level that leaves at
+least 90% of them inside. The kernel is narrower where the samples are
+dense. The region can have several parts. With <code>x.var</code> and
+<code>y.var</code> it ends at the smallest and largest values of the reference
+samples, so that it covers no impossible values such as negative
+abundances; samples at these values lie on its edge. The legend gives the
+number of samples and of their subjects; each sample counts once, so
+subjects with more samples weigh more. With fewer than 20 reference
+samples only the points are drawn, with a message.</p>
+<p>The time of a reference sample is used only to break the path of its
+subject there; at the time of another sample of the subject, the path
+breaks before that sample. Without <code>group</code>, it is not known whose
+the reference samples are, and they break no path.</p>
+<p>The region describes the reference samples and is no test. One reference
+sample in ten lies outside it, so a path that leaves it is not unusual by
+that alone. It is drawn in two axes only: a sample inside it can be far
+from all reference samples on the other axes. Nor does <code>plotPath()</code>
+compute the ordination again: the positions depend on which samples made
+it, so compute it from the reference samples and the followed samples
+together, and expect other positions with other samples. Density contours
+of samples before treatment, with paths over them, are in Anthony et al.
+(2022, doi:10.1016/j.celrep.2022.110649, Fig 5A).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Anthony WE, et al. (2022). Acute and persistent effects of commonly used
+antibiotics on the gut microbiome and resistome in healthy adults.
+<em>Cell Reports</em> 39(2):110649.</p>
     </div>
 
     <div class="section level2">
@@ -265,6 +305,15 @@ and an arrow from few samples may show the path of one subject.</p>
 <span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"time"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span></span>
 <span class="r-in"><span>    field <span class="op">=</span> <span class="fl">6</span>, arrows <span class="op">=</span> <span class="cn">FALSE</span>, alpha <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotPath-6.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The subjects sampled five times, among all other subjects of the cohort</span></span></span>
+<span class="r-in"><span><span class="va">cohort</span><span class="op">$</span><span class="va">others</span> <span class="op">&lt;-</span> <span class="op">!</span><span class="va">cohort</span><span class="op">$</span><span class="va">subject</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">samples</span> <span class="op">==</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">tse</span> <span class="op">&lt;-</span> <span class="fu">mia</span><span class="fu">::</span><span class="fu"><a href="https://microbiome.github.io/mia/reference/addMDS.html" class="external-link">addMDS</a></span><span class="op">(</span><span class="va">cohort</span>, assay.type <span class="op">=</span> <span class="st">"relabundance"</span>, method <span class="op">=</span> <span class="st">"bray"</span>,</span></span>
+<span class="r-in"><span>    name <span class="op">=</span> <span class="st">"PCoA"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotPath</span><span class="op">(</span><span class="va">tse</span>, time.col <span class="op">=</span> <span class="st">"time"</span>, group <span class="op">=</span> <span class="st">"subject"</span>, dimred <span class="op">=</span> <span class="st">"PCoA"</span>,</span></span>
+<span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"subject"</span>, reference <span class="op">=</span> <span class="st">"others"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"Subject"</span>, fill <span class="op">=</span> <span class="st">"Other subjects"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotPath-7.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

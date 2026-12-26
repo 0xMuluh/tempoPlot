@@ -88,7 +88,9 @@ plotTimeline(x, ..., experiment = 1L)
   column. `start` and `end` have the type of `time.col`; for visits,
   they are visit levels. Events with an `end` are drawn as bands, the
   others as vertical lines, with their `label` beside them. Events with
-  a `group` column are drawn for their subject only. (Default: `NULL`)
+  a `group` column are drawn for their subject only. A column `track`,
+  such as the drug or the type of event, gives each of its values a row
+  of its own; see Details. (Default: `NULL`)
 
 - max.gap:
 
@@ -118,6 +120,17 @@ and the legends of all tracks are collected on the right. The layout
 follows the subject timelines of Gajer et al. (2012), Figs 3 and 5, Zhou
 et al. (2019), Fig. 6b, and David et al. (2014), Fig. 1.
 
+Without a column `track` in `events`, bands that overlap in time are
+drawn over each other. With it, each track is a row with its name on the
+axis, as the antibiotics above the composition in Morjaria et al.
+(2019), Fig. 4. The rows are in the order of the factor levels, or
+sorted, from top to bottom. Events of one track that overlap or touch,
+or whose labels would meet, are drawn below each other within its row,
+so the height of a row says nothing about the dose. A `label` that
+repeats the name of its track is not written. Events whose `track` is
+`NA` are in a last row, "other". An event without an `end` is a line at
+its `start`, also if it is a course whose end is not known.
+
 Draws with the patchwork package. A single track is changed with
 `p[[i]] <- p[[i]] + ...`, all of them with `p & ...`.
 
@@ -130,6 +143,10 @@ doi:10.1186/gb-2014-15-7-r89
 Gajer P, et al. (2012). Temporal dynamics of the human vaginal
 microbiota. *Science Translational Medicine* 4(132):132ra52.
 doi:10.1126/scitranslmed.3003605
+
+Morjaria S, et al. (2019). Antibiotic-induced shifts in fecal microbiota
+density and composition during hematopoietic stem cell transplantation.
+*Infection and Immunity* 87(9):e00206-19. doi:10.1128/IAI.00206-19
 
 Zhou W, et al. (2019). Longitudinal multi-omics of host-microbe dynamics
 in prediabetes. *Nature* 569(7758):663-671.
@@ -166,4 +183,32 @@ p <- plotTimeline(tse, time.col = "Time.hr", group = "StudyIdentifier",
     events = events, top = 8, layout = "area")
 p[[1]] <- p[[1]] + ggplot2::labs(fill = "Species")
 p & ggplot2::labs(x = "Time (h)")
+
+
+# Drugs given at the same time, one row per drug. The patient, the counts
+# and the courses are invented
+day <- 0:28
+counts <- round(1000 * rbind(
+    Blautia = plogis(10 - day) + 0.1,
+    Bacteroides = plogis((14 - day) / 2) + 0.2,
+    Enterococcus = 2 * plogis(day - 14) * plogis(24 - day) + 0.01,
+    Akkermansia = 0.3 * plogis(day - 20) + 0.05))
+colnames(counts) <- paste0("day", day)
+se <- SummarizedExperiment::SummarizedExperiment(
+    list(counts = counts), colData = S4Vectors::DataFrame(day = day),
+    rowData = S4Vectors::DataFrame(phylum = c("Bacillota",
+        "Bacteroidota", "Bacillota", "Verrucomicrobiota")))
+events <- data.frame(
+    track = c("ciprofloxacin", "meropenem", "vancomycin", "vancomycin",
+        "fever", "fever", NA),
+    start = c(1, 10, 11, 14, 10, 13, 7),
+    end = c(11, 18, 15, 21, NA, NA, NA),
+    label = c(NA, NA, "IV", "oral", NA, NA, "infusion"))
+events$track <- factor(events$track, levels = c("ciprofloxacin",
+    "meropenem", "vancomycin", "fever"))
+p <- plotTimeline(se, time.col = "day", events = events,
+    parent.col = "phylum")
+p[[1]] <- p[[1]] + ggplot2::labs(fill = "Genus by phylum")
+p + patchwork::plot_annotation(title = "An invented patient") &
+    ggplot2::labs(x = "Day")
 ```
