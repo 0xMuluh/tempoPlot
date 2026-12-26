@@ -1,3 +1,24 @@
+Changes in version 0.99.86 (2026-12-26)
++ plotFeatureScatter has time.point, time.col and group: one statistic of
+  each feature at two times, with equal axes, a line of no change and a
+  margin for features that are zero at one time
++ plotFeatureScatter changed: group is now the subject column, so write
+  group.by in full for study groups
+
+Changes in version 0.99.85 (2026-12-26)
++ plotSwimmer has layout = "tile", which fills the row of each subject with
+  one tile per sample, coloured by colour.by, with ticks at the sampling
+  times
++ plotSwimmer: colour in ... can be used together with colour.by
+
+Changes in version 0.99.84 (2026-12-26)
++ plotTransitionMatrix has layout = "visits": the states of the subjects at
+  each visit as circles, joined by lines for the moves to the next visit,
+  with the number of subjects at each visit
++ plotTransitionMatrix has min.flow, which hides the lines of
+  layout = "visits" followed by few subjects; the caption gives the number
+  of hidden lines and transitions
+
 Changes in version 0.99.83 (2026-12-25)
 + plotCalendar changed: dark tiles hold many samples, tiles are one week
   wide, empty weekdays are shown, and breaks are on Mondays
