@@ -12,6 +12,13 @@ name: rworkflows
     - main
     - devel
     - RELEASE_**
+# A push publishes the website. Runs of pushes to one branch go one after the
+# other, so that an older version cannot be published after a newer one. A run
+# that has started is finished; of the waiting runs GitHub keeps the newest.
+# Each pull request run has a group of its own and never waits.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: false
 jobs:
   rworkflows:
     permissions: write-all
