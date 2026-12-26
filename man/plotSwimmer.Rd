@@ -17,6 +17,7 @@ plotSwimmer(x, ...)
   max.gap = NULL,
   missing = c("break", "show", "drop"),
   events = NULL,
+  layout = c("lane", "tile"),
   ...
 )
 
@@ -30,7 +31,8 @@ are columns of its \code{colData}, and each subject row has one band
 per experiment that marks the samples it contains.}
 
 \item{...}{additional arguments passed to
-\code{\link[ggplot2:geom_point]{geom_point}}.}
+\code{\link[ggplot2:geom_point]{geom_point}}, or with
+\code{layout = "tile"} to \code{\link[ggplot2:geom_tile]{geom_tile}}.}
 
 \item{time.col}{\code{Character scalar}. Specifies the column from
 \code{colData(x)} that contains sampling times: numeric, \code{Date},
@@ -42,7 +44,8 @@ per experiment that marks the samples it contains.}
 \code{colData(x)} that identifies subjects.}
 
 \item{colour.by}{\code{Character scalar}. Specifies the column from
-\code{colData(x)} that colours the points. (Default: \code{NULL})}
+\code{colData(x)} that colours the points, or fills the tiles with
+\code{layout = "tile"}, which requires it. (Default: \code{NULL})}
 
 \item{order.by}{\code{Character scalar}. Orders subjects by their first
 sampling time (\code{"first"}) or by number of samples, most first
@@ -69,15 +72,26 @@ columns \code{start}, and optionally \code{end}, \code{label} and the
 subject in the \code{group} column are drawn on the row of that
 subject; the others span all subjects. \code{label} sets the fill of
 bands and markers on a row and the line type of markers that span all
-subjects.
+subjects. With \code{layout = "tile"}, events are black: bands become
+boxes, and \code{label} sets the line type of boxes and lines and the
+shape of markers on a row. Events without a label are then called
+\code{"no label"} if others have one.
 (Default: \code{NULL})}
+
+\item{layout}{\code{Character scalar}. Draws a lane that joins the
+samples of each subject (\code{"lane"}) or fills the row of each
+subject with one tile per sample, coloured by \code{colour.by}
+(\code{"tile"}). Not available for a \code{MultiAssayExperiment}.
+(Default: \code{"lane"})}
 }
 \value{
 A \code{ggplot} object.
 }
 \description{
 \code{plotSwimmer()} draws one row per subject with time on the x axis
-and one point per sample. A lane joins the samples of each subject.
+and one point per sample. A lane joins the samples of each subject. With
+\code{layout = "tile"}, the row of each subject is filled instead with one
+tile per sample, coloured by its state or value.
 }
 \details{
 Numeric and \code{Date} times are drawn on a continuous axis. Visits are
@@ -89,6 +103,25 @@ after its first one, including visits after its last sample (dropout).
 For numeric and \code{Date} times, a gap longer than \code{max.gap} is
 missing; \code{missing = "show"} and \code{"drop"} then require
 \code{max.gap}.
+
+With \code{layout = "tile"}, a tile reaches halfway to the neighbouring
+samples of its subject, at most \code{max.gap / 2} from its own time, so
+longer gaps stay blank in the middle. The row of a subject starts at its
+first sample and ends at its last one. A subject with a single sample
+gets a tile centred on its time, as wide as the median tile of the other
+subjects before their rows are cut at the first and last sample, and at
+most \code{max.gap}. If no subject has samples at two times, tiles are
+one unit of time wide, such as a day for \code{Date} times. A visit fills
+its own place on the axis, and a visit without a sample stays blank,
+whatever \code{max.gap} is; a band of \code{events} then covers its first
+and last visit completely. A tick below the tile marks the time of its
+sample. Lines of events are broken at the height of the ticks, so that
+every mark there is a sample. Samples without a value of
+\code{colour.by} are grey.
+
+Between two samples, a tile shows the value of the nearest one, not a
+measurement: the place where the colour changes is not the time of the
+change. Each row is one subject, so the plot has no summary over subjects.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
@@ -115,6 +148,11 @@ plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
     events = events) +
     ggplot2::labs(x = "Time (h)", y = NULL)
 
+# Butyrate over the same schedule, each tile coloured by its sample
+plotSwimmer(tse, time.col = "Time.hr", group = "StudyIdentifier",
+    colour.by = "Butyrate", events = events, layout = "tile") +
+    ggplot2::labs(x = "Time (h)", y = NULL)
+
 # Which samples have species counts, short-chain fatty acids and
 # optical density
 cd <- SummarizedExperiment::colData(tse)
@@ -129,4 +167,38 @@ mae <- MultiAssayExperiment::MultiAssayExperiment(
     colData = cd)
 plotSwimmer(mae, time.col = "Time.hr", group = "StudyIdentifier") +
     ggplot2::labs(x = "Time (h)", y = NULL, colour = "Measured")
+
+# Enterotype of 20 women on each day. With max.gap = 1, days without a
+# profile, whose enterotype is "NA", stay blank
+data("temporalMicrobiome20", package = "miaTime")
+tse <- temporalMicrobiome20
+tse <- tse[, !is.na(tse$day) & tse$enterotype != "NA"]
+plotSwimmer(tse, time.col = "day", group = "person_id",
+    colour.by = "enterotype", max.gap = 1, layout = "tile") +
+    ggplot2::labs(x = "Day", y = "Person", fill = "Enterotype")
+
+# Events of single subjects, and gaps of more than five weeks
+# (illustrative values, not data)
+infants <- data.frame(infant = rep(c("A", "B", "C"), c(6, 5, 4)),
+    week = c(0, 2, 4, 8, 12, 16, 0, 3, 6, 9, 20, 2, 5, 10, 14),
+    type = c("1", "1", "2", "2", "3", "3", "1", "1", "2", "3", "3",
+        "2", "2", "2", "3"))
+se <- SummarizedExperiment::SummarizedExperiment(
+    matrix(0, 1, nrow(infants)), colData = infants)
+events <- data.frame(infant = c("A", "C", "A", "B", "C"),
+    start = c(3, 6, 10, 8, 12), end = c(5, 8, NA, NA, NA),
+    label = rep(c("antibiotics", "weaned"), c(2, 3)))
+plotSwimmer(se, time.col = "week", group = "infant",
+    colour.by = "type", max.gap = 5, missing = "show",
+    events = events, layout = "tile") +
+    ggplot2::labs(x = "Week", y = "Infant", fill = "Community type")
+
+# The same samples by visit. The band covers visits 2 and 3 of all infants
+se$visit <- factor(paste0("V", c(1:6, 1:4, 6, 1:3, 5)))
+events <- data.frame(start = c("V2", "V1"), end = c("V3", NA),
+    label = c("antibiotics", "vaccine"))
+plotSwimmer(se, time.col = "visit", group = "infant",
+    colour.by = "type", missing = "show", events = events,
+    layout = "tile") +
+    ggplot2::labs(x = "Visit", y = "Infant", fill = "Community type")
 }

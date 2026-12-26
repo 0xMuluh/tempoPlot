@@ -1,3 +1,9 @@
+Changes in version 0.99.85 (2026-12-26)
++ plotSwimmer has layout = "tile", which fills the row of each subject with
+  one tile per sample, coloured by colour.by, with ticks at the sampling
+  times
++ plotSwimmer: colour in ... can be used together with colour.by
+
 Changes in version 0.99.84 (2026-12-26)
 + plotTransitionMatrix has layout = "visits": the states of the subjects at
   each visit as circles, joined by lines for the moves to the next visit,
