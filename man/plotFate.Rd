@@ -186,7 +186,8 @@ plotFate(df, group = "subject", value = "share", level = "group",
 
 # How much of the abundance before did the lost species hold?
 plotFate(df, group = "subject", value = "abundance", facet.by = "arm") +
-    ggplot2::labs(x = "Subject", fill = "Fate", title = "Invented data")
+    ggplot2::labs(x = "Subject", y = "Share of the abundance before",
+        fill = "Fate", title = "Invented data")
 
 # The same subjects without a window during the course: regained species
 # count as kept, and transient ones are never seen. The table is in
