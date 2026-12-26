@@ -13,7 +13,7 @@ tile per sample, coloured by its state or value."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">tempoPlot</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.88</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.99.89</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -137,11 +137,11 @@ columns <code>start</code>, and optionally <code>end</code>, <code>label</code> 
 subject in the <code>group</code> column are drawn on the row of that
 subject; the others span all subjects. <code>label</code> sets the fill of
 bands and markers on a row and the line type of markers that span all
-subjects. With <code>layout = "tile"</code>, events are black: bands become
-boxes, and <code>label</code> sets the line type of boxes and lines and the
-shape of markers on a row. Events without a label are then called
-<code>"no label"</code> if others have one.
-(Default: <code>NULL</code>)</p></dd>
+subjects. With <code>layout = "tile"</code>, <code>label</code> sets the line type
+of bands and lines and the shape of markers on a row. Events without a
+label (<code>NA</code> or <code>""</code>) are called <code>"no label"</code> in the
+legend if others have one. If no event has a label, there is no legend
+for the events. (Default: <code>NULL</code>)</p></dd>
 
 
 <dt id="arg-layout">layout<a class="anchor" aria-label="anchor" href="#arg-layout"></a></dt>
@@ -177,9 +177,14 @@ one unit of time wide, such as a day for <code>Date</code> times. A visit fills
 its own place on the axis, and a visit without a sample stays blank,
 whatever <code>max.gap</code> is; a band of <code>events</code> then covers its first
 and last visit completely. A tick below the tile marks the time of its
-sample. Lines of events are broken at the height of the ticks, so that
-every mark there is a sample. Samples without a value of
-<code>colour.by</code> are grey.</p>
+sample. Samples without a value of <code>colour.by</code> are grey.</p>
+<p><code>events</code> of all subjects are drawn behind the tiles, so that they
+hide no sample: bands in grey with black edges, and black lines. They are
+seen above, between and below the rows, and where a row is blank. Lines at
+the time of a sample could hide its tick, so lines are broken at the height
+of the ticks; only the edges of a band of visits, which lie between visits,
+are not. Events of single subjects are drawn over the tiles of their row,
+as boxes and markers.</p>
 <p>Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
 change. Each row is one subject, so the plot has no summary over subjects.</p>
@@ -272,6 +277,15 @@ change. Each row is one subject, so the plot has no summary over subjects.</p>
 <span class="r-in"><span>    layout <span class="op">=</span> <span class="st">"tile"</span><span class="op">)</span> <span class="op">+</span></span></span>
 <span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Visit"</span>, y <span class="op">=</span> <span class="st">"Infant"</span>, fill <span class="op">=</span> <span class="st">"Community type"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="plotSwimmer-8.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Events of all infants in lanes. The one without a label has its own key</span></span></span>
+<span class="r-in"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>start <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">7</span>, <span class="fl">13</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    label <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"vaccine"</span>, <span class="cn">NA</span>, <span class="st">"vaccine"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plotSwimmer</span><span class="op">(</span><span class="va">se</span>, time.col <span class="op">=</span> <span class="st">"week"</span>, group <span class="op">=</span> <span class="st">"infant"</span>,</span></span>
+<span class="r-in"><span>    colour.by <span class="op">=</span> <span class="st">"type"</span>, events <span class="op">=</span> <span class="va">events</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Week"</span>, y <span class="op">=</span> <span class="st">"Infant"</span>, colour <span class="op">=</span> <span class="st">"Community type"</span>,</span></span>
+<span class="r-in"><span>        linetype <span class="op">=</span> <span class="st">"Event"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plotSwimmer-9.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

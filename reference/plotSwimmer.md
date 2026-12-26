@@ -96,10 +96,11 @@ plotSwimmer(x, time.col, group, order.by = c("first", "n"), ...)
   subject in the `group` column are drawn on the row of that subject;
   the others span all subjects. `label` sets the fill of bands and
   markers on a row and the line type of markers that span all subjects.
-  With `layout = "tile"`, events are black: bands become boxes, and
-  `label` sets the line type of boxes and lines and the shape of markers
-  on a row. Events without a label are then called `"no label"` if
-  others have one. (Default: `NULL`)
+  With `layout = "tile"`, `label` sets the line type of bands and lines
+  and the shape of markers on a row. Events without a label (`NA` or
+  `""`) are called `"no label"` in the legend if others have one. If no
+  event has a label, there is no legend for the events. (Default:
+  `NULL`)
 
 - layout:
 
@@ -133,9 +134,16 @@ most `max.gap`. If no subject has samples at two times, tiles are one
 unit of time wide, such as a day for `Date` times. A visit fills its own
 place on the axis, and a visit without a sample stays blank, whatever
 `max.gap` is; a band of `events` then covers its first and last visit
-completely. A tick below the tile marks the time of its sample. Lines of
-events are broken at the height of the ticks, so that every mark there
-is a sample. Samples without a value of `colour.by` are grey.
+completely. A tick below the tile marks the time of its sample. Samples
+without a value of `colour.by` are grey.
+
+`events` of all subjects are drawn behind the tiles, so that they hide
+no sample: bands in grey with black edges, and black lines. They are
+seen above, between and below the rows, and where a row is blank. Lines
+at the time of a sample could hide its tick, so lines are broken at the
+height of the ticks; only the edges of a band of visits, which lie
+between visits, are not. Events of single subjects are drawn over the
+tiles of their row, as boxes and markers.
 
 Between two samples, a tile shows the value of the nearest one, not a
 measurement: the place where the colour changes is not the time of the
@@ -229,4 +237,13 @@ plotSwimmer(se, time.col = "visit", group = "infant",
     colour.by = "type", missing = "show", events = events,
     layout = "tile") +
     ggplot2::labs(x = "Visit", y = "Infant", fill = "Community type")
+
+
+# Events of all infants in lanes. The one without a label has its own key
+events <- data.frame(start = c(1, 7, 13),
+    label = c("vaccine", NA, "vaccine"))
+plotSwimmer(se, time.col = "week", group = "infant",
+    colour.by = "type", events = events) +
+    ggplot2::labs(x = "Week", y = "Infant", colour = "Community type",
+        linetype = "Event")
 ```
