@@ -81,7 +81,8 @@
 #'   samples, such as healthy donors, the rest of a cohort or the samples
 #'   before a treatment. They belong to no path and are drawn behind the
 #'   paths, as grey points and the region that holds 90% of them. The column
-#'   must not have missing values. (Default: \code{NULL})
+#'   must not have missing values. Cannot be combined with \code{lag} or
+#'   \code{origin = "baseline"}. (Default: \code{NULL})
 #'
 #' @param ... additional arguments passed to
 #'   \code{\link[ggplot2:geom_path]{geom_path}}.
@@ -108,12 +109,18 @@
 #' The region of the \code{reference} samples is where a Gaussian kernel
 #' estimate of their density is highest, cut at the level that leaves at
 #' least 90% of them inside. The kernel is narrower where the samples are
-#' dense. The region can have several parts, and it ends at the smallest and
-#' largest values of the reference samples. The legend gives the number of
-#' samples and of their subjects; each sample counts once, so subjects with
-#' more samples weigh more. With fewer than 20 reference samples only the
-#' points are drawn, with a message. The time of a reference sample is used
-#' only to break the path of its subject there.
+#' dense. The region can have several parts. With \code{x.var} and
+#' \code{y.var} it ends at the smallest and largest values of the reference
+#' samples, so that it covers no impossible values such as negative
+#' abundances; samples at these values lie on its edge. The legend gives the
+#' number of samples and of their subjects; each sample counts once, so
+#' subjects with more samples weigh more. With fewer than 20 reference
+#' samples only the points are drawn, with a message.
+#'
+#' The time of a reference sample is used only to break the path of its
+#' subject there; at the time of another sample of the subject, the path
+#' breaks before that sample. Without \code{group}, it is not known whose
+#' the reference samples are, and they break no path.
 #'
 #' The region describes the reference samples and is no test. One reference
 #' sample in ten lies outside it, so a path that leaves it is not unusual by
@@ -227,7 +234,7 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
             background = if (!is.null(reference)) .reference_layers(
                 x[, is_ref], reference, group,
                 .path_xy(x[, is_ref], dimred, ncomponents, x.var, y.var,
-                    assay.type)), ...)
+                    assay.type), cut = is.null(dimred)), ...)
         if (!is.null(dimred)) {
             p <- p + coord_equal()
         }
@@ -361,13 +368,16 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 }
 
 # For each sample of x that is no reference sample, the number of reference
-# samples of the same subject before it.
+# samples of the same subject before it or at the same time. Without group it
+# is 0, as the reference samples may be of other subjects than the path.
 #' @importFrom SummarizedExperiment colData
 #' @importFrom stats ave
 .reference_before <- function(x, reference, time.col, group) {
-    ids <- if (is.null(group)) rep("", ncol(x)) else
-        as.character(colData(x)[[group]])
-    ord <- order(ids, .time_numeric(colData(x)[[time.col]]))
+    if (is.null(group)) {
+        return(integer(sum(!reference)))
+    }
+    ids <- as.character(colData(x)[[group]])
+    ord <- order(ids, .time_numeric(colData(x)[[time.col]]), !reference)
     n <- integer(ncol(x))
     n[ord] <- ave(as.integer(reference[ord]), ids[ord], FUN = cumsum)
     n[!reference]
@@ -379,20 +389,22 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 .region_samples <- 20L
 
 # Background of the reference samples x at the coordinates xy: points and
-# the region that holds .region_share of them, with one key for both.
+# the region that holds .region_share of them, with one key for both. With
+# cut, the region ends at the smallest and largest coordinates.
 #' @importFrom ggplot2 aes .data geom_point geom_polygon labs
 #'   scale_fill_manual
 #' @importFrom SummarizedExperiment colData
-.reference_layers <- function(x, reference, group, xy) {
+.reference_layers <- function(x, reference, group, xy, cut) {
+    count <- function(n, what) paste0(n, " ", what, if (n != 1L) "s")
     known <- is.finite(xy$.x) & is.finite(xy$.y)
     if (!all(known)) {
-        message("Left out ", sum(!known), " reference samples without a ",
-            "position.")
+        message("Left out ", count(sum(!known), "reference sample"),
+            " without a position.")
     }
     df <- data.frame(.x = xy$.x[known], .y = xy$.y[known])
     n <- nrow(df)
     region <- if (n >= .region_samples)
-        .density_region(df$.x, df$.y, .region_share)
+        .density_region(df$.x, df$.y, .region_share, cut)
     if (is.null(region)) {
         message("No region around the reference samples, only points: ",
             if (n < .region_samples) paste0("a region needs ",
@@ -400,7 +412,6 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
             else "they do not differ on both axes", ".")
     }
     subjects <- if (!is.null(group)) unique(colData(x)[[group]][known])
-    count <- function(n, what) paste0(n, " ", what, if (n != 1L) "s")
     label <- paste0(count(n, "sample"),
         if (!is.null(group) && !anyNA(subjects)) paste(" of",
             count(length(subjects), "subject")),
@@ -421,7 +432,8 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 
 # Outline of the smallest region that holds at least share of the points
 # (x, y) by a kernel estimate of their density: a table of .x, .y and the
-# closed line .piece. NULL if x or y is constant.
+# closed line .piece. With cut, it ends at the smallest and largest x and y.
+# NULL if x or y is constant.
 #
 # Each point has its own kernel width (Abramson 1982): that of a first
 # estimate times the root of its mean density over the density at the point.
@@ -431,7 +443,7 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
 # (Scott 1992), which suits one round cloud.
 #' @importFrom grDevices contourLines
 #' @importFrom stats IQR sd
-.density_region <- function(x, y, share) {
+.density_region <- function(x, y, share, cut = TRUE) {
     if (sd(x) == 0 || sd(y) == 0) {
         return(NULL)
     }
@@ -447,18 +459,42 @@ setMethod("plotPath", signature = c(x = "SummarizedExperiment"),
     d <- .density_grid(x, y, wide(width(x) * scale, x),
         wide(width(y) * scale, y))
     at <- .interpolate(d, x, y)
-    # The level is between the last point inside and the next one.
-    inside <- sort(at, decreasing = TRUE)[
-        ceiling(round(share * length(x), 6))]
-    outside <- at[at < inside]
-    level <- (inside + if (length(outside) > 0L) max(outside) else 0) / 2
+    enough <- ceiling(round(share * length(x), 6))
     # With zero at the edges, every contour is closed.
     d$z[c(1L, nrow(d$z)), ] <- 0
     d$z[, c(1L, ncol(d$z))] <- 0
-    pieces <- contourLines(d$x, d$y, d$z, levels = level)
+    # The level is between the last point inside and the next one. The lines
+    # of a contour are straight between those of the grid and can miss a
+    # point by a hair; then the level goes down to the next point.
+    steps <- at[at <= sort(at, decreasing = TRUE)[enough]]
+    steps <- c(sort(unique(steps), decreasing = TRUE), 0)
+    for (level in (steps[-1L] + steps[-length(steps)]) / 2) {
+        pieces <- contourLines(d$x, d$y, d$z, levels = level)
+        if (sum(.is_inside(x, y, pieces)) >= enough) {
+            break
+        }
+    }
+    ends <- function(v, of) if (cut) pmin(pmax(v, min(of)), max(of)) else v
     do.call(rbind, lapply(seq_along(pieces), function(i) data.frame(
-        .x = pmin(pmax(pieces[[i]]$x, min(x)), max(x)),
-        .y = pmin(pmax(pieces[[i]]$y, min(y)), max(y)), .piece = i)))
+        .x = ends(pieces[[i]]$x, x), .y = ends(pieces[[i]]$y, y),
+        .piece = i)))
+}
+
+# Whether the points (x, y) are inside the closed lines of contourLines():
+# a line to the right of such a point crosses them an odd number of times.
+.is_inside <- function(x, y, pieces) {
+    ends <- function(axis, drop) unlist(lapply(pieces, function(p)
+        if (drop == "last") p[[axis]][-length(p[[axis]])] else
+            p[[axis]][-1L]))
+    x1 <- ends("x", "last")
+    y1 <- ends("y", "last")
+    x2 <- ends("x", "first")
+    y2 <- ends("y", "first")
+    vapply(seq_along(x), function(k) {
+        i <- which((y1 > y[k]) != (y2 > y[k]))
+        at <- x1[i] + (y[k] - y1[i]) / (y2[i] - y1[i]) * (x2[i] - x1[i])
+        sum(at > x[k]) %% 2 == 1
+    }, logical(1L))
 }
 
 # Density z of the points (x, y) on a grid of x and y that reaches beyond

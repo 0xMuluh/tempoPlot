@@ -213,6 +213,10 @@ test_that("highlight: clusters keep their panels, with a black mean", {
     ld <- layer_data(p, 2L)
     expect_identical(unique(ld$colour), "black")
     expect_equal(ld$y[ld$PANEL == 1], c(1.5, 2.5, 3.5))
+    key <- get_guide_data(p, "colour")
+    expect_identical(key$.label,
+        c("c", "other features (n = 2)", "cluster mean"))
+    expect_identical(key$colour, c(.okabe_ito[[1L]], "grey65", "black"))
     # The mean of c over the subjects at each time.
     ld <- layer_data(p, 3L)
     expect_equal(ld$y, c(1, 2, 4))

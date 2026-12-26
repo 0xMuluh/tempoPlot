@@ -79,18 +79,18 @@
 #' one feature in one subject, and nothing is averaged. \code{scale = FALSE}
 #' shows the values of the assay, such as relative abundances, and with them
 #' which features took over; \code{scale = TRUE} scales each line in its own
-#' panel, which shows shapes only. With clusters, the mean of the cluster is
-#' black. A value without a neighbour to join is a point. The legend gives
-#' the number of grey features drawn; lines at the same height, such as those
-#' at zero, cover each other. The colours only point out the features named:
-#' features chosen because they changed in the same data are no evidence
-#' that they changed more than others.
+#' panel, which shows shapes only. With clusters, the mean of each cluster
+#' is a black line. A value without a neighbour to join is a point. The
+#' legend gives the number of grey features drawn; lines at the same height,
+#' such as those at zero, cover each other. The colours only point out the
+#' features named: features chosen because they changed in the same data are
+#' no evidence that they changed more than others.
 #'
 #' Coloured series over grey ones are used for mutations in evolving
-#' bacterial populations, one panel per population or host: those of one
-#' clade in Good et al. (2017, doi:10.1038/nature24287, Fig 3a) and those
-#' that rose above a frequency of 95% in Frazão et al. (2022,
-#' doi:10.1038/s41467-022-33412-8, Figs 2 and 3).
+#' bacterial populations: those of one clade per panel, all in the same
+#' population, in Good et al. (2017, doi:10.1038/nature24287, Fig 3a), and
+#' those that rose above a frequency of 95%, with one panel per mouse, in
+#' Frazão et al. (2022, doi:10.1038/s41467-022-33412-8, Figs 2 and 3).
 #'
 #' The panels of clusters follow the trajectory clusters of Bodein et al. (2019,
 #' doi:10.3389/fgene.2019.00963, Figs 6 and 7), where each line is the
@@ -145,6 +145,14 @@
 #'     highlight = c("Bacteroides xylanisolvens", "Eubacterium siraeum",
 #'         "Akkermansia muciniphila", "Blautia hydrogenotrophica")) +
 #'     ggplot2::labs(x = "Time (h)", y = "Relative abundance",
+#'         colour = "Species")
+#'
+#' # Two of them in the clusters of the first figure
+#' plotProfiles(tse, time.col = "Time_hr_num", group = "StudyIdentifier",
+#'     assay.type = "relabundance",
+#'     highlight = c("Bacteroides xylanisolvens",
+#'         "Blautia hydrogenotrophica")) +
+#'     ggplot2::labs(x = "Time (h)", y = "Scaled mean relative abundance",
 #'         colour = "Species")
 NULL
 
@@ -300,9 +308,10 @@ setMethod("plotProfiles", signature = c(x = "SummarizedExperiment"),
 .highlight_lines <- function(df, means, highlight, ...) {
     n <- length(setdiff(unique(as.character(df$.feature)), highlight))
     rest <- paste0("other features (n = ", n, ")")
+    middle <- "cluster mean"
     named <- as.character(df$.feature) %in% highlight
-    df$.key <- factor(ifelse(named, as.character(df$.feature), rest),
-        levels = c(highlight, if (n > 0L) rest))
+    keys <- c(highlight, if (n > 0L) rest, if (!is.null(means)) middle)
+    df$.key <- factor(ifelse(named, as.character(df$.feature), rest), keys)
     line <- aes(group = interaction(.data$.line, .data$.segment),
         colour = .data$.key)
     lone <- .lone_values(df)
@@ -313,12 +322,13 @@ setMethod("plotProfiles", signature = c(x = "SummarizedExperiment"),
             data = df[!named, , drop = FALSE]),
             modifyList(list(linewidth = 0.3, alpha = 0.7), list(...)))),
         points(lone & !named, 0.4),
-        if (!is.null(means)) geom_line(aes(group = .data$.segment),
-            data = means, colour = "black", linewidth = 0.8),
+        if (!is.null(means)) geom_line(aes(group = .data$.segment,
+            colour = .data$.key), linewidth = 0.8,
+            data = cbind(means, .key = factor(middle, keys))),
         geom_line(line, data = df[named, , drop = FALSE], linewidth = 0.5),
         points(lone & named, 1),
-        .scale_categorical("colour", limits = levels(df$.key),
-            grey = setNames("grey65", rest)),
+        .scale_categorical("colour", limits = keys,
+            grey = setNames(c("grey65", "black"), c(rest, middle))),
         labs(colour = "feature"))
 }
 

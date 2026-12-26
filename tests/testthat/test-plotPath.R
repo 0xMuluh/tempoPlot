@@ -347,6 +347,25 @@ test_that("reference: samples are a grey background, not a path", {
     expect_identical(get_labs(p)$fill, "healthy")
 })
 
+test_that("reference: a path breaks at reference samples of its subject", {
+    pieces <- function(p) {
+        ld <- layer_data(p, 3L)
+        lengths(split(ld$x, ld$group), use.names = FALSE)
+    }
+    # a before its reference sample at time 3, b, and a after it.
+    near$date <- as.Date("2026-01-01") + near$t
+    near$visit <- factor(near$t, levels = 1:5)
+    expect_identical(pieces(reference(near, time.col = "date")),
+        c(2L, 3L, 2L))
+    expect_identical(pieces(reference(near, time.col = "visit")),
+        c(2L, 3L, 2L))
+    # With the reference sample at time 2, where a has another sample, a
+    # breaks before that sample, whatever the order of the columns.
+    near$t[3L] <- 2
+    expect_identical(pieces(reference(near)), c(1L, 3L, 3L))
+    expect_identical(pieces(reference(near[, 48:1])), c(1L, 3L, 3L))
+})
+
 test_that("reference: the region holds 90% of the samples", {
     p <- reference()
     region <- p$layers[[2L]]$data
@@ -357,11 +376,22 @@ test_that("reference: the region holds 90% of the samples", {
     v <- rep(c(0, 100), each = 20L) + rep(seq(-1, 1, length.out = 20L), 2L)
     region <- .density_region(v, rev(v), 0.9)
     expect_length(unique(region$.piece), 2L)
-    # The region ends at the data, here at zero.
+    # The region ends at the data, here at zero, or goes around them.
     y <- rep(c(0, 0, 0, 1, 5), 8L)
     region <- .density_region(seq_len(40L), y, 0.9)
     expect_equal(min(region$.y), 0)
     expect_gte(min(region$.x), 1)
+    region <- .density_region(seq_len(40L), y, 0.9, cut = FALSE)
+    expect_lt(min(region$.y), 0)
+    expect_gte(sum(inside(seq_len(40L), y, region)), 36L)
+    # The outline itself holds enough samples, also where the density
+    # between the lines of the grid says otherwise.
+    for (i in list(c(30, 89), c(50, 45), c(20, 7), c(40, 11))) {
+        v <- qnorm(ppoints(i[1L], a = 0.5))
+        w <- sin(i[2L] * seq_len(i[1L]))
+        region <- .density_region(v, w, 0.9, cut = FALSE)
+        expect_gte(sum(inside(v, w, region)), 0.9 * i[1L])
+    }
     # The region of a narrow band stays near it: at none of the points at a
     # distance from the band, such as (10, 30), is a sample.
     band <- seq_len(200L) / 5
@@ -397,7 +427,10 @@ test_that("reference: samples need no time or subject", {
     p <- reference(near[, near$healthy | 1:48 <= 5], group = NULL)
     expect_identical(get_guide_data(p, "fill")$.label,
         "41 samples, 90% in the region")
-    expect_identical(nrow(p$data), 4L)
+    # It is one piece: the reference samples may be of other subjects.
+    ld <- layer_data(p, 3L)
+    expect_equal(ld$x, c(3, 2, 1, 0.5))
+    expect_length(unique(ld$group), 1L)
 })
 
 test_that("reference: axes, mean paths, fields and variables", {
@@ -418,8 +451,16 @@ test_that("reference: axes, mean paths, fields and variables", {
     near$w <- reducedDim(near, "PCA")[, 2L]
     near$w[48L] <- NA
     expect_message(p <- plotPath(near, "t", "id", x.var = "u", y.var = "w",
-        reference = "healthy"), "Left out 1 reference samples")
+        reference = "healthy"), "Left out 1 reference sample without")
     expect_identical(nrow(layer_data(p, 1L)), 40L)
+    # The region is cut at the data for variables, not for an ordination.
+    y <- rep(c(0, 0, 0, 1, 5), length.out = 41L)
+    near$w[near$healthy] <- y
+    reducedDim(near, "PCA")[near$healthy, 2L] <- y
+    p <- plotPath(near, "t", "id", x.var = "u", y.var = "w",
+        reference = "healthy")
+    expect_equal(min(p$layers[[2L]]$data$.y), 0)
+    expect_lt(min(reference(near)$layers[[2L]]$data$.y), 0)
 })
 
 test_that("reference: the background stands still in an animation", {
