@@ -82,6 +82,7 @@ follows a full analysis of a human cohort and of the bioreactors.
 |  | [`plotLagHeatmap()`](https://0xmuluh.github.io/tempoPlot/reference/plotLagHeatmap.md) |
 | What does a subject share with its partner? | [`plotPartner()`](https://0xmuluh.github.io/tempoPlot/reference/plotPartner.md) |
 |  | [`plotOrigin()`](https://0xmuluh.github.io/tempoPlot/reference/plotOrigin.md) |
+| Does a subject keep the strain of a species? | [`plotStrains()`](https://0xmuluh.github.io/tempoPlot/reference/plotStrains.md) |
 | Which features or subjects stand out? | [`plotStats()`](https://0xmuluh.github.io/tempoPlot/reference/plotStats.md) |
 |  | [`plotVolcano()`](https://0xmuluh.github.io/tempoPlot/reference/plotVolcano.md) |
 |  | [`plotFeatureScatter()`](https://0xmuluh.github.io/tempoPlot/reference/plotFeatureScatter.md) |

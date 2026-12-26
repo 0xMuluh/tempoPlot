@@ -90,6 +90,11 @@
 - [`plotOrigin()`](https://0xmuluh.github.io/tempoPlot/reference/plotOrigin.md)
   : Plot the origin of features over time
 
+## Does a subject keep the strain of a species?
+
+- [`plotStrains()`](https://0xmuluh.github.io/tempoPlot/reference/plotStrains.md)
+  : Plot whether subjects keep, change or regain the strain of a species
+
 ## Which features or subjects stand out?
 
 - [`plotStats()`](https://0xmuluh.github.io/tempoPlot/reference/plotStats.md)

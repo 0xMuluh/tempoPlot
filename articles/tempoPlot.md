@@ -52,6 +52,7 @@ needs with mia or miaTime, and plots the result.
 |  | [`plotLagHeatmap()`](https://0xmuluh.github.io/tempoPlot/reference/plotLagHeatmap.md) |
 | What does a subject share with its partner? | [`plotPartner()`](https://0xmuluh.github.io/tempoPlot/reference/plotPartner.md) |
 |  | [`plotOrigin()`](https://0xmuluh.github.io/tempoPlot/reference/plotOrigin.md) |
+| Does a subject keep the strain of a species? | [`plotStrains()`](https://0xmuluh.github.io/tempoPlot/reference/plotStrains.md) |
 | Which features or subjects stand out? | [`plotStats()`](https://0xmuluh.github.io/tempoPlot/reference/plotStats.md) |
 |  | [`plotVolcano()`](https://0xmuluh.github.io/tempoPlot/reference/plotVolcano.md) |
 |  | [`plotFeatureScatter()`](https://0xmuluh.github.io/tempoPlot/reference/plotFeatureScatter.md) |
@@ -836,7 +837,7 @@ Session info
 `#> [13] IRanges_2.48.0                  S4Vectors_0.52.1               `\
 `#> [15] BiocGenerics_0.60.1             generics_0.1.4                 `\
 `#> [17] MatrixGenerics_1.26.0           matrixStats_1.6.0              `\
-`#> [19] tempoPlot_0.99.91               knitr_1.53                     `\
+`#> [19] tempoPlot_0.99.92               knitr_1.53                     `\
 `#> [21] BiocStyle_2.42.0               `\
 `#> `\
 `#> loaded via a namespace (and not attached):`\
