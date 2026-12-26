@@ -57,7 +57,9 @@ alphabet, and subjects without a value come last. Subjects with the
 same value are ordered as with \code{"first"}. Remaining ties are
 broken by the time from the first to the last sample, longest first,
 then keep the order of \code{group}. The first subject is at the top.
-(Default: \code{"first"})}
+\code{"first"}, \code{"n"} and abbreviations such as \code{"f"} always
+have the meaning above, so a column with such a name must be renamed to
+order by it. (Default: \code{"first"})}
 
 \item{max.gap}{\code{Numeric scalar}. Breaks a lane where consecutive
 samples of a subject are further apart than this, in \code{time.col}
@@ -97,8 +99,9 @@ the start of a treatment, with the type of \code{time.col}. Time is
 then drawn relative to the event, marked by a dashed line at 0, in days
 for \code{Date} and hours for \code{POSIXct} times. The column must
 have one value per subject. Subjects without the event (\code{NA}) are
-left out with a message. Not available for visits or for a
-\code{MultiAssayExperiment}. (Default: \code{NULL})}
+left out with a message, together with their \code{events}. Not
+available for visits or for a \code{MultiAssayExperiment}.
+(Default: \code{NULL})}
 }
 \value{
 A \code{ggplot} object.
@@ -159,8 +162,12 @@ row and not across them. Each subject can have one event in
 \code{align.to}. Subjects without it are not in the plot, so the plot
 cannot show whether a change after 0 also happens without the event. Far
 from 0, few subjects may have samples.
-Tiles are not cut at 0: the tile of the first sample after the event can
-begin before it, and the ticks show on which side each sample is.
+
+Aligned tiles are not cut at 0, as a tile reaches halfway to the next
+sample: the tile of the last sample before the event can end after it, or
+that of the first sample after the event can begin before it. A colour that
+crosses 0 is therefore no sign that the state lasted beyond the event or
+began before it. The ticks show on which side of 0 each sample is.
 }
 \examples{
 data("hitchip1006", package = "miaTime")
