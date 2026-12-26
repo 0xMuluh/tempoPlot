@@ -64,7 +64,7 @@
 - [`plotAlluvial()`](https://0xmuluh.github.io/tempoPlot/reference/plotAlluvial.md)
   : Plot flows of subjects between states over time
 - [`plotStates()`](https://0xmuluh.github.io/tempoPlot/reference/plotStates.md)
-  : Plot the share of samples in each state, by subject or over time
+  : Plot the share of samples of each subject in each state
 - [`plotRuns()`](https://0xmuluh.github.io/tempoPlot/reference/plotRuns.md)
   : Plot how long features stay present or subjects stay in a state
 - [`plotSurvival()`](https://0xmuluh.github.io/tempoPlot/reference/plotSurvival.md)
