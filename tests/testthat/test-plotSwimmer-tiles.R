@@ -235,6 +235,9 @@ test_that("ticks stay visible where lines of events cross the rows", {
     # Then come the ticks, as without events.
     expect_equal(tiles(p, 3L)$xmin, tiles(swim(toy, "t"), 2L)$xmin)
     expect_identical(unique(tiles(p, 3L)$colour), "black")
+    # They are thinner than the lines, as samples may be close together.
+    expect_equal(unique(tiles(p, 3L)$linewidth), 0.2)
+    expect_lt(tiles(p, 3L)$linewidth[1L], layer_data(p, 3L)$linewidth[1L])
 
     # Dates stay dates, with and without bands.
     day <- as.Date("2024-01-01")

@@ -111,6 +111,14 @@ test_that("bands and markers on rows without a label are grey in lanes", {
     expect_identical(keys(p, "linetype"), "no label")
     expect_identical(drawn_lines(p)$n, 1L)
 
+    # A band without a label beside a line with one.
+    p <- plotSwimmer(toy, "t", "id", events = data.frame(start = c(1, 3),
+        end = c(2, NA), label = c(NA, "visit")))
+    expect_identical(layer_data(p, 1L)$fill, "grey50")
+    expect_identical(keys(p, "fill"), "no label")
+    expect_identical(keys(p, "linetype"), "visit")
+    expect_identical(drawn_lines(p)$n, 1L)
+
     # On rows, bands and markers share the fill.
     events$id <- c("a", "b")
     p <- plotSwimmer(toy, "t", "id", events = events)
